@@ -24,7 +24,7 @@ class ProductReviewController extends Controller
             ->exists();
 
         if (!$isVerifiedBuyer) {
-            $msg = 'Only verified buyers who have received this product can submit a review.';
+            $msg = 'Only verified buyers who have received this product can submit a review. Order this item to share your review!';
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => false,
@@ -44,6 +44,9 @@ class ProductReviewController extends Controller
             'rating.max' => 'Rating cannot exceed 5 stars.',
         ]);
 
+        $existing = $product->reviews()->where('user_id', $userId)->first();
+        $isUpdate = (bool) $existing;
+
         $product->reviews()->updateOrCreate(
             ['user_id' => $userId],
             [
@@ -55,14 +58,18 @@ class ProductReviewController extends Controller
             ]
         );
 
+        $successMsg = $isUpdate
+            ? 'Thank you! Your review has been updated successfully.'
+            : 'Thank you! Your verified review has been submitted successfully.';
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => 'Thank you! Your review has been submitted successfully.'
+                'message' => $successMsg,
             ]);
         }
 
-        return back()->with('review_submitted_swal', 'Thank you! Your review has been submitted successfully.');
+        return back()->with('review_submitted_swal', $successMsg);
     }
 
     public function destroy(Request $request, ProductReview $review)
