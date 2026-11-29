@@ -6,6 +6,7 @@ use App\Models\Cart;
 use App\Models\MarketingAutomation;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductReview;
 use App\Models\ProductStockAlert;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -232,6 +233,97 @@ class MarketingAutomationService
             ]);
 
             $processedCount++;
+        }
+
+        if ($processedCount > 0) {
+            $automation->increment('total_sent', $processedCount);
+            $automation->update(['last_triggered_at' => now()]);
+        }
+
+        return $processedCount;
+    }
+
+    /**
+     * Run automated 48-hour post-delivery product review requests.
+     */
+    public function runProductReviewAutomations(): int
+    {
+        $automation = MarketingAutomation::where('key', 'product_review_request')->first();
+        if (!$automation || !$automation->is_active) {
+            return 0;
+        }
+
+        // Window: delivered between 48 hours ago and 96 hours ago (4-day evaluation window)
+        $windowStart = now()->subHours(96);
+        $windowEnd = now()->subHours(48);
+
+        $eligibleOrders = Order::with(['items.product', 'user.profile'])
+            ->where('status', 'delivered')
+            ->whereBetween('updated_at', [$windowStart, $windowEnd])
+            ->whereNotNull('user_id')
+            ->take(150)
+            ->get();
+
+        $processedCount = 0;
+
+        foreach ($eligibleOrders as $order) {
+            $cacheKey = "review_nudge_sent_order_{$order->id}";
+            if (Cache::has($cacheKey)) {
+                continue;
+            }
+
+            $user = $order->user;
+            if (!$user) {
+                continue;
+            }
+
+            // Find first item that hasn't been reviewed yet by this user
+            $targetItem = null;
+            foreach ($order->items as $item) {
+                if (!$item->product_id) continue;
+                $hasReviewed = ProductReview::where('user_id', $user->id)
+                    ->where('product_id', $item->product_id)
+                    ->exists();
+                if (!$hasReviewed) {
+                    $targetItem = $item;
+                    break;
+                }
+            }
+
+            if (!$targetItem) {
+                // All items already reviewed or no valid items
+                Cache::put($cacheKey, true, now()->addDays(30));
+                continue;
+            }
+
+            $customerName = $user->name ?: ($order->shipping_name ?: 'Valued Customer');
+            $firstName = explode(' ', trim($customerName))[0];
+            $productName = $targetItem->product_name ?: ($targetItem->product?->name ?? 'item');
+
+            $tags = [
+                '{customer_name}' => $firstName,
+                '{product_name}'  => $productName,
+                '{order_id}'      => $order->order_number ?: $order->id,
+            ];
+
+            $userLang = $user->profile?->preferred_language ?? 'en';
+            $message = $automation->formatMessage($userLang, $tags);
+
+            $payload = [
+                'type'             => 'product_review',
+                'order_id'         => (string) $order->id,
+                'product_id'       => (string) $targetItem->product_id,
+                'product_name'     => (string) $productName,
+                'screen'           => 'product_detail',
+                'auto_open_review' => 'true',
+            ];
+
+            $sentCount = $this->fcm->sendToUser($user, $message['title'], $message['body'], $payload);
+            if ($sentCount > 0) {
+                $processedCount++;
+            }
+
+            Cache::put($cacheKey, true, now()->addDays(30));
         }
 
         if ($processedCount > 0) {

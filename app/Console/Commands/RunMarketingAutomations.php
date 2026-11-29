@@ -12,14 +12,14 @@ class RunMarketingAutomations extends Command
      *
      * @var string
      */
-    protected $signature = 'marketing:run-automations {--type=all : The type of automation to execute: all, birthday, cart, winback}';
+    protected $signature = 'marketing:run-automations {--type=all : The type of automation to execute: all, birthday, cart, winback, review}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Execute active marketing automated playbooks (Birthday treats, Cart recoveries, Win-backs)';
+    protected $description = 'Execute active marketing automated playbooks (Birthday treats, Cart recoveries, Win-backs, 48h Product Reviews)';
 
     /**
      * Execute the console command.
@@ -45,6 +45,12 @@ class RunMarketingAutomations extends Command
             $this->line("Evaluating Inactive Customer Win-backs...");
             $wCount = $service->runCustomerWinbackAutomations();
             $this->info("✓ Customer Win-backs: {$wCount} notification(s) dispatched.");
+        }
+
+        if ($type === 'all' || $type === 'review') {
+            $this->line("Evaluating 48-Hour Post-Delivery Product Reviews...");
+            $rCount = $service->runProductReviewAutomations();
+            $this->info("✓ 48h Product Reviews: {$rCount} notification(s) dispatched.");
         }
 
         $this->info("Marketing automation run completed.");
