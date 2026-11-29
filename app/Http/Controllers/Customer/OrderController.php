@@ -94,7 +94,7 @@ class OrderController extends Controller
         }
 
         $request->validate([
-            'cancellation_reason' => 'required|string|max:255',
+            'cancellation_reason' => 'required|string|max:500',
             'refund_method'       => 'nullable|string|in:original_source,wallet,none',
         ]);
 

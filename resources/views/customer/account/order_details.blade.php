@@ -1448,7 +1448,7 @@
                     <label for="selectCancelReason" class="form-label fw-bold text-dark small mb-1.5" style="font-size: 0.8rem;">
                         Reason for Cancellation <span class="text-danger">*</span>
                     </label>
-                    <select id="selectCancelReason" class="form-select form-select-sm rounded-3 py-2" style="font-size: 0.82rem; border-color: #cbd5e1;">
+                    <select id="selectCancelReason" class="form-select form-select-sm rounded-3 py-2" style="font-size: 0.82rem; border-color: #cbd5e1;" onchange="toggleCancelOtherReason(this.value)">
                         <option value="Order placed by mistake" selected>Order placed by mistake</option>
                         <option value="Delivery time is too long">Delivery time is too long</option>
                         <option value="Need to change delivery address">Need to change delivery address</option>
@@ -1456,6 +1456,15 @@
                         <option value="Found a better price elsewhere">Found a better price elsewhere</option>
                         <option value="Other reason">Other reason</option>
                     </select>
+                </div>
+
+                {{-- Dynamic Custom Reason Box when Other reason is selected --}}
+                <div id="boxCancelOtherReason" class="mb-3" style="display: none;">
+                    <label for="cancelOtherReasonText" class="form-label fw-bold text-dark small mb-1" style="font-size: 0.78rem;">
+                        Please specify reason <span class="text-muted fw-normal">(Optional)</span>
+                    </label>
+                    <textarea id="cancelOtherReasonText" class="form-control form-control-sm rounded-3" rows="2"
+                              placeholder="Tell us why you are cancelling..." style="font-size: 0.8rem; border-color: #cbd5e1;"></textarea>
                 </div>
 
                 {{-- Optional Additional Feedback --}}
@@ -1789,12 +1798,31 @@ function cancelPendingOrderFromDetails() {
     }
 }
 
+function toggleCancelOtherReason(val) {
+    const box = document.getElementById('boxCancelOtherReason');
+    if (box) {
+        box.style.display = (val === 'Other reason') ? 'block' : 'none';
+        if (val === 'Other reason') {
+            const input = document.getElementById('cancelOtherReasonText');
+            if (input) input.focus();
+        }
+    }
+}
+
 function submitModalOrderCancellation() {
     const selectReason = document.getElementById('selectCancelReason');
     const baseReason = (selectReason && selectReason.value) ? selectReason.value : 'Order placed by mistake';
+    const otherText = (baseReason === 'Other reason') ? (document.getElementById('cancelOtherReasonText')?.value.trim() || '') : '';
     const notesInput = document.getElementById('cancelAdditionalNotes');
     const extraNotes = notesInput ? notesInput.value.trim() : '';
-    const finalReason = extraNotes ? (baseReason + ' — ' + extraNotes) : baseReason;
+
+    let finalReason = baseReason;
+    if (baseReason === 'Other reason' && otherText) {
+        finalReason = 'Other: ' + otherText;
+    }
+    if (extraNotes) {
+        finalReason += (finalReason ? ' — ' : '') + extraNotes;
+    }
 
     const btnConfirm = document.getElementById('btnConfirmCancelModal');
     if (btnConfirm) {
