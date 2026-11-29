@@ -118,13 +118,17 @@ class ProfileController extends Controller
             ],
         ];
 
-        $fileName = 'shopcalm_my_personal_data_' . $user->id . '_' . date('Ymd_His') . '.json';
+        if ($request->query('format') === 'json') {
+            $fileName = 'shopcalm_my_personal_data_' . $user->id . '_' . date('Ymd_His') . '.json';
 
-        return response()->streamDownload(function () use ($exportData) {
-            echo json_encode($exportData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        }, $fileName, [
-            'Content-Type' => 'application/json',
-        ]);
+            return response()->streamDownload(function () use ($exportData) {
+                echo json_encode($exportData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }, $fileName, [
+                'Content-Type' => 'application/json',
+            ]);
+        }
+
+        return view('customer.account.data_statement', compact('exportData', 'user'));
     }
 
     /**

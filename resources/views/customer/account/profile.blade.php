@@ -89,14 +89,17 @@
         <div class="card-body p-3 p-sm-4 p-md-5">
             <div class="d-flex align-items-center justify-content-between flex-wrap gap-4 mb-4 pb-4 border-bottom">
                 <div style="max-width: 600px;">
-                    <h6 class="fw-bold text-dark mb-1.5 fs-6">Download Personal Data Archive (DPDP Act Sec 11)</h6>
+                    <h6 class="fw-bold text-dark mb-1.5 fs-6">Official Personal Data Statement (DPDP Act Sec 11)</h6>
                     <p class="text-secondary small mb-0" style="line-height: 1.65;">
-                        Obtain a structured copy of your stored personal profile, saved addresses, wallet balance, and order history as a `.json` file.
+                        Obtain an official certified statement containing your verified account details, saved delivery addresses, order history, and wallet summary formatted for offline archiving or legal records.
                     </p>
                 </div>
-                <div class="w-100 w-sm-auto">
-                    <a href="{{ route('profile.export') }}" class="btn btn-outline-primary rounded-pill px-4 py-2 fw-bold text-decoration-none shadow-2xs d-inline-flex align-items-center justify-content-center w-100 w-sm-auto" style="font-size: 0.85rem; gap: 0.4rem;">
-                        <i class="bi bi-download"></i> <span>Download My Data</span>
+                <div class="w-100 w-sm-auto d-flex align-items-center gap-2 flex-wrap">
+                    <a href="{{ route('profile.export') }}" target="_blank" class="btn btn-primary rounded-pill px-4 py-2 fw-bold text-decoration-none shadow-2xs d-inline-flex align-items-center justify-content-center w-100 w-sm-auto" style="font-size: 0.85rem; gap: 0.4rem; background: #0284c7; border-color: #0284c7;">
+                        <i class="bi bi-file-earmark-pdf"></i> <span>Download PDF Statement</span>
+                    </a>
+                    <a href="{{ route('profile.export', ['format' => 'json']) }}" class="btn btn-outline-secondary rounded-pill px-3 py-2 fw-semibold text-decoration-none shadow-2xs d-inline-flex align-items-center justify-content-center w-100 w-sm-auto" style="font-size: 0.85rem; gap: 0.4rem;" title="Download raw JSON archive">
+                        <i class="bi bi-filetype-json"></i> <span>Export JSON</span>
                     </a>
                 </div>
             </div>

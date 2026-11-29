@@ -213,6 +213,158 @@
                         @endif
                     </div>
                 @endif
+                {{-- Variant Selection (Just below images for instant visual sync) --}}
+{{-- 6.5. Product Options (Sizes, Colors, Waist Sizes, or Double Variant Color + Size Matrix) --}}
+            @if($product->has_options && !empty($product->option_stocks))
+                @php
+                    $optionStocks = is_array($product->option_stocks) ? $product->option_stocks : json_decode($product->option_stocks, true);
+                    $optType = strtolower($product->option_type ?? 'size');
+                    $hasDoubleVariants = in_array($optType, ['size_color', 'waist_color']);
+                    if (!$hasDoubleVariants && is_array($optionStocks)) {
+                        foreach (array_keys($optionStocks) as $k) {
+                            if (str_contains((string)$k, ' - ')) {
+                                $hasDoubleVariants = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    $uniqueColors = [];
+                    $colorTotalStock = [];
+                    $uniqueSizes = [];
+                    $doubleMatrix = [];
+                    if ($hasDoubleVariants && is_array($optionStocks)) {
+                        foreach ($optionStocks as $optKey => $optQty) {
+                            $parts = explode(' - ', (string)$optKey, 2);
+                            $c = trim($parts[0] ?? '');
+                            $s = trim($parts[1] ?? '');
+                            if ($c !== '' && $s !== '') {
+                                if (!in_array($c, $uniqueColors, true)) $uniqueColors[] = $c;
+                                if (!in_array($s, $uniqueSizes, true)) $uniqueSizes[] = $s;
+                                $colorTotalStock[$c] = ($colorTotalStock[$c] ?? 0) + (int)$optQty;
+                                $doubleMatrix[$c][$s] = (int)$optQty;
+                            }
+                        }
+                    }
+
+                    $optionLabel = match($optType) {
+                        'waist' => 'Select Waist Size',
+                        'color' => 'Select Color',
+                        default => 'Select Size',
+                    };
+                    $secondDimLabel = ($optType === 'waist_color') ? 'Select Waist Size' : 'Select Size';
+
+                    $colorHexMap = [
+                        'red' => '#ef4444', 'dark red' => '#991b1b', 'light red' => '#f87171', 'crimson' => '#dc143c', 'maroon' => '#800000',
+                        'blue' => '#2563eb', 'dark blue' => '#1e3a8a', 'light blue' => '#60a5fa', 'navy' => '#0f172a', 'navy blue' => '#0f172a',
+                        'sky blue' => '#38bdf8', 'royal blue' => '#1d4ed8', 'cyan' => '#06b6d4', 'teal' => '#0d9488',
+                        'green' => '#16a34a', 'dark green' => '#14532d', 'light green' => '#4ade80', 'lime' => '#84cc16', 'olive' => '#808000', 'mint' => '#10b981',
+                        'yellow' => '#eab308', 'gold' => '#ffd700', 'mustard' => '#ca8a04',
+                        'orange' => '#ea580c', 'dark orange' => '#c2410c', 'coral' => '#fb7185', 'peach' => '#fed7aa',
+                        'purple' => '#9333ea', 'dark purple' => '#581c87', 'violet' => '#7c3aed', 'lavender' => '#c084fc', 'indigo' => '#4f46e5',
+                        'pink' => '#ec4899', 'light pink' => '#fbcfe8', 'rose' => '#f43f5e', 'magenta' => '#d946ef',
+                        'white' => '#ffffff', 'off white' => '#f8fafc', 'ivory' => '#fffff0', 'cream' => '#fef3c7', 'beige' => '#f5f5dc',
+                        'black' => '#18181b', 'grey' => '#64748b', 'gray' => '#64748b', 'dark grey' => '#334155', 'dark gray' => '#334155',
+                        'light grey' => '#cbd5e1', 'light gray' => '#cbd5e1', 'silver' => '#c0c0c0',
+                        'brown' => '#78350f', 'coffee' => '#451a03', 'tan' => '#d2b48c', 'khaki' => '#f0e68c', 'burgundy' => '#800020'
+                    ];
+                    $getColorHex = function($color) use ($colorHexMap) {
+                        $c = strtolower(trim((string)$color));
+                        if (isset($colorHexMap[$c])) return $colorHexMap[$c];
+                        if (str_starts_with($c, '#')) return $c;
+                        return $c;
+                    };
+                @endphp
+
+                @if($hasDoubleVariants && count($uniqueColors) > 0 && count($uniqueSizes) > 0)
+                    <div class="mt-3 mb-2 p-3 rounded-4 border bg-white shadow-xs" id="option-pills-container" data-double-variant="1">
+                        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+                            <span class="fw-bold text-dark small" style="font-size: 0.88rem;"><i class="bi bi-layers-fill me-1 text-primary"></i> Selected Variant:</span>
+                            <span id="selected-option-display" class="badge rounded-pill bg-light text-secondary border px-2.5 py-1 font-monospace fw-bold" style="font-size: 0.72rem;">Select Color & Size</span>
+                        </div>
+
+                        {{-- Step 1: Select Color --}}
+                        <div class="mb-3">
+                            <div class="fw-bold text-dark small mb-2" style="font-size: 0.82rem;">
+                                <i class="bi bi-palette-fill me-1 text-primary"></i> 1. Select Color:
+                                <span id="selected-color-label" class="text-primary fw-bold ms-1"></span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach($uniqueColors as $colorName)
+                                    @php
+                                        $cStock = $colorTotalStock[$colorName] ?? 0;
+                                        $cAvail = $cStock > 0;
+                                    @endphp
+                                    <button type="button"
+                                            class="btn btn-sm rounded-pill px-3 py-1.5 fw-bold double-color-pill d-inline-flex align-items-center {{ $cAvail ? 'btn-outline-secondary text-dark border-secondary border-opacity-50' : 'btn-light border text-muted opacity-50' }}"
+                                            data-color="{{ $colorName }}"
+                                            {{ !$cAvail ? 'disabled' : '' }}
+                                            onclick="selectDoubleVariantColor('{{ addslashes($colorName) }}')">
+                                        <span class="d-inline-block rounded-circle" 
+                                              style="width: 15px; height: 15px; background-color: {{ $getColorHex($colorName) }}; border: 1px solid rgba(0,0,0,0.25); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4); flex-shrink: 0; margin-right: 8px;"></span>
+                                        <span>{{ $colorName }}</span>
+                                        @if(!$cAvail)
+                                            <span class="badge bg-danger text-white rounded-pill ms-2" style="font-size: 0.6rem;">Sold Out</span>
+                                        @endif
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        {{-- Step 2: Select Size / Waist --}}
+                        <div>
+                            <div class="fw-bold text-dark small mb-2" style="font-size: 0.82rem;">
+                                <i class="bi bi-rulers me-1 text-primary"></i> 2. {{ $secondDimLabel }}:
+                                <span id="selected-size-label" class="text-primary fw-bold ms-1"></span>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach($uniqueSizes as $sizeName)
+                                    <button type="button"
+                                            class="btn btn-sm rounded-pill px-3 py-1.5 fw-bold double-size-pill d-inline-flex align-items-center btn-outline-secondary text-dark border-secondary border-opacity-50"
+                                            data-size="{{ $sizeName }}"
+                                            onclick="selectDoubleVariantSize('{{ addslashes($sizeName) }}')">
+                                        <span>{{ $sizeName }}</span>
+                                        <span class="badge bg-danger text-white rounded-pill ms-1.5 double-size-stock-badge" data-size-badge="{{ $sizeName }}" style="font-size: 0.6rem; display: none;">Sold Out</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+                        <script>
+                            window.doubleVariantMatrix = @json($doubleMatrix);
+                        </script>
+                    </div>
+                @else
+                    <div class="mt-3 mb-2 p-3 rounded-4 border bg-white shadow-xs" id="option-pills-container">
+                        <div class="d-flex align-items-center justify-content-between mb-2.5">
+                            <span class="fw-bold text-dark small" style="font-size: 0.88rem;"><i class="bi bi-tag-fill me-1 text-primary"></i> {{ $optionLabel }}:</span>
+                            <span id="selected-option-display" class="badge rounded-pill bg-light text-secondary border px-2.5 py-1 font-monospace fw-bold" style="font-size: 0.72rem;">Please Select</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2" id="option-pills-container">
+                            @foreach($optionStocks as $optKey => $optQty)
+                                @php
+                                    $isAvailable = $optQty > 0;
+                                    $isColorLike = ($optType === 'color') || isset($colorHexMap[strtolower(trim($optKey))]);
+                                @endphp
+                                <button type="button" 
+                                        class="btn btn-sm rounded-pill px-3 py-1.5 fw-bold option-pill-btn d-inline-flex align-items-center {{ $isAvailable ? 'btn-outline-secondary text-dark border-secondary border-opacity-50' : 'btn-light border text-muted opacity-50' }}"
+                                        data-option="{{ $optKey }}"
+                                        data-stock="{{ $optQty }}"
+                                        {{ !$isAvailable ? 'disabled' : '' }}
+                                        onclick="selectProductOption('{{ addslashes($optKey) }}', {{ $optQty }})">
+                                    @if($isColorLike)
+                                        <span class="d-inline-block rounded-circle" 
+                                              style="width: 15px; height: 15px; background-color: {{ $getColorHex($optKey) }}; border: 1px solid rgba(0,0,0,0.25); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4); flex-shrink: 0; margin-right: 8px;"></span>
+                                    @endif
+                                    <span>{{ $optKey }}</span>
+                                    @if(!$isAvailable)
+                                        <span class="badge bg-danger text-white rounded-pill ms-2" style="font-size: 0.6rem;">Sold Out</span>
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            @endif
             </div>
         </div>
 
@@ -358,158 +510,6 @@
                     </div>
                 @endif
             </div>
-
-            {{-- 6.5. Product Options (Sizes, Colors, Waist Sizes, or Double Variant Color + Size Matrix) --}}
-            @if($product->has_options && !empty($product->option_stocks))
-                @php
-                    $optionStocks = is_array($product->option_stocks) ? $product->option_stocks : json_decode($product->option_stocks, true);
-                    $optType = strtolower($product->option_type ?? 'size');
-                    $hasDoubleVariants = in_array($optType, ['size_color', 'waist_color']);
-                    if (!$hasDoubleVariants && is_array($optionStocks)) {
-                        foreach (array_keys($optionStocks) as $k) {
-                            if (str_contains((string)$k, ' - ')) {
-                                $hasDoubleVariants = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    $uniqueColors = [];
-                    $colorTotalStock = [];
-                    $uniqueSizes = [];
-                    $doubleMatrix = [];
-                    if ($hasDoubleVariants && is_array($optionStocks)) {
-                        foreach ($optionStocks as $optKey => $optQty) {
-                            $parts = explode(' - ', (string)$optKey, 2);
-                            $c = trim($parts[0] ?? '');
-                            $s = trim($parts[1] ?? '');
-                            if ($c !== '' && $s !== '') {
-                                if (!in_array($c, $uniqueColors, true)) $uniqueColors[] = $c;
-                                if (!in_array($s, $uniqueSizes, true)) $uniqueSizes[] = $s;
-                                $colorTotalStock[$c] = ($colorTotalStock[$c] ?? 0) + (int)$optQty;
-                                $doubleMatrix[$c][$s] = (int)$optQty;
-                            }
-                        }
-                    }
-
-                    $optionLabel = match($optType) {
-                        'waist' => 'Select Waist Size',
-                        'color' => 'Select Color',
-                        default => 'Select Size',
-                    };
-                    $secondDimLabel = ($optType === 'waist_color') ? 'Select Waist Size' : 'Select Size';
-
-                    $colorHexMap = [
-                        'red' => '#ef4444', 'dark red' => '#991b1b', 'light red' => '#f87171', 'crimson' => '#dc143c', 'maroon' => '#800000',
-                        'blue' => '#2563eb', 'dark blue' => '#1e3a8a', 'light blue' => '#60a5fa', 'navy' => '#0f172a', 'navy blue' => '#0f172a',
-                        'sky blue' => '#38bdf8', 'royal blue' => '#1d4ed8', 'cyan' => '#06b6d4', 'teal' => '#0d9488',
-                        'green' => '#16a34a', 'dark green' => '#14532d', 'light green' => '#4ade80', 'lime' => '#84cc16', 'olive' => '#808000', 'mint' => '#10b981',
-                        'yellow' => '#eab308', 'gold' => '#ffd700', 'mustard' => '#ca8a04',
-                        'orange' => '#ea580c', 'dark orange' => '#c2410c', 'coral' => '#fb7185', 'peach' => '#fed7aa',
-                        'purple' => '#9333ea', 'dark purple' => '#581c87', 'violet' => '#7c3aed', 'lavender' => '#c084fc', 'indigo' => '#4f46e5',
-                        'pink' => '#ec4899', 'light pink' => '#fbcfe8', 'rose' => '#f43f5e', 'magenta' => '#d946ef',
-                        'white' => '#ffffff', 'off white' => '#f8fafc', 'ivory' => '#fffff0', 'cream' => '#fef3c7', 'beige' => '#f5f5dc',
-                        'black' => '#18181b', 'grey' => '#64748b', 'gray' => '#64748b', 'dark grey' => '#334155', 'dark gray' => '#334155',
-                        'light grey' => '#cbd5e1', 'light gray' => '#cbd5e1', 'silver' => '#c0c0c0',
-                        'brown' => '#78350f', 'coffee' => '#451a03', 'tan' => '#d2b48c', 'khaki' => '#f0e68c', 'burgundy' => '#800020'
-                    ];
-                    $getColorHex = function($color) use ($colorHexMap) {
-                        $c = strtolower(trim((string)$color));
-                        if (isset($colorHexMap[$c])) return $colorHexMap[$c];
-                        if (str_starts_with($c, '#')) return $c;
-                        return $c;
-                    };
-                @endphp
-
-                @if($hasDoubleVariants && count($uniqueColors) > 0 && count($uniqueSizes) > 0)
-                    <div class="mb-4 p-3 rounded-4 border bg-white shadow-xs" id="option-pills-container" data-double-variant="1">
-                        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
-                            <span class="fw-bold text-dark small" style="font-size: 0.88rem;"><i class="bi bi-layers-fill me-1 text-primary"></i> Selected Variant:</span>
-                            <span id="selected-option-display" class="badge rounded-pill bg-light text-secondary border px-2.5 py-1 font-monospace fw-bold" style="font-size: 0.72rem;">Select Color & Size</span>
-                        </div>
-
-                        {{-- Step 1: Select Color --}}
-                        <div class="mb-3">
-                            <div class="fw-bold text-dark small mb-2" style="font-size: 0.82rem;">
-                                <i class="bi bi-palette-fill me-1 text-primary"></i> 1. Select Color:
-                                <span id="selected-color-label" class="text-primary fw-bold ms-1"></span>
-                            </div>
-                            <div class="d-flex flex-wrap gap-2">
-                                @foreach($uniqueColors as $colorName)
-                                    @php
-                                        $cStock = $colorTotalStock[$colorName] ?? 0;
-                                        $cAvail = $cStock > 0;
-                                    @endphp
-                                    <button type="button"
-                                            class="btn btn-sm rounded-pill px-3 py-1.5 fw-bold double-color-pill d-inline-flex align-items-center {{ $cAvail ? 'btn-outline-secondary text-dark border-secondary border-opacity-50' : 'btn-light border text-muted opacity-50' }}"
-                                            data-color="{{ $colorName }}"
-                                            {{ !$cAvail ? 'disabled' : '' }}
-                                            onclick="selectDoubleVariantColor('{{ addslashes($colorName) }}')">
-                                        <span class="d-inline-block rounded-circle" 
-                                              style="width: 15px; height: 15px; background-color: {{ $getColorHex($colorName) }}; border: 1px solid rgba(0,0,0,0.25); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4); flex-shrink: 0; margin-right: 8px;"></span>
-                                        <span>{{ $colorName }}</span>
-                                        @if(!$cAvail)
-                                            <span class="badge bg-danger text-white rounded-pill ms-2" style="font-size: 0.6rem;">Sold Out</span>
-                                        @endif
-                                    </button>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        {{-- Step 2: Select Size / Waist --}}
-                        <div>
-                            <div class="fw-bold text-dark small mb-2" style="font-size: 0.82rem;">
-                                <i class="bi bi-rulers me-1 text-primary"></i> 2. {{ $secondDimLabel }}:
-                                <span id="selected-size-label" class="text-primary fw-bold ms-1"></span>
-                            </div>
-                            <div class="d-flex flex-wrap gap-2">
-                                @foreach($uniqueSizes as $sizeName)
-                                    <button type="button"
-                                            class="btn btn-sm rounded-pill px-3 py-1.5 fw-bold double-size-pill d-inline-flex align-items-center btn-outline-secondary text-dark border-secondary border-opacity-50"
-                                            data-size="{{ $sizeName }}"
-                                            onclick="selectDoubleVariantSize('{{ addslashes($sizeName) }}')">
-                                        <span>{{ $sizeName }}</span>
-                                        <span class="badge bg-danger text-white rounded-pill ms-1.5 double-size-stock-badge" data-size-badge="{{ $sizeName }}" style="font-size: 0.6rem; display: none;">Sold Out</span>
-                                    </button>
-                                @endforeach
-                            </div>
-                        </div>
-                        <script>
-                            window.doubleVariantMatrix = @json($doubleMatrix);
-                        </script>
-                    </div>
-                @else
-                    <div class="mb-4 p-3 rounded-4 border bg-white shadow-xs">
-                        <div class="d-flex align-items-center justify-content-between mb-2.5">
-                            <span class="fw-bold text-dark small" style="font-size: 0.88rem;"><i class="bi bi-tag-fill me-1 text-primary"></i> {{ $optionLabel }}:</span>
-                            <span id="selected-option-display" class="badge rounded-pill bg-light text-secondary border px-2.5 py-1 font-monospace fw-bold" style="font-size: 0.72rem;">Please Select</span>
-                        </div>
-                        <div class="d-flex flex-wrap gap-2" id="option-pills-container">
-                            @foreach($optionStocks as $optKey => $optQty)
-                                @php
-                                    $isAvailable = $optQty > 0;
-                                    $isColorLike = ($optType === 'color') || isset($colorHexMap[strtolower(trim($optKey))]);
-                                @endphp
-                                <button type="button" 
-                                        class="btn btn-sm rounded-pill px-3 py-1.5 fw-bold option-pill-btn d-inline-flex align-items-center {{ $isAvailable ? 'btn-outline-secondary text-dark border-secondary border-opacity-50' : 'btn-light border text-muted opacity-50' }}"
-                                        data-option="{{ $optKey }}"
-                                        data-stock="{{ $optQty }}"
-                                        {{ !$isAvailable ? 'disabled' : '' }}
-                                        onclick="selectProductOption('{{ addslashes($optKey) }}', {{ $optQty }})">
-                                    @if($isColorLike)
-                                        <span class="d-inline-block rounded-circle" 
-                                              style="width: 15px; height: 15px; background-color: {{ $getColorHex($optKey) }}; border: 1px solid rgba(0,0,0,0.25); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.4); flex-shrink: 0; margin-right: 8px;"></span>
-                                    @endif
-                                    <span>{{ $optKey }}</span>
-                                    @if(!$isAvailable)
-                                        <span class="badge bg-danger text-white rounded-pill ms-2" style="font-size: 0.6rem;">Sold Out</span>
-                                    @endif
-                                </button>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
-            @endif
 
             {{-- 7. Quantity & CTA Purchase Actions (Flipkart / Amazon Iconic Dual Actions) --}}
             @if($product->stock > 0)
