@@ -17,7 +17,9 @@ class EnsureDomainIsolation
     {
         $host = strtolower($request->getHost());
         $configuredHub = strtolower(config('app.staff_hub_domain', 'hub.shopcalm.in'));
+        $configuredSeller = strtolower(config('app.seller_domain', 'seller.shopcalm.in'));
         $isHubHost = ($host === $configuredHub || $host === 'hub.shopcalm.in' || $host === 'hub.localhost' || str_starts_with($host, 'hub.'));
+        $isSellerHost = ($host === $configuredSeller || $host === 'seller.shopcalm.in' || $host === 'seller.localhost' || str_starts_with($host, 'seller.'));
 
         $path = '/' . ltrim($request->path(), '/');
 
@@ -27,7 +29,9 @@ class EnsureDomainIsolation
             $path === '/delivery/saved-addresses'
         );
 
-        $isStaffPath = !$isCustomerDeliveryPath && (
+        $isSellerPath = ($path === '/seller' || str_starts_with($path, '/seller/') || $path === '/become-a-seller');
+
+        $isStaffPath = !$isCustomerDeliveryPath && !$isSellerPath && (
             $path === '/admin' || str_starts_with($path, '/admin/') ||
             $path === '/order-manager' || str_starts_with($path, '/order-manager/') ||
             $path === '/product-manager' || str_starts_with($path, '/product-manager/') ||
@@ -37,17 +41,28 @@ class EnsureDomainIsolation
             $path === '/rider'
         );
 
-        if ($isHubHost) {
-            // ── 1. HUB DOMAIN ISOLATION ──
+        if ($isSellerHost) {
+            // ── 1. SELLER DOMAIN ISOLATION ──
+            if ($path === '/' || $path === '') {
+                return redirect()->route('seller.dashboard');
+            }
+            if (!$isSellerPath && !str_starts_with($path, '/api/') && $path !== '/up') {
+                return redirect()->route('seller.login');
+            }
+        } elseif ($isHubHost) {
+            // ── 2. HUB DOMAIN ISOLATION ──
             // If attempting to access customer storefront pages on Hub domain, redirect to Admin Login
             if (!$isStaffPath && !str_starts_with($path, '/api/') && $path !== '/test-email' && $path !== '/up') {
                 return redirect()->route('admin.login');
             }
         } else {
-            // ── 2. MAIN CUSTOMER DOMAIN ISOLATION ──
+            // ── 3. MAIN CUSTOMER DOMAIN ISOLATION ──
             // If attempting to access staff paths on Main customer domain (shopcalm.in),
             // silently redirect to customer home page so admin login remains 100% cloaked & invisible to public.
             if ($isStaffPath) {
+                return redirect('/');
+            }
+        }
                 return redirect('/');
             }
         }

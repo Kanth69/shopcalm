@@ -38,11 +38,11 @@ class ProductController extends Controller
         $user = $this->getCurrentUser();
         $isSuperAdmin = $user && $user->isSuperAdmin();
 
-        $query = Product::with(['category', 'brand'])
+        $query = Product::with(['category', 'brand', 'seller', 'latestRejectionReason'])
             ->withAvg(['reviews as avg_rating' => fn($q) => $q->where('status', 'Approved')], 'rating');
 
-        if (!$isSuperAdmin) {
-            $query->where('submitted_by', $user?->id);
+        if ($request->filled('seller_id')) {
+            $query->where('seller_id', $request->seller_id);
         } elseif ($request->filled('submitted_by')) {
             $query->where('submitted_by', $request->submitted_by);
         }
@@ -136,43 +136,94 @@ class ProductController extends Controller
     }
 
     /**
-     * Dedicated view for products awaiting Admin review.
+     * Dedicated view for products awaiting Quality Review (from Sellers and in-house).
      */
     public function pending(Request $request): View
     {
-        $user = $this->getCurrentUser();
-        $isSuperAdmin = $user && $user->isSuperAdmin();
-
-        $query = Product::with(['category', 'brand'])
+        $query = Product::with(['category', 'brand', 'seller', 'submitter'])
             ->where('status', 'Pending_Approval');
 
-        if (!$isSuperAdmin) {
-            $query->where('submitted_by', $user?->id);
+        if ($request->filled('seller_id')) {
+            $query->where('seller_id', $request->seller_id);
         }
 
-        $products = $query->latest()->paginate(15);
+        $products = $query->latest()->paginate(15)->withQueryString();
 
         return view('product-manager.products.pending', compact('products'));
     }
 
     /**
-     * Dedicated view for rejected products with admin feedback notes.
+     * Dedicated view for rejected products with feedback notes.
      */
     public function rejected(Request $request): View
     {
-        $user = $this->getCurrentUser();
-        $isSuperAdmin = $user && $user->isSuperAdmin();
-
-        $query = Product::with(['category', 'brand'])
+        $query = Product::with(['category', 'brand', 'seller', 'latestRejectionReason'])
             ->where('status', 'Rejected');
 
-        if (!$isSuperAdmin) {
-            $query->where('submitted_by', $user?->id);
+        if ($request->filled('seller_id')) {
+            $query->where('seller_id', $request->seller_id);
         }
 
-        $products = $query->latest()->paginate(15);
+        $products = $query->latest()->paginate(15)->withQueryString();
 
         return view('product-manager.products.rejected', compact('products'));
+    }
+
+    /**
+     * Approve a pending product and make it live on the storefront.
+     */
+    public function approve(Request $request, Product $product): RedirectResponse
+    {
+        $user = $this->getCurrentUser();
+
+        $updateData = [
+            'status'           => 'Active',
+            'rejection_reason' => null,
+        ];
+
+        if ($request->filled('price')) {
+            $updateData['price'] = (float) $request->price;
+        }
+
+        $product->update($updateData);
+        $product->rejectionReasons()->where('status', 'active')->update(['status' => 'resolved']);
+
+        return back()->with('toast', [
+            'type'    => 'success',
+            'title'   => 'Product Approved',
+            'message' => "Product '{$product->name}' is now approved and live on the customer storefront.",
+        ]);
+    }
+
+    /**
+     * Reject a product with mandatory feedback reason.
+     */
+    public function reject(Request $request, Product $product): RedirectResponse
+    {
+        $user = $this->getCurrentUser();
+
+        $request->validate([
+            'rejection_reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ], [
+            'rejection_reason.required' => 'Please provide a clear reason for rejecting this product.',
+        ]);
+
+        $product->update([
+            'status'           => 'Rejected',
+            'rejection_reason' => $request->rejection_reason,
+        ]);
+
+        $product->rejectionReasons()->create([
+            'rejected_by' => $user?->id,
+            'reason'      => $request->rejection_reason,
+            'status'      => 'active',
+        ]);
+
+        return back()->with('toast', [
+            'type'    => 'info',
+            'title'   => 'Product Rejected',
+            'message' => "Product '{$product->name}' marked as rejected with feedback sent to the seller.",
+        ]);
     }
 
     /**

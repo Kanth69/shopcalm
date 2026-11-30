@@ -604,6 +604,20 @@
                 </li>
                 @endif
 
+                <li class="nav-header">Marketplace Partners</li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('admin.sellers.*') ? 'active' : '' }}" href="{{ route('admin.sellers.index') }}">
+                        <i class="bi bi-shop" style="color: #2dd4bf;"></i>
+                        <span class="nav-label">Merchant Sellers</span>
+                        @php
+                            $globalPendingSellersCount = \App\Models\SellerProfile::where('status', 'pending_approval')->count();
+                        @endphp
+                        @if($globalPendingSellersCount > 0)
+                            <span class="badge bg-warning text-dark rounded-pill ms-auto" style="font-size: 0.65rem; padding: 0.2em 0.55em;">{{ $globalPendingSellersCount }} New</span>
+                        @endif
+                    </a>
+                </li>
+
                 <li class="nav-header">Sales &amp; Orders</li>
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}" href="{{ route('admin.orders.index') }}">

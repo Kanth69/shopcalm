@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'marketing.staff' => \App\Http\Middleware\MarketingMiddleware::class,
             'guest.admin' => \App\Http\Middleware\RedirectIfAdmin::class,
             'profile.setup' => \App\Http\Middleware\CheckProfileSetup::class,
+            'seller' => \App\Http\Middleware\SellerMiddleware::class,
         ]);
 
         $middleware->prepend(\App\Http\Middleware\EnsureDomainIsolation::class);

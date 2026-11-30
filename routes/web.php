@@ -55,6 +55,15 @@ $registerStaffRoutes = function () {
         Route::resource('categories', CategoryController::class)->except(['show']);
         Route::resource('brands', BrandController::class)->except(['show']);
         Route::resource('products', ProductController::class);
+
+        // Seller Partner Management
+        Route::get('sellers', [\App\Http\Controllers\Admin\SellerManagementController::class, 'index'])->name('sellers.index');
+        Route::get('sellers/{seller}', [\App\Http\Controllers\Admin\SellerManagementController::class, 'show'])->name('sellers.show');
+        Route::post('sellers/invite', [\App\Http\Controllers\Admin\SellerManagementController::class, 'invite'])->name('sellers.invite');
+        Route::post('sellers/{seller}/approve', [\App\Http\Controllers\Admin\SellerManagementController::class, 'approve'])->name('sellers.approve');
+        Route::post('sellers/{seller}/reject', [\App\Http\Controllers\Admin\SellerManagementController::class, 'reject'])->name('sellers.reject');
+        Route::post('sellers/{seller}/suspend', [\App\Http\Controllers\Admin\SellerManagementController::class, 'suspend'])->name('sellers.suspend');
+        Route::post('sellers/{seller}/reactivate', [\App\Http\Controllers\Admin\SellerManagementController::class, 'reactivate'])->name('sellers.reactivate');
         Route::resource('coupons', CouponController::class);
         Route::resource('offers', \App\Http\Controllers\Admin\OfferController::class)->except(['show']);
         Route::resource('banners', BannerController::class)->except(['show']);
@@ -176,6 +185,8 @@ $registerStaffRoutes = function () {
             // Products
             Route::get('products/pending', [\App\Http\Controllers\ProductManager\ProductController::class, 'pending'])->name('products.pending');
             Route::get('products/rejected', [\App\Http\Controllers\ProductManager\ProductController::class, 'rejected'])->name('products.rejected');
+            Route::post('products/{product}/approve', [\App\Http\Controllers\ProductManager\ProductController::class, 'approve'])->name('products.approve');
+            Route::post('products/{product}/reject', [\App\Http\Controllers\ProductManager\ProductController::class, 'reject'])->name('products.reject');
             Route::post('products/{product}/resubmit', [\App\Http\Controllers\ProductManager\ProductController::class, 'resubmit'])->name('products.resubmit');
             Route::post('products/{product}/toggle-status', [\App\Http\Controllers\ProductManager\ProductController::class, 'toggleStatus'])->name('products.toggle-status');
             Route::delete('products/gallery/{id}', [\App\Http\Controllers\ProductManager\ProductController::class, 'deleteGalleryImage'])->name('products.gallery.destroy');
@@ -363,6 +374,35 @@ $registerStaffRoutes = function () {
             Route::put('automations/{automation}', [\App\Http\Controllers\Marketing\AutomationController::class, 'update'])->name('automations.update');
         });
     });
+
+    // ─── 1.7 SELLER PARTNER PORTAL ──────────────────────────────────────────────
+    Route::prefix('seller')->name('seller.')->group(function () {
+        // Guest Auth
+        Route::get('login', [\App\Http\Controllers\Seller\SellerAuthController::class, 'showLogin'])->name('login');
+        Route::post('login', [\App\Http\Controllers\Seller\SellerAuthController::class, 'login'])->name('login.post');
+        Route::get('register', [\App\Http\Controllers\Seller\SellerAuthController::class, 'showRegister'])->name('register');
+        Route::post('register', [\App\Http\Controllers\Seller\SellerAuthController::class, 'register'])->name('register.post');
+        Route::post('logout', [\App\Http\Controllers\Seller\SellerAuthController::class, 'logout'])->name('logout');
+
+        // Status & Application Verification
+        Route::middleware(['auth:seller'])->group(function () {
+            Route::get('status', [\App\Http\Controllers\Seller\SellerAuthController::class, 'showStatus'])->name('status');
+            Route::post('resubmit', [\App\Http\Controllers\Seller\SellerAuthController::class, 'resubmit'])->name('resubmit');
+        });
+
+        // Authenticated & Approved Seller Operations
+        Route::middleware(['auth:seller', 'seller'])->group(function () {
+            Route::get('/', [\App\Http\Controllers\Seller\SellerDashboardController::class, 'index']);
+            Route::get('dashboard', [\App\Http\Controllers\Seller\SellerDashboardController::class, 'index'])->name('dashboard');
+            Route::get('profile', [\App\Http\Controllers\Seller\SellerDashboardController::class, 'profile'])->name('profile');
+            Route::put('profile', [\App\Http\Controllers\Seller\SellerDashboardController::class, 'updateProfile'])->name('profile.update');
+
+            Route::resource('products', \App\Http\Controllers\Seller\SellerProductController::class)->except(['show']);
+            Route::resource('orders', \App\Http\Controllers\Seller\SellerOrderController::class)->only(['index', 'show']);
+        });
+    });
+
+    Route::get('/become-a-seller', fn() => redirect()->route('seller.register'))->name('become-a-seller');
 };
 
 // ─── 2. STOREFRONT CUSTOMER ROUTES ───────────────────────────────────────────

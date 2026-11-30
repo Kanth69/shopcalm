@@ -66,6 +66,10 @@ return [
             'driver' => 'session',
             'provider' => 'marketings',
         ],
+        'seller' => [
+            'driver' => 'session',
+            'provider' => 'sellers',
+        ],
     ],
 
     /*
@@ -111,6 +115,10 @@ return [
             'model'  => env('AUTH_MODEL', User::class),
         ],
         'marketings' => [
+            'driver' => 'eloquent',
+            'model'  => env('AUTH_MODEL', User::class),
+        ],
+        'sellers' => [
             'driver' => 'eloquent',
             'model'  => env('AUTH_MODEL', User::class),
         ],

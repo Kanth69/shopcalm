@@ -20,6 +20,7 @@ class Product extends Model
     protected $fillable = [
         'category_id',
         'brand_id',
+        'seller_id',
         'product_type',
         'name',
         'slug',
@@ -109,6 +110,21 @@ class Product extends Model
     public function submitter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(SellerProfile::class, 'seller_id');
+    }
+
+    public function isSoldByShopCalm(): bool
+    {
+        return is_null($this->seller_id);
+    }
+
+    public function getSellerDisplayNameAttribute(): string
+    {
+        return $this->seller?->shop_name ?? 'ShopCalm Retail';
     }
 
     public function productOwner(): BelongsTo

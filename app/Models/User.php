@@ -32,6 +32,7 @@ class User extends Authenticatable
     const ROLE_SUPPORT = 6;
     const ROLE_DELIVERY_PARTNER = 7;
     const ROLE_MARKETING = 8;
+    const ROLE_SELLER = 9;
 
     /**
      * The attributes that are mass assignable.
@@ -126,6 +127,11 @@ class User extends Authenticatable
     public function isCustomer(): bool
     {
         return (int) $this->role_id === self::ROLE_CUSTOMER;
+    }
+
+    public function isSeller(): bool
+    {
+        return (int) $this->role_id === self::ROLE_SELLER;
     }
 
     public function isStaff(): bool
@@ -223,6 +229,11 @@ class User extends Authenticatable
     public function profile(): HasOne
     {
         return $this->hasOne(CustomerProfile::class);
+    }
+
+    public function sellerProfile(): HasOne
+    {
+        return $this->hasOne(SellerProfile::class);
     }
 
     public function interests(): BelongsToMany
