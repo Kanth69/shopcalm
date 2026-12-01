@@ -279,7 +279,47 @@
                         </tr>
                         <tr>
                             <th class="ps-4 py-2.5 text-muted fw-normal small">SKU Code</th>
-                            <td class="pe-4 py-2.5 fw-bold text-dark font-monospace small">{{ $product->sku }}</td>
+                            <td class="pe-4 py-2.5 fw-bold text-dark font-monospace small">
+                                {{ $product->sku }}
+                                @if($product->seller_sku)
+                                    <span class="d-block text-muted fw-normal" style="font-size: 0.72rem;">Seller SKU: {{ $product->seller_sku }}</span>
+                                @endif
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="ps-4 py-2.5 text-muted fw-normal small">Store Owner</th>
+                            <td class="pe-4 py-2.5 small">
+                                @if($product->seller)
+                                    <a href="{{ route('admin.sellers.show', $product->seller) }}" class="fw-bold text-primary text-decoration-none">
+                                        {{ $product->seller->shop_name }}
+                                    </a>
+                                    <span class="d-block text-muted" style="font-size: 0.72rem;">Account Manager: {{ $product->seller->assignedAdmin?->name ?? 'Unassigned (Super Admin)' }}</span>
+                                @else
+                                    <span class="badge bg-primary bg-opacity-10 text-primary">ShopCalm Retail (1P In-House)</span>
+                                @endif
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="ps-4 py-2.5 text-muted fw-normal small">Created By</th>
+                            <td class="pe-4 py-2.5 text-dark small">
+                                {{ $product->submitter?->name ?? 'System' }}
+                                @if($product->submitter)
+                                    <span class="badge bg-light text-secondary border ms-1" style="font-size: 0.68rem;">{{ $product->submitter->role_name }}</span>
+                                @endif
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="ps-4 py-2.5 text-muted fw-normal small">Approved By</th>
+                            <td class="pe-4 py-2.5 text-dark small">
+                                @if($product->approvedBy)
+                                    <span class="text-success fw-semibold">{{ $product->approvedBy->name }}</span>
+                                    @if($product->approved_at)
+                                        <span class="d-block text-muted" style="font-size: 0.7rem;">{{ $product->approved_at->format('d M Y, h:i A') }}</span>
+                                    @endif
+                                @else
+                                    <span class="text-muted">{{ $product->status === 'Active' ? 'Legacy Active' : 'Pending Approval' }}</span>
+                                @endif
+                            </td>
                         </tr>
                         <tr>
                             <th class="ps-4 py-2.5 text-muted fw-normal small">Category</th>

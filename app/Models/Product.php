@@ -25,6 +25,7 @@ class Product extends Model
         'name',
         'slug',
         'sku',
+        'seller_sku',
         'short_description',
         'description',
         'tags',
@@ -40,6 +41,8 @@ class Product extends Model
         'replacement_window_days',
         'rejection_reason',
         'submitted_by',
+        'approved_by',
+        'approved_at',
         'main_image',
         'weight',
         'length',
@@ -64,6 +67,7 @@ class Product extends Model
         'mrp'                     => 'decimal:2',
         'is_replaceable'          => 'boolean',
         'replacement_window_days' => 'integer',
+        'approved_at'             => 'datetime',
         'weight'                  => 'decimal:2',
         'length'        => 'decimal:2',
         'width'         => 'decimal:2',
@@ -110,6 +114,11 @@ class Product extends Model
     public function submitter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'submitted_by');
+    }
+
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     public function seller(): BelongsTo

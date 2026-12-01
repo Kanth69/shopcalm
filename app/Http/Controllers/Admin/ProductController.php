@@ -8,6 +8,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Models\User;
 use App\Services\ImageOptimizerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -66,14 +67,15 @@ class ProductController extends Controller
             $baseQuery->whereHas('seller', fn($sq) => $sq->visibleToAdmin($adminUser));
         }
 
-        $query = (clone $baseQuery)->with(['category', 'brand', 'seller.assignedAdmin', 'latestRejectionReason', 'submitter']);
+        $query = (clone $baseQuery)->with(['category', 'brand', 'seller.assignedAdmin', 'latestRejectionReason', 'submitter', 'approvedBy']);
 
         // Search
         if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('sku', 'like', "%{$search}%");
+                  ->orWhere('sku', 'like', "%{$search}%")
+                  ->orWhere('seller_sku', 'like', "%{$search}%");
             });
         }
 
@@ -86,6 +88,35 @@ class ProductController extends Controller
         }
         if ($request->filled('status')) {
             $query->where('status', $request->status);
+        }
+        if ($request->filled('owner_type') && $isSuperAdmin) {
+            if ($request->owner_type === 'in_house') {
+                $query->whereNull('seller_id');
+            } elseif ($request->owner_type === 'marketplace') {
+                $query->whereNotNull('seller_id');
+            }
+        }
+        if ($request->filled('assigned_admin_id') && $isSuperAdmin) {
+            if ($request->assigned_admin_id === 'unassigned') {
+                $query->whereHas('seller', fn($sq) => $sq->whereNull('assigned_admin_id'));
+            } else {
+                $query->whereHas('seller', fn($sq) => $sq->where('assigned_admin_id', (int) $request->assigned_admin_id));
+            }
+        }
+        if ($request->filled('creator_type')) {
+            if ($request->creator_type === 'seller') {
+                $query->whereHas('submitter', fn($uq) => $uq->where('role_id', User::ROLE_SELLER));
+            } elseif ($request->creator_type === 'admin') {
+                $query->whereHas('submitter', fn($uq) => $uq->where('role_id', User::ROLE_ADMIN));
+            } elseif ($request->creator_type === 'super_admin') {
+                $query->where(function ($cq) {
+                    $cq->whereNull('submitted_by')
+                       ->orWhereHas('submitter', fn($uq) => $uq->where('role_id', User::ROLE_SUPER_ADMIN));
+                });
+            }
+        }
+        if ($request->input('stock_filter') === 'low') {
+            $query->where('stock', '<=', 5);
         }
         if ($request->filled('seller_filter')) {
             if ($request->seller_filter === 'in_house' && $isSuperAdmin) {
@@ -114,6 +145,9 @@ class ProductController extends Controller
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
         $brands = Brand::where('status', 1)->orderBy('name')->get();
         $sellers = \App\Models\SellerProfile::visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
+        $adminManagers = $isSuperAdmin
+            ? User::whereIn('role_id', [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN])->where('status', 'Active')->orderBy('name')->get()
+            : collect();
 
         $totalCount = (clone $baseQuery)->count();
         $activeCount = (clone $baseQuery)->where('status', 'Active')->count();
@@ -121,17 +155,32 @@ class ProductController extends Controller
         $rejectedCount = (clone $baseQuery)->where('status', 'Rejected')->count();
         $inactiveCount = (clone $baseQuery)->where('status', 'Inactive')->count();
 
+        $inHouseCount = $isSuperAdmin ? (clone $baseQuery)->whereNull('seller_id')->count() : 0;
+        $marketplaceCount = (clone $baseQuery)->whereNotNull('seller_id')->count();
+        $lowStockCount = (clone $baseQuery)->where('stock', '<=', 5)->count();
+        $sellerSubmittedCount = (clone $baseQuery)->whereHas('submitter', fn($uq) => $uq->where('role_id', User::ROLE_SELLER))->count();
+        $adminCreatedCount = (clone $baseQuery)->where(function ($cq) {
+            $cq->whereNull('submitted_by')
+               ->orWhereHas('submitter', fn($uq) => $uq->whereIn('role_id', [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN]));
+        })->count();
+
         return view('admin.products.index', compact(
             'products',
             'categories',
             'brands',
             'sellers',
+            'adminManagers',
             'isSuperAdmin',
             'totalCount',
             'activeCount',
             'pendingCount',
             'rejectedCount',
-            'inactiveCount'
+            'inactiveCount',
+            'inHouseCount',
+            'marketplaceCount',
+            'lowStockCount',
+            'sellerSubmittedCount',
+            'adminCreatedCount'
         ));
     }
 
@@ -155,6 +204,8 @@ class ProductController extends Controller
         $updateData = [
             'status'           => 'Active',
             'rejection_reason' => null,
+            'approved_by'      => $this->getAdminUser()?->id,
+            'approved_at'      => now(),
         ];
         if ($request->filled('price')) {
             $updateData['price'] = (float) $request->price;
@@ -294,6 +345,10 @@ class ProductController extends Controller
         $validated['is_replaceable'] = $request->boolean('is_replaceable');
         $validated['replacement_window_days'] = $validated['is_replaceable'] ? ($request->input('replacement_window_days', 7) ?: 7) : 0;
         $validated['submitted_by'] = $this->getAdminUser()?->id;
+        if ($validated['status'] === 'Active') {
+            $validated['approved_by'] = $this->getAdminUser()?->id;
+            $validated['approved_at'] = now();
+        }
         $validated['featured'] = $request->has('featured');
         $validated['trending'] = $request->has('trending');
         $validated['has_options'] = $request->boolean('has_options');
@@ -364,13 +419,15 @@ class ProductController extends Controller
     {
         $this->authorizeProductAccess($product);
         $product->load([
-            'category', 
-            'brand', 
-            'seller',
-            'galleryImages', 
+            'category',
+            'brand',
+            'seller.assignedAdmin',
+            'submitter',
+            'approvedBy',
+            'galleryImages',
             'reviews.user',
             'stockMovements.createdBy',
-            'rejectionReasons.rejector'
+            'rejectionReasons.rejector',
         ]);
         $product = $offerService->applyOfferDiscountToProduct($product);
         return view('admin.products.show', compact('product'));

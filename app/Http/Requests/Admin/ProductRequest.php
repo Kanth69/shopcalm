@@ -22,6 +22,7 @@ class ProductRequest extends FormRequest
             'category_id' => 'required|exists:categories,id',
             'brand_id' => 'nullable|exists:brands,id',
             'sku' => 'required|string|max:100|unique:products,sku,' . $productId,
+            'seller_sku' => 'nullable|string|max:100',
             'slug' => 'nullable|string|max:255|unique:products,slug,' . $productId,
             'short_description' => 'nullable|string|max:500',
             'description' => 'nullable|string',

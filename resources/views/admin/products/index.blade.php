@@ -63,6 +63,57 @@
 
 @section('content')
 
+{{-- Super Admin / Account Manager Catalog KPI Strip --}}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3 col-lg">
+        <a href="{{ route('admin.products.index') }}" class="text-decoration-none d-block h-100">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold" style="font-size: 0.68rem;">All Catalog SKUs</span>
+                <h4 class="fw-bold text-dark my-1 mb-0">{{ number_format($totalCount) }}</h4>
+                <span class="text-success small" style="font-size: 0.72rem;">{{ $activeCount }} Live Active</span>
+            </div>
+        </a>
+    </div>
+    @if($isSuperAdmin ?? true)
+        <div class="col-6 col-md-3 col-lg">
+            <a href="{{ route('admin.products.index', ['owner_type' => 'in_house']) }}" class="text-decoration-none d-block h-100">
+                <div class="card border-0 shadow-sm p-3 h-100">
+                    <span class="text-muted small text-uppercase fw-semibold" style="font-size: 0.68rem;">ShopCalm 1P Store</span>
+                    <h4 class="fw-bold text-primary my-1 mb-0">{{ number_format($inHouseCount ?? 0) }}</h4>
+                    <span class="text-muted small" style="font-size: 0.72rem;">Direct In-House</span>
+                </div>
+            </a>
+        </div>
+    @endif
+    <div class="col-6 col-md-3 col-lg">
+        <a href="{{ route('admin.products.index', ['owner_type' => 'marketplace']) }}" class="text-decoration-none d-block h-100">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold" style="font-size: 0.68rem;">{{ ($isSuperAdmin ?? true) ? 'Marketplace 3P' : 'My Sellers SKUs' }}</span>
+                <h4 class="fw-bold text-info my-1 mb-0">{{ number_format($marketplaceCount ?? 0) }}</h4>
+                <span class="text-muted small" style="font-size: 0.72rem;">{{ $sellerSubmittedCount ?? 0 }} Seller | {{ $adminCreatedCount ?? 0 }} Staff</span>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3 col-lg">
+        <a href="{{ route('admin.products.index', ['status' => 'Pending_Approval']) }}" class="text-decoration-none d-block h-100">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold" style="font-size: 0.68rem;">Pending Approval</span>
+                <h4 class="fw-bold text-warning my-1 mb-0">{{ number_format($pendingCount) }}</h4>
+                <span class="text-muted small" style="font-size: 0.72rem;">Needs QC Review</span>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3 col-lg">
+        <a href="{{ route('admin.products.index', ['stock_filter' => 'low']) }}" class="text-decoration-none d-block h-100">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold" style="font-size: 0.68rem;">Low / Out Stock</span>
+                <h4 class="fw-bold text-danger my-1 mb-0">{{ number_format($lowStockCount ?? 0) }}</h4>
+                <span class="text-muted small" style="font-size: 0.72rem;">Stock &lt;= 5 Units</span>
+            </div>
+        </a>
+    </div>
+</div>
+
 @if($pendingCount > 0)
     <div class="alert border-0 shadow-sm rounded-4 p-3.5 mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3" 
         style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border-left: 5px solid #d97706 !important;">
@@ -170,6 +221,29 @@
                     </select>
                 </div>
                 <div class="col-md-2">
+                    <select name="creator_type" class="form-select" style="border-radius: 10px; border-color: #cbd5e1; font-size: 0.85rem;" onchange="this.form.submit()">
+                        <option value="">Created By: Anyone</option>
+                        <option value="seller" {{ request('creator_type') === 'seller' ? 'selected' : '' }}>Created By Seller</option>
+                        <option value="admin" {{ request('creator_type') === 'admin' ? 'selected' : '' }}>Created By Admin</option>
+                        @if($isSuperAdmin ?? true)
+                            <option value="super_admin" {{ request('creator_type') === 'super_admin' ? 'selected' : '' }}>Created By Super Admin</option>
+                        @endif
+                    </select>
+                </div>
+                @if(($isSuperAdmin ?? true) && isset($adminManagers))
+                    <div class="col-md-2">
+                        <select name="assigned_admin_id" class="form-select" style="border-radius: 10px; border-color: #cbd5e1; font-size: 0.85rem;" onchange="this.form.submit()">
+                            <option value="">Account Manager: All</option>
+                            <option value="unassigned" {{ request('assigned_admin_id') === 'unassigned' ? 'selected' : '' }}>Unassigned Seller</option>
+                            @foreach($adminManagers as $mgr)
+                                <option value="{{ $mgr->id }}" {{ (string) request('assigned_admin_id') === (string) $mgr->id ? 'selected' : '' }}>
+                                    Mgr: {{ $mgr->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                <div class="col-md-2">
                     <select name="sort" class="form-select" style="border-radius: 10px; border-color: #cbd5e1; font-size: 0.85rem;" onchange="this.form.submit()">
                         <option value="latest" {{ request('sort') == 'latest' ? 'selected' : '' }}>Sort: Latest</option>
                         <option value="oldest" {{ request('sort') == 'oldest' ? 'selected' : '' }}>Sort: Oldest</option>
@@ -181,7 +255,7 @@
                     <button type="submit" class="btn btn-primary w-100 fw-semibold" style="border-radius: 10px; font-size: 0.82rem;" title="Apply Filter">
                         <i class="bi bi-funnel"></i>
                     </button>
-                    @if(request()->hasAny(['search', 'category_id', 'brand_id', 'status', 'sort']))
+                    @if(request()->hasAny(['search', 'category_id', 'brand_id', 'status', 'seller_filter', 'owner_type', 'assigned_admin_id', 'creator_type', 'stock_filter', 'sort']))
                         <a href="{{ route('admin.products.index') }}" class="btn btn-light" style="border-radius: 10px; border: 1px solid #e2e8f0; font-size: 0.82rem;" title="Reset Filters">
                             <i class="bi bi-x-lg"></i>
                         </a>
@@ -209,7 +283,7 @@
                     <tr>
                         <th class="ps-4 text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Product</th>
                         <th class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Category & Brand</th>
-                        <th class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Product Owner</th>
+                        <th class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Ownership &amp; Audit</th>
                         <th class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Price & Margin</th>
                         <th class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Approval Status</th>
                         <th class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem; letter-spacing: 0.05em;">Policy & Badges</th>
@@ -244,13 +318,28 @@
                         </td>
                         <td>
                             @if($product->seller)
-                                <span class="badge bg-info bg-opacity-10 text-dark border border-info border-opacity-25 rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
-                                    <i class="bi bi-shop me-1 text-primary"></i> Seller: {{ Str::limit($product->seller->shop_name, 18) }}
-                                </span>
+                                <a href="{{ route('admin.sellers.show', $product->seller) }}" class="badge bg-info bg-opacity-10 text-dark border border-info border-opacity-25 rounded-pill px-2.5 py-1 text-decoration-none d-inline-block" style="font-size: 0.72rem;">
+                                    <i class="bi bi-shop me-1 text-primary"></i> {{ Str::limit($product->seller->shop_name, 20) }}
+                                </a>
+                                <div class="text-muted mt-1" style="font-size: 0.7rem;">
+                                    Mgr: <strong>{{ $product->seller->assignedAdmin?->name ?? 'Unassigned' }}</strong>
+                                </div>
                             @else
                                 <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
-                                    <i class="bi bi-shield-check me-1"></i> ShopCalm In-House
+                                    <i class="bi bi-shield-check me-1"></i> ShopCalm 1P Retail
                                 </span>
+                            @endif
+
+                            @if($product->submitter)
+                                <div class="text-secondary mt-1" style="font-size: 0.7rem;">
+                                    Created by: <strong>{{ $product->submitter->name }}</strong> ({{ $product->submitter->role_name }})
+                                </div>
+                            @endif
+
+                            @if($product->approvedBy)
+                                <div class="text-success" style="font-size: 0.68rem;">
+                                    Approved by: {{ $product->approvedBy->name }}
+                                </div>
                             @endif
                         </td>
                         <td>

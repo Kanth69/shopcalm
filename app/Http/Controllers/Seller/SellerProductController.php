@@ -110,6 +110,7 @@ class SellerProductController extends Controller
             'category_id'       => ['required', 'exists:categories,id'],
             'brand_id'          => ['nullable', 'exists:brands,id'],
             'sku'               => ['nullable', 'string', 'max:100', 'unique:products,sku'],
+            'seller_sku'        => ['nullable', 'string', 'max:100'],
             'short_description' => ['nullable', 'string', 'max:500'],
             'description'       => ['nullable', 'string'],
             'mrp'               => ['required', 'numeric', 'min:0'],
@@ -164,6 +165,7 @@ class SellerProductController extends Controller
             'brand_id'                => $request->brand_id,
             'name'                    => $request->name,
             'sku'                     => $sku,
+            'seller_sku'              => $request->seller_sku,
             'short_description'       => $request->short_description,
             'description'             => $request->description,
             'mrp'                     => (float) $request->mrp,
@@ -218,6 +220,7 @@ class SellerProductController extends Controller
             'category_id'       => ['required', 'exists:categories,id'],
             'brand_id'          => ['nullable', 'exists:brands,id'],
             'sku'               => ['required', 'string', 'max:100', "unique:products,sku,{$product->id}"],
+            'seller_sku'        => ['nullable', 'string', 'max:100'],
             'short_description' => ['nullable', 'string', 'max:500'],
             'description'       => ['nullable', 'string'],
             'mrp'               => ['required', 'numeric', 'min:0'],
@@ -256,6 +259,7 @@ class SellerProductController extends Controller
             'brand_id'                => $request->brand_id,
             'name'                    => $request->name,
             'sku'                     => $request->sku,
+            'seller_sku'              => $request->seller_sku,
             'short_description'       => $request->short_description,
             'description'             => $request->description,
             'mrp'                     => (float) $request->mrp,
@@ -273,17 +277,30 @@ class SellerProductController extends Controller
             $updateData['main_image'] = $this->imageOptimizer->optimizeAndStore($request->file('main_image'), 'products/main');
         }
 
-        // If product was rejected, re-submitting automatically changes status back to Pending_Approval
-        if ($product->status === 'Rejected') {
+        // If product was rejected, re-submitting changes status back to Pending_Approval.
+        // If an Active product has its Title, Category, or Main Image altered, require Admin re-approval (price/stock stays instant).
+        $needsReapproval = ($product->status === 'Active') && (
+            trim($request->name) !== trim($product->name)
+            || (int) $request->category_id !== (int) $product->category_id
+            || $request->hasFile('main_image')
+        );
+
+        if ($product->status === 'Rejected' || $needsReapproval) {
             $updateData['status'] = 'Pending_Approval';
             $updateData['rejection_reason'] = null;
+            $updateData['approved_by'] = null;
+            $updateData['approved_at'] = null;
             $product->rejectionReasons()->where('status', 'active')->update(['status' => 'resolved']);
         }
 
         $product->update($updateData);
 
+        $msg = $needsReapproval
+            ? "Product '{$product->name}' updated and sent for Admin re-approval because Title, Category, or Photo changed."
+            : "Product '{$product->name}' updated successfully.";
+
         return redirect()->route('seller.products.index')
-            ->with('success', "Product '{$product->name}' updated successfully.");
+            ->with('success', $msg);
     }
 
     /**
