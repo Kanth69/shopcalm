@@ -15,6 +15,7 @@ class SellerProfile extends Model
 
     protected $fillable = [
         'user_id',
+        'assigned_admin_id',
         'legal_business_name',
         'shop_name',
         'slug',
@@ -92,6 +93,33 @@ class SellerProfile extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function assignedAdmin(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_admin_id');
+    }
+
+    public function scopeVisibleToAdmin($query, ?User $admin)
+    {
+        if (!$admin) {
+            return $query->whereRaw('1 = 0');
+        }
+        if ($admin->isSuperAdmin()) {
+            return $query;
+        }
+        return $query->where('assigned_admin_id', $admin->id);
+    }
+
+    public function isAccessibleByAdmin(?User $admin): bool
+    {
+        if (!$admin || !$admin->isAdmin()) {
+            return false;
+        }
+        if ($admin->isSuperAdmin()) {
+            return true;
+        }
+        return (int) $this->assigned_admin_id === (int) $admin->id;
     }
 
     public function category(): BelongsTo

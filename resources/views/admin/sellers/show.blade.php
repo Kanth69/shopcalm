@@ -58,7 +58,8 @@
                         </div>
                         <p class="text-muted small mb-0 mt-1">
                             Legal Entity: <strong>{{ $seller->legal_business_name }}</strong> |
-                            Applied: {{ $seller->created_at->format('d M Y, h:i A') }}
+                            Applied: {{ $seller->created_at->format('d M Y, h:i A') }} |
+                            Account Manager: <strong>{{ $seller->assignedAdmin?->name ?? 'Unassigned (Super Admin Direct)' }}</strong>
                         </p>
                     </div>
                 </div>
@@ -100,12 +101,14 @@
                         <span class="text-muted small">{{ $seller->hasCompletedKyc() ? 'Setup already completed by merchant.' : 'No active setup link. Generate one below to share with the seller.' }}</span>
                     @endif
                 </div>
-                <form action="{{ route('admin.sellers.generate-link', $seller) }}" method="POST" class="flex-shrink-0">
-                    @csrf
-                    <button type="submit" class="btn btn-sm btn-outline-dark">
-                        <i class="bi bi-arrow-repeat me-1"></i> {{ $setupUrl ? 'Regenerate Link' : 'Generate 1-Click Link' }}
-                    </button>
-                </form>
+                @if($isSuperAdmin)
+                    <form action="{{ route('admin.sellers.generate-link', $seller) }}" method="POST" class="flex-shrink-0">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-outline-dark">
+                            <i class="bi bi-arrow-repeat me-1"></i> {{ $setupUrl ? 'Regenerate Link' : 'Generate 1-Click Link' }}
+                        </button>
+                    </form>
+                @endif
             </div>
         </div>
     @endif
@@ -209,7 +212,7 @@
                             @endif
                         </li>
                     </ul>
-                    @if($seller->hasCompletedKyc() && !$seller->is_bank_verified)
+                    @if($isSuperAdmin && $seller->hasCompletedKyc() && !$seller->is_bank_verified)
                         <form action="{{ route('admin.sellers.verify-kyc', $seller) }}" method="POST" class="mt-3">
                             @csrf
                             <button type="submit" class="btn btn-sm btn-success w-100 fw-semibold">
@@ -270,36 +273,65 @@
                         <strong class="fs-5 text-dark">{{ $seller->getEffectiveCommissionPercentage() }}%</strong>
                     </div>
 
+                    @if($isSuperAdmin)
+                        <form action="{{ route('admin.sellers.assign-admin', $seller) }}" method="POST" class="mb-3">
+                            @csrf
+                            <label class="form-label small fw-semibold text-dark mb-1">Assigned Account Manager (Admin)</label>
+                            <div class="input-group input-group-sm">
+                                <select name="assigned_admin_id" class="form-select">
+                                    <option value="">-- Unassigned (Super Admin Direct) --</option>
+                                    @foreach($adminManagers as $mgr)
+                                        <option value="{{ $mgr->id }}" {{ (int)$seller->assigned_admin_id === (int)$mgr->id ? 'selected' : '' }}>
+                                            {{ $mgr->name }} ({{ $mgr->role_name }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <button type="submit" class="btn btn-primary fw-semibold">Assign</button>
+                            </div>
+                        </form>
+                    @else
+                        <div class="mb-3 small">
+                            <span class="text-muted d-block">Assigned Account Manager:</span>
+                            <strong class="text-primary">{{ $seller->assignedAdmin?->name ?? 'Assigned to You' }}</strong>
+                        </div>
+                    @endif
+
                     <hr class="my-3">
 
-                    @if($seller->status === 'pending_approval' || $seller->status === 'rejected')
-                        <div class="d-flex flex-column gap-2">
-                            <form action="{{ route('admin.sellers.approve', $seller) }}" method="POST">
-                                @csrf
-                                <div class="input-group mb-2">
-                                    <span class="input-group-text small bg-light">Commission %</span>
-                                    <input type="number" step="0.1" name="custom_commission_percentage" class="form-control" value="{{ $seller->custom_commission_percentage }}" placeholder="e.g. 10.0">
-                                    <button type="submit" class="btn btn-success px-3">
-                                        <i class="bi bi-check-lg me-1"></i> Approve Stage 1
-                                    </button>
-                                </div>
-                            </form>
+                    @if($isSuperAdmin)
+                        @if($seller->status === 'pending_approval' || $seller->status === 'rejected')
+                            <div class="d-flex flex-column gap-2">
+                                <form action="{{ route('admin.sellers.approve', $seller) }}" method="POST">
+                                    @csrf
+                                    <div class="input-group mb-2">
+                                        <span class="input-group-text small bg-light">Commission %</span>
+                                        <input type="number" step="0.1" name="custom_commission_percentage" class="form-control" value="{{ $seller->custom_commission_percentage }}" placeholder="e.g. 10.0">
+                                        <button type="submit" class="btn btn-success px-3">
+                                            <i class="bi bi-check-lg me-1"></i> Approve Stage 1
+                                        </button>
+                                    </div>
+                                </form>
 
-                            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectSellerModal">
-                                <i class="bi bi-x-circle me-1"></i> Reject / Request Update
+                                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectSellerModal">
+                                    <i class="bi bi-x-circle me-1"></i> Reject / Request Update
+                                </button>
+                            </div>
+                        @elseif($seller->status === 'approved')
+                            <button type="button" class="btn btn-outline-danger btn-sm w-100" data-bs-toggle="modal" data-bs-target="#suspendSellerModal">
+                                <i class="bi bi-slash-circle me-1"></i> Suspend Seller Account
                             </button>
+                        @elseif($seller->status === 'suspended')
+                            <form action="{{ route('admin.sellers.reactivate', $seller) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="btn btn-success btn-sm w-100">
+                                    <i class="bi bi-arrow-repeat me-1"></i> Re-Activate Seller Account
+                                </button>
+                            </form>
+                        @endif
+                    @else
+                        <div class="alert alert-light border small text-muted mb-0">
+                            Account onboarding, commission rates, KYC verification &amp; suspension are managed exclusively by Super Admin. You manage this seller's catalog &amp; support.
                         </div>
-                    @elseif($seller->status === 'approved')
-                        <button type="button" class="btn btn-outline-danger btn-sm w-100" data-bs-toggle="modal" data-bs-target="#suspendSellerModal">
-                            <i class="bi bi-slash-circle me-1"></i> Suspend Seller Account
-                        </button>
-                    @elseif($seller->status === 'suspended')
-                        <form action="{{ route('admin.sellers.reactivate', $seller) }}" method="POST">
-                            @csrf
-                            <button type="submit" class="btn btn-success btn-sm w-100">
-                                <i class="bi bi-arrow-repeat me-1"></i> Re-Activate Seller Account
-                            </button>
-                        </form>
                     @endif
                 </div>
             </div>

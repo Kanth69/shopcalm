@@ -1,16 +1,33 @@
 @extends('admin.layouts.app')
 
-@section('header', 'Merchant Partners')
+@section('header', $isSuperAdmin ? 'Merchant Partners' : 'My Assigned Sellers')
 
 @section('breadcrumb')
     <li class="breadcrumb-item"><a href="{{ route('admin.dashboard') }}">Dashboard</a></li>
-    <li class="breadcrumb-item active" aria-current="page">Sellers</li>
+    <li class="breadcrumb-item active" aria-current="page">{{ $isSuperAdmin ? 'Sellers' : 'My Assigned Sellers' }}</li>
 @endsection
 
 @section('actions')
-    <button type="button" class="btn btn-primary fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#inviteSellerModal" style="border-radius: 10px; font-size: 0.875rem;">
-        <i class="bi bi-person-plus-fill me-1"></i> Direct Onboard Seller
-    </button>
+    @if($isSuperAdmin)
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('admin.sellers.enquiries') }}" class="btn btn-outline-dark fw-semibold px-3 position-relative" style="border-radius: 10px; font-size: 0.875rem;">
+                <i class="bi bi-inbox me-1"></i> Partner Enquiries
+                @if(($newEnquiriesCount ?? 0) > 0)
+                    <span class="badge bg-warning text-dark rounded-pill ms-1">{{ $newEnquiriesCount }}</span>
+                @endif
+            </a>
+            <button type="button" class="btn btn-outline-primary fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#bulkReassignModal" style="border-radius: 10px; font-size: 0.875rem;">
+                <i class="bi bi-arrow-left-right me-1"></i> Reassign Admin
+            </button>
+            <button type="button" class="btn btn-primary fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#inviteSellerModal" style="border-radius: 10px; font-size: 0.875rem;">
+                <i class="bi bi-person-plus-fill me-1"></i> Direct Onboard Seller
+            </button>
+        </div>
+    @else
+        <span class="badge bg-light text-dark border px-3 py-2 small">
+            Scoped View: Showing only sellers assigned to you by Super Admin
+        </span>
+    @endif
 @endsection
 
 @section('content')
@@ -37,11 +54,22 @@
                     </a>
                 </div>
 
-                <form action="{{ route('admin.sellers.index') }}" method="GET" class="d-flex gap-2" style="min-width: 280px;">
+                <form action="{{ route('admin.sellers.index') }}" method="GET" class="d-flex flex-wrap gap-2" style="min-width: 320px;">
                     @if(request('status'))
                         <input type="hidden" name="status" value="{{ request('status') }}">
                     @endif
-                    <div class="input-group input-group-sm">
+                    @if($isSuperAdmin)
+                        <select name="assigned_admin_id" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                            <option value="">All Managers</option>
+                            <option value="unassigned" {{ request('assigned_admin_id') === 'unassigned' ? 'selected' : '' }}>Unassigned</option>
+                            @foreach($adminManagers as $mgr)
+                                <option value="{{ $mgr->id }}" {{ (string) request('assigned_admin_id') === (string) $mgr->id ? 'selected' : '' }}>
+                                    {{ $mgr->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    @endif
+                    <div class="input-group input-group-sm flex-grow-1" style="min-width: 210px;">
                         <input type="text" name="search" class="form-control" placeholder="Search shop, phone, city..." value="{{ request('search') }}">
                         <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
                     </div>
@@ -67,6 +95,7 @@
                                 <th>Shop & Business</th>
                                 <th>Contact Person</th>
                                 <th>Pickup Hub</th>
+                                <th>Account Manager</th>
                                 <th>Category</th>
                                 <th>Commission</th>
                                 <th>Applied Date</th>
@@ -95,6 +124,15 @@
                                     <td>
                                         <strong class="text-dark d-block">{{ $seller->pickup_city ?? 'N/A' }}</strong>
                                         <span class="text-muted" style="font-size: 0.75rem;">PIN: {{ $seller->pickup_pincode ?? 'N/A' }}</span>
+                                    </td>
+                                    <td>
+                                        @if($seller->assignedAdmin)
+                                            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25">
+                                                {{ $seller->assignedAdmin->name }}
+                                            </span>
+                                        @else
+                                            <span class="badge bg-light text-muted border">Unassigned</span>
+                                        @endif
                                     </td>
                                     <td>{{ $seller->category->name ?? 'General' }}</td>
                                     <td>
@@ -138,7 +176,7 @@
                                                 <i class="bi bi-eye"></i> View
                                             </a>
 
-                                            @if($seller->status === 'pending_approval')
+                                            @if($isSuperAdmin && $seller->status === 'pending_approval')
                                                 <!-- Quick Approve Form -->
                                                 <form action="{{ route('admin.sellers.approve', $seller) }}" method="POST" class="d-inline" onsubmit="return confirm('Approve this seller account?');">
                                                     @csrf
@@ -165,6 +203,46 @@
     </div>
 </div>
 
+@if($isSuperAdmin)
+<!-- Bulk Reassign Admin Modal -->
+<div class="modal fade" id="bulkReassignModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title fs-6 fw-bold">Bulk Reassign Sellers Between Admins</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ route('admin.sellers.bulk-reassign') }}" method="POST">
+                @csrf
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Transfer All Sellers From <span class="text-danger">*</span></label>
+                        <select name="from_admin_id" class="form-select" required>
+                            <option value="unassigned">Unassigned Sellers</option>
+                            @foreach($adminManagers as $mgr)
+                                <option value="{{ $mgr->id }}">{{ $mgr->name }} ({{ $mgr->role_name }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold">Assign To New Admin Manager</label>
+                        <select name="to_admin_id" class="form-select">
+                            <option value="">-- Leave Unassigned (Super Admin Direct) --</option>
+                            @foreach($adminManagers as $mgr)
+                                <option value="{{ $mgr->id }}">{{ $mgr->name }} ({{ $mgr->role_name }})</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">Transfer Sellers</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Direct Onboard / Invite Seller Modal -->
 <div class="modal fade" id="inviteSellerModal" tabindex="-1" aria-labelledby="inviteSellerModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
@@ -178,7 +256,7 @@
             <form action="{{ route('admin.sellers.invite') }}" method="POST">
                 @csrf
                 <div class="modal-body p-4">
-                    <p class="text-muted small mb-3">Provision credentials directly for top brands & wholesale manufacturers. Account will be instantly pre-approved.</p>
+                    <p class="text-muted small mb-3">Provision credentials directly for Bengaluru merchants and assign an Account Manager Admin. Account is pre-approved immediately.</p>
                     
                     <div class="row g-3">
                         <div class="col-md-6">
@@ -210,17 +288,26 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Assign Account Manager (Admin)</label>
+                            <select name="assigned_admin_id" class="form-select">
+                                <option value="">-- Super Admin Direct / Unassigned --</option>
+                                @foreach($adminManagers as $mgr)
+                                    <option value="{{ $mgr->id }}">{{ $mgr->name }} ({{ $mgr->role_name }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Custom Commission %</label>
+                            <input type="number" step="0.1" name="custom_commission_percentage" class="form-control" placeholder="e.g. 8.0 (Optional)">
+                        </div>
+                        <div class="col-md-6">
                             <label class="form-label small fw-semibold">Pickup City <span class="text-danger">*</span></label>
                             <input type="text" name="pickup_city" class="form-control" value="Bengaluru" placeholder="e.g. Bengaluru" required>
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label class="form-label small fw-semibold">Pickup Pincode <span class="text-danger">*</span></label>
                             <input type="text" name="pickup_pincode" class="form-control" placeholder="e.g. 560053" required>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Custom Commission %</label>
-                            <input type="number" step="0.1" name="custom_commission_percentage" class="form-control" placeholder="e.g. 8.0 (Optional)">
                         </div>
                         <div class="col-12">
                             <label class="form-label small fw-semibold">Temporary Password (Leave blank to auto-generate)</label>
@@ -238,4 +325,5 @@
         </div>
     </div>
 </div>
+@endif
 @endsection

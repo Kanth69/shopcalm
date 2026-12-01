@@ -534,7 +534,11 @@
                 @php
                     $adminAuthUser = auth('admin')->user() ?? auth()->user();
                     $isSuperAdminUser = optional($adminAuthUser)->isSuperAdmin() ?? false;
-                    $globalPendingProductsCount = \App\Models\Product::where('status', 'Pending_Approval')->count();
+                    $globalPendingProductsCount = $isSuperAdminUser
+                        ? \App\Models\Product::where('status', 'Pending_Approval')->count()
+                        : \App\Models\Product::where('status', 'Pending_Approval')
+                            ->whereHas('seller', fn($sq) => $sq->visibleToAdmin($adminAuthUser))
+                            ->count();
                 @endphp
 
                 <li class="nav-header">Catalog & Approvals</li>
@@ -599,21 +603,39 @@
                 <li class="nav-item">
                     <a class="nav-link {{ (request()->routeIs('admin.sellers.index') || request()->routeIs('admin.sellers.show')) ? 'active' : '' }}" href="{{ route('admin.sellers.index') }}">
                         <i class="bi bi-shop" style="color: #2dd4bf;"></i>
-                        <span class="nav-label">Merchant Sellers</span>
+                        <span class="nav-label">{{ $isSuperAdminUser ? 'Merchant Sellers' : 'My Assigned Sellers' }}</span>
                         @php
-                            $globalPendingSellersCount = \App\Models\SellerProfile::where('status', 'pending_approval')->count();
+                            $globalPendingSellersCount = $isSuperAdminUser
+                                ? \App\Models\SellerProfile::where('status', 'pending_approval')->count()
+                                : 0;
                         @endphp
                         @if($globalPendingSellersCount > 0)
                             <span class="badge bg-warning text-dark rounded-pill ms-auto" style="font-size: 0.65rem; padding: 0.2em 0.55em;">{{ $globalPendingSellersCount }} New</span>
                         @endif
                     </a>
                 </li>
+                @if($isSuperAdminUser)
+                    <li class="nav-item">
+                        <a class="nav-link {{ request()->routeIs('admin.sellers.enquiries*') ? 'active' : '' }}" href="{{ route('admin.sellers.enquiries') }}">
+                            <i class="bi bi-inbox" style="color: #38bdf8;"></i>
+                            <span class="nav-label">Partner Enquiries</span>
+                            @php
+                                $globalNewEnquiriesCount = \App\Models\SellerEnquiry::where('status', 'new')->count();
+                            @endphp
+                            @if($globalNewEnquiriesCount > 0)
+                                <span class="badge bg-warning text-dark rounded-pill ms-auto" style="font-size: 0.65rem; padding: 0.2em 0.55em;">{{ $globalNewEnquiriesCount }}</span>
+                            @endif
+                        </a>
+                    </li>
+                @endif
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('admin.sellers.settlements*') ? 'active' : '' }}" href="{{ route('admin.sellers.settlements') }}">
                         <i class="bi bi-wallet2" style="color: #fbbf24;"></i>
-                        <span class="nav-label">Seller Payouts</span>
+                        <span class="nav-label">{{ $isSuperAdminUser ? 'Seller Payouts' : 'Seller Payouts (View)' }}</span>
                         @php
-                            $globalReadyPayoutsCount = \App\Models\SellerSettlement::where('status', 'ready_for_payout')->count();
+                            $globalReadyPayoutsCount = \App\Models\SellerSettlement::where('status', 'ready_for_payout')
+                                ->whereHas('seller', fn($sq) => $sq->visibleToAdmin($adminAuthUser))
+                                ->count();
                         @endphp
                         @if($globalReadyPayoutsCount > 0)
                             <span class="badge bg-info text-dark rounded-pill ms-auto" style="font-size: 0.65rem; padding: 0.2em 0.55em;">{{ $globalReadyPayoutsCount }} Ready</span>

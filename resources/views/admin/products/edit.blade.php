@@ -446,6 +446,21 @@
                 </div>
                 <div class="card-body p-4">
                     <div class="mb-3">
+                        <label class="form-label fw-bold text-dark small">Product Owner (Store / Seller)</label>
+                        <select name="seller_id" id="admin_seller_select" class="form-select @error('seller_id') is-invalid @enderror">
+                            @if($isSuperAdmin ?? true)
+                                <option value="" {{ old('seller_id', $product->seller_id) ? '' : 'selected' }}>ShopCalm Retail (In-House 1P)</option>
+                            @endif
+                            @foreach(($sellers ?? []) as $sel)
+                                <option value="{{ $sel->id }}" {{ (string) old('seller_id', $product->seller_id) === (string) $sel->id ? 'selected' : '' }}>
+                                    Seller: {{ $sel->shop_name }} ({{ $sel->pickup_city }})
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('seller_id') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                    </div>
+
+                    <div class="mb-3">
                         <label class="form-label fw-bold text-dark small">Category <span class="text-danger">*</span></label>
                         <select name="category_id" id="category_id" class="form-select @error('category_id') is-invalid @enderror" required>
                             @foreach($categories as $category)

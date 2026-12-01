@@ -158,8 +158,10 @@
                 </div>
                 <div class="col-md-2">
                     <select name="seller_filter" class="form-select" style="border-radius: 10px; border-color: #cbd5e1; font-size: 0.85rem;" onchange="this.form.submit()">
-                        <option value="">All Product Owners</option>
-                        <option value="in_house" {{ request('seller_filter') == 'in_house' ? 'selected' : '' }}>ShopCalm (In-House 1P)</option>
+                        <option value="">{{ ($isSuperAdmin ?? true) ? 'All Product Owners' : 'All Assigned Sellers' }}</option>
+                        @if($isSuperAdmin ?? true)
+                            <option value="in_house" {{ request('seller_filter') == 'in_house' ? 'selected' : '' }}>ShopCalm (In-House 1P)</option>
+                        @endif
                         @if(isset($sellers))
                             @foreach($sellers as $sel)
                                 <option value="{{ $sel->id }}" {{ request('seller_filter') == $sel->id ? 'selected' : '' }}>Seller: {{ $sel->shop_name }}</option>

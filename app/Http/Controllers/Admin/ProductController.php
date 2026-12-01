@@ -32,9 +32,41 @@ class ProductController extends Controller
         }
     }
 
+    /**
+     * Enforce seller scoping for Assigned Admin managers; Super Admin can access all (1P + 3P).
+     */
+    protected function authorizeProductAccess(Product $product): void
+    {
+        $user = $this->getAdminUser();
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Unauthorized.');
+        }
+
+        if ($user->isSuperAdmin()) {
+            return;
+        }
+
+        if (is_null($product->seller_id)) {
+            abort(403, 'Unauthorized. Only Super Admin can access or modify ShopCalm 1P In-House products.');
+        }
+
+        $product->loadMissing('seller');
+        if (!$product->seller || !$product->seller->isAccessibleByAdmin($user)) {
+            abort(403, 'Unauthorized. This product belongs to a seller assigned to another Account Manager.');
+        }
+    }
+
     public function index(Request $request)
     {
-        $query = Product::with(['category', 'brand', 'seller', 'latestRejectionReason', 'submitter']);
+        $adminUser = $this->getAdminUser();
+        $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
+
+        $baseQuery = Product::query();
+        if (!$isSuperAdmin) {
+            $baseQuery->whereHas('seller', fn($sq) => $sq->visibleToAdmin($adminUser));
+        }
+
+        $query = (clone $baseQuery)->with(['category', 'brand', 'seller.assignedAdmin', 'latestRejectionReason', 'submitter']);
 
         // Search
         if ($request->filled('search')) {
@@ -56,15 +88,15 @@ class ProductController extends Controller
             $query->where('status', $request->status);
         }
         if ($request->filled('seller_filter')) {
-            if ($request->seller_filter === 'in_house') {
+            if ($request->seller_filter === 'in_house' && $isSuperAdmin) {
                 $query->whereNull('seller_id');
-            } else {
+            } elseif ($request->seller_filter !== 'in_house') {
                 $query->where('seller_id', (int) $request->seller_filter);
             }
         } elseif ($request->filled('submitted_by')) {
-            if ($request->submitted_by === 'in_house') {
+            if ($request->submitted_by === 'in_house' && $isSuperAdmin) {
                 $query->whereNull('seller_id');
-            } else {
+            } elseif ($request->submitted_by !== 'in_house') {
                 $query->where('submitted_by', $request->submitted_by);
             }
         }
@@ -81,19 +113,20 @@ class ProductController extends Controller
         $products = $query->paginate(10)->withQueryString();
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
         $brands = Brand::where('status', 1)->orderBy('name')->get();
-        $sellers = \App\Models\SellerProfile::where('status', 'approved')->orderBy('shop_name')->get();
+        $sellers = \App\Models\SellerProfile::visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
 
-        $totalCount = Product::count();
-        $activeCount = Product::where('status', 'Active')->count();
-        $pendingCount = Product::where('status', 'Pending_Approval')->count();
-        $rejectedCount = Product::where('status', 'Rejected')->count();
-        $inactiveCount = Product::where('status', 'Inactive')->count();
+        $totalCount = (clone $baseQuery)->count();
+        $activeCount = (clone $baseQuery)->where('status', 'Active')->count();
+        $pendingCount = (clone $baseQuery)->where('status', 'Pending_Approval')->count();
+        $rejectedCount = (clone $baseQuery)->where('status', 'Rejected')->count();
+        $inactiveCount = (clone $baseQuery)->where('status', 'Inactive')->count();
 
         return view('admin.products.index', compact(
-            'products', 
-            'categories', 
+            'products',
+            'categories',
             'brands',
             'sellers',
+            'isSuperAdmin',
             'totalCount',
             'activeCount',
             'pendingCount',
@@ -108,6 +141,7 @@ class ProductController extends Controller
     public function approve(Request $request, Product $product)
     {
         $this->authorize('approve-products');
+        $this->authorizeProductAccess($product);
 
         // Ensure 3P marketplace seller has completed Stage 2 Pickup Address, Bank & PAN before products go Live
         if ($product->seller && !$product->seller->hasCompletedKyc()) {
@@ -166,6 +200,7 @@ class ProductController extends Controller
     public function reject(Request $request, Product $product)
     {
         $this->authorize('approve-products');
+        $this->authorizeProductAccess($product);
 
         $request->validate([
             'rejection_reason' => ['required', 'string', 'min:5', 'max:1000'],
@@ -195,15 +230,39 @@ class ProductController extends Controller
     public function create()
     {
         $this->checkSuperAdmin();
+        $adminUser = $this->getAdminUser();
+        $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
+        $sellers = \App\Models\SellerProfile::visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
+
+        if (!$isSuperAdmin && $sellers->isEmpty()) {
+            return redirect()->route('admin.products.index')->with('toast', [
+                'type'    => 'error',
+                'title'   => 'No Assigned Sellers',
+                'message' => 'You currently have no approved sellers assigned to you. Ask Super Admin to assign a seller first.',
+            ]);
+        }
+
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
         $brands = Brand::where('status', 1)->orderBy('name')->get();
-        return view('admin.products.create', compact('categories', 'brands'));
+        return view('admin.products.create', compact('categories', 'brands', 'sellers', 'isSuperAdmin'));
     }
 
     public function store(ProductRequest $request)
     {
         $this->checkSuperAdmin();
+        $adminUser = $this->getAdminUser();
+        $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
+
         $validated = $request->validated();
+
+        $sellerId = $request->filled('seller_id') ? (int) $request->input('seller_id') : null;
+        if (!$isSuperAdmin) {
+            if (!$sellerId || !\App\Models\SellerProfile::visibleToAdmin($adminUser)->where('id', $sellerId)->exists()) {
+                abort(403, 'Unauthorized. You can only create products for sellers assigned to you.');
+            }
+        }
+        $validated['seller_id'] = $sellerId;
+
         $validated['slug'] = !empty($validated['slug']) ? $validated['slug'] : Str::slug($validated['name']);
 
         // Handle duplicate slug
@@ -222,11 +281,13 @@ class ProductController extends Controller
         $validated['cost_price'] = $request->filled('cost_price') ? (float)$request->cost_price : null;
         $validated['price'] = $request->filled('price') ? (float)$request->price : 0;
 
-        if (is_null($validated['cost_price']) || $validated['cost_price'] <= 0) {
-            return back()->withInput()->withErrors(['cost_price' => 'Cost Price is required for ShopCalm In-House products to prevent loss/negative margins.']);
-        }
-        if ($validated['price'] <= $validated['cost_price']) {
-            return back()->withInput()->withErrors(['price' => 'Selling Price must be greater than Cost Price for ShopCalm In-House products.']);
+        if (is_null($sellerId)) {
+            if (is_null($validated['cost_price']) || $validated['cost_price'] <= 0) {
+                return back()->withInput()->withErrors(['cost_price' => 'Cost Price is required for ShopCalm In-House products to prevent loss/negative margins.']);
+            }
+            if ($validated['price'] <= $validated['cost_price']) {
+                return back()->withInput()->withErrors(['price' => 'Selling Price must be greater than Cost Price for ShopCalm In-House products.']);
+            }
         }
 
         $validated['status'] = $validated['status'] ?? 'Active';
@@ -301,6 +362,7 @@ class ProductController extends Controller
 
     public function show(Product $product, \App\Services\OfferService $offerService)
     {
+        $this->authorizeProductAccess($product);
         $product->load([
             'category', 
             'brand', 
@@ -317,16 +379,34 @@ class ProductController extends Controller
     public function edit(Product $product)
     {
         $this->checkSuperAdmin();
+        $this->authorizeProductAccess($product);
+        $adminUser = $this->getAdminUser();
+        $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
+        $sellers = \App\Models\SellerProfile::visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
         $brands = Brand::where('status', 1)->orderBy('name')->get();
         $product->load('galleryImages');
-        return view('admin.products.edit', compact('product', 'categories', 'brands'));
+        return view('admin.products.edit', compact('product', 'categories', 'brands', 'sellers', 'isSuperAdmin'));
     }
 
     public function update(ProductRequest $request, Product $product)
     {
         $this->checkSuperAdmin();
+        $this->authorizeProductAccess($product);
+        $adminUser = $this->getAdminUser();
+        $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
+
         $validated = $request->validated();
+        if ($isSuperAdmin && $request->has('seller_id')) {
+            $validated['seller_id'] = $request->filled('seller_id') ? (int) $request->input('seller_id') : null;
+        } elseif (!$isSuperAdmin) {
+            $targetSellerId = $request->filled('seller_id') ? (int) $request->input('seller_id') : (int) $product->seller_id;
+            if (!\App\Models\SellerProfile::visibleToAdmin($adminUser)->where('id', $targetSellerId)->exists()) {
+                abort(403, 'Unauthorized seller assignment.');
+            }
+            $validated['seller_id'] = $targetSellerId;
+        }
+        $effectiveSellerId = $validated['seller_id'] ?? $product->seller_id;
         $validated['slug'] = !empty($validated['slug']) ? $validated['slug'] : Str::slug($validated['name']);
 
         // Handle duplicate slug
@@ -348,7 +428,7 @@ class ProductController extends Controller
         $validated['cost_price'] = $request->filled('cost_price') ? (float)$request->cost_price : null;
         $validated['price'] = $request->filled('price') ? (float)$request->price : (float)$product->price;
 
-        if (is_null($product->seller_id)) {
+        if (is_null($effectiveSellerId)) {
             if (is_null($validated['cost_price']) || $validated['cost_price'] <= 0) {
                 return back()->withInput()->withErrors(['cost_price' => 'Cost Price is required for ShopCalm In-House products to prevent loss/negative margins.']);
             }
@@ -429,6 +509,7 @@ class ProductController extends Controller
 
     public function destroy(Request $request, Product $product)
     {
+        $this->authorizeProductAccess($product);
         $product->delete();
 
         if ($request->ajax() || $request->wantsJson()) {
@@ -444,7 +525,10 @@ class ProductController extends Controller
     public function deleteGalleryImage($id)
     {
         $this->checkSuperAdmin();
-        $image = ProductImage::findOrFail($id);
+        $image = ProductImage::with('product.seller')->findOrFail($id);
+        if ($image->product) {
+            $this->authorizeProductAccess($image->product);
+        }
         Storage::disk('public')->delete($image->image);
         $image->delete();
 

@@ -105,12 +105,12 @@
                         </div>
 
                         <div class="col-md-3">
-                            <label class="form-label fw-bold text-dark small">Purchase Cost Price (CP) <span class="text-danger">*</span></label>
+                            <label class="form-label fw-bold text-dark small">Purchase Cost Price (CP) @if($isSuperAdmin ?? true)<span class="text-danger" id="costPriceReqStar">*</span>@endif</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light text-muted">₹</span>
-                                <input type="number" name="cost_price" id="admin_input_cost" step="0.01" min="0.01" class="form-control @error('cost_price') is-invalid @enderror" value="{{ old('cost_price') }}" required placeholder="e.g. 250.00" oninput="calculateAdminMarginPreview()">
+                                <input type="number" name="cost_price" id="admin_input_cost" step="0.01" min="0" class="form-control @error('cost_price') is-invalid @enderror" value="{{ old('cost_price') }}" {{ ($isSuperAdmin ?? true) ? 'required' : '' }} placeholder="e.g. 250.00" oninput="calculateAdminMarginPreview()">
                             </div>
-                            <div class="form-text text-muted" style="font-size: 0.72rem;">ShopCalm purchase rate (required for 1P products).</div>
+                            <div class="form-text text-muted" style="font-size: 0.72rem;">Required for ShopCalm 1P items; optional for 3P Seller items.</div>
                             @error('cost_price') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                         </div>
 
@@ -355,6 +355,23 @@
                     </h6>
                 </div>
                 <div class="card-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-dark small">Product Owner (Store / Seller) @if(!($isSuperAdmin ?? true))<span class="text-danger">*</span>@endif</label>
+                        <select name="seller_id" id="admin_seller_select" class="form-select @error('seller_id') is-invalid @enderror" {{ !($isSuperAdmin ?? true) ? 'required' : '' }} onchange="const cp=document.getElementById('admin_input_cost'); const star=document.getElementById('costPriceReqStar'); if(cp){ cp.required = (this.value === ''); } if(star){ star.style.display = (this.value === '') ? '' : 'none'; }">
+                            @if($isSuperAdmin ?? true)
+                                <option value="" {{ old('seller_id') ? '' : 'selected' }}>ShopCalm Retail (In-House 1P)</option>
+                            @else
+                                <option value="">Select Assigned Seller</option>
+                            @endif
+                            @foreach(($sellers ?? []) as $sel)
+                                <option value="{{ $sel->id }}" {{ old('seller_id') == $sel->id ? 'selected' : '' }}>
+                                    Seller: {{ $sel->shop_name }} ({{ $sel->pickup_city }})
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('seller_id') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                    </div>
+
                     <div class="mb-3">
                         <label class="form-label fw-bold text-dark small">Category <span class="text-danger">*</span></label>
                         <select name="category_id" id="category_id" class="form-select @error('category_id') is-invalid @enderror" required>

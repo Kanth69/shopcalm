@@ -58,11 +58,16 @@ $registerStaffRoutes = function () {
 
         // Seller Partner Management
         Route::get('sellers', [\App\Http\Controllers\Admin\SellerManagementController::class, 'index'])->name('sellers.index');
+        Route::get('sellers/enquiries', [\App\Http\Controllers\Admin\SellerManagementController::class, 'enquiries'])->name('sellers.enquiries');
+        Route::post('sellers/enquiries/{enquiry}/convert', [\App\Http\Controllers\Admin\SellerManagementController::class, 'convertEnquiry'])->name('sellers.enquiries.convert');
+        Route::post('sellers/enquiries/{enquiry}/close', [\App\Http\Controllers\Admin\SellerManagementController::class, 'closeEnquiry'])->name('sellers.enquiries.close');
+        Route::post('sellers/bulk-reassign', [\App\Http\Controllers\Admin\SellerManagementController::class, 'bulkReassign'])->name('sellers.bulk-reassign');
         Route::get('sellers/settlements', [\App\Http\Controllers\Admin\SellerManagementController::class, 'settlements'])->name('sellers.settlements');
         Route::post('sellers/settlements/release-ready', [\App\Http\Controllers\Admin\SellerManagementController::class, 'releaseReturnWindowSettlements'])->name('sellers.settlements.release-ready');
         Route::post('sellers/settlements/{settlement}/mark-paid', [\App\Http\Controllers\Admin\SellerManagementController::class, 'markSettlementPaid'])->name('sellers.settlements.mark-paid');
         Route::get('sellers/{seller}', [\App\Http\Controllers\Admin\SellerManagementController::class, 'show'])->name('sellers.show');
         Route::post('sellers/invite', [\App\Http\Controllers\Admin\SellerManagementController::class, 'invite'])->name('sellers.invite');
+        Route::post('sellers/{seller}/assign-admin', [\App\Http\Controllers\Admin\SellerManagementController::class, 'assignAdmin'])->name('sellers.assign-admin');
         Route::post('sellers/{seller}/approve', [\App\Http\Controllers\Admin\SellerManagementController::class, 'approve'])->name('sellers.approve');
         Route::post('sellers/{seller}/reject', [\App\Http\Controllers\Admin\SellerManagementController::class, 'reject'])->name('sellers.reject');
         Route::post('sellers/{seller}/suspend', [\App\Http\Controllers\Admin\SellerManagementController::class, 'suspend'])->name('sellers.suspend');

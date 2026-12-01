@@ -9,12 +9,18 @@
 @endsection
 
 @section('actions')
-    <form action="{{ route('admin.sellers.settlements.release-ready') }}" method="POST" class="d-inline">
-        @csrf
-        <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
-            <i class="bi bi-arrow-repeat me-1"></i> Release Mature Return-Window Payouts
-        </button>
-    </form>
+    @if($isSuperAdmin)
+        <form action="{{ route('admin.sellers.settlements.release-ready') }}" method="POST" class="d-inline">
+            @csrf
+            <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
+                <i class="bi bi-arrow-repeat me-1"></i> Release Mature Return-Window Payouts
+            </button>
+        </form>
+    @else
+        <span class="badge bg-light text-dark border px-3 py-2 small">
+            Read-Only View: Assigned Sellers Ledger (Only Super Admin can release payouts)
+        </span>
+    @endif
 @endsection
 
 @section('content')
@@ -123,10 +129,15 @@
                                     </td>
                                     <td class="text-end">
                                         @if($settle->status !== 'paid')
-                                            <button type="button" class="btn btn-sm btn-success py-1 px-2" data-bs-toggle="modal" data-bs-target="#payModal-{{ $settle->id }}">
-                                                <i class="bi bi-check2-circle me-1"></i> Mark Paid
-                                            </button>
+                                            @if($isSuperAdmin)
+                                                <button type="button" class="btn btn-sm btn-success py-1 px-2" data-bs-toggle="modal" data-bs-target="#payModal-{{ $settle->id }}">
+                                                    <i class="bi bi-check2-circle me-1"></i> Mark Paid
+                                                </button>
+                                            @else
+                                                <span class="badge bg-light text-muted border small">Super Admin Payout Only</span>
+                                            @endif
 
+                                            @if($isSuperAdmin)
                                             <div class="modal fade text-start" id="payModal-{{ $settle->id }}" tabindex="-1" aria-hidden="true">
                                                 <div class="modal-dialog">
                                                     <div class="modal-content border-0 shadow">
@@ -155,6 +166,7 @@
                                                     </div>
                                                 </div>
                                             </div>
+                                            @endif
                                         @else
                                             <span class="text-muted small">{{ $settle->paid_at?->format('d M Y') }}</span>
                                         @endif

@@ -18,6 +18,7 @@ class ProductRequest extends FormRequest
 
         return [
             'name' => 'required|string|max:255',
+            'seller_id' => 'nullable|exists:seller_profiles,id',
             'category_id' => 'required|exists:categories,id',
             'brand_id' => 'nullable|exists:brands,id',
             'sku' => 'required|string|max:100|unique:products,sku,' . $productId,

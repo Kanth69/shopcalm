@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\SellerEnquiry;
 use App\Models\SellerProfile;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -109,51 +110,34 @@ class SellerAuthController extends Controller
     }
 
     /**
-     * Process Stage 1 quick seller registration application (30-second signup).
+     * Submit Partner Onboarding Enquiry (Curated Marketplace: Super Admin reviews & creates seller account).
      */
     public function register(Request $request): RedirectResponse
     {
         $request->validate([
             'name'           => ['required', 'string', 'max:150'],
-            'mobile_number'  => ['required', 'string', 'max:20', 'unique:users,mobile_number'],
-            'email'          => ['required', 'email', 'max:190', 'unique:users,email'],
-            'password'       => ['required', 'string', 'min:8', 'confirmed'],
+            'mobile_number'  => ['required', 'string', 'max:20'],
+            'email'          => ['required', 'email', 'max:190'],
             'shop_name'      => ['required', 'string', 'max:200'],
             'category_id'    => ['nullable', 'exists:categories,id'],
             'pickup_city'    => ['required', 'string', 'max:100'],
             'pickup_pincode' => ['required', 'string', 'max:10'],
+            'notes'          => ['nullable', 'string', 'max:1000'],
         ]);
 
-        // Create User
-        $user = User::create([
-            'name'               => $request->name,
-            'email'              => $request->email,
-            'mobile_number'      => $request->mobile_number,
-            'password'           => Hash::make($request->password),
-            'role_id'            => User::ROLE_SELLER,
-            'status'             => 'Active',
-            'mobile_verified_at' => now(),
+        SellerEnquiry::create([
+            'name'          => trim($request->name),
+            'mobile_number' => trim($request->mobile_number),
+            'email'         => trim($request->email),
+            'shop_name'     => trim($request->shop_name),
+            'category_id'   => $request->category_id,
+            'city'          => trim($request->pickup_city ?: 'Bengaluru'),
+            'pincode'       => trim($request->pickup_pincode),
+            'notes'         => $request->notes,
+            'status'        => 'new',
         ]);
 
-        // Create Stage 1 Seller Profile (Bank & exact Pickup Address collected in Stage 2 after verification)
-        SellerProfile::create([
-            'user_id'               => $user->id,
-            'legal_business_name'   => $request->shop_name,
-            'shop_name'             => $request->shop_name,
-            'business_type'         => 'proprietorship',
-            'category_id'           => $request->category_id,
-            'pickup_contact_person' => $request->name,
-            'pickup_mobile'         => $request->mobile_number,
-            'pickup_city'           => $request->pickup_city,
-            'pickup_state'          => 'Karnataka',
-            'pickup_pincode'        => $request->pickup_pincode,
-            'status'                => 'pending_approval',
-            'payout_cycle_days'     => 7,
-        ]);
-
-        Auth::guard('seller')->login($user);
-
-        return redirect()->route('seller.status')->with('success', 'Application received! Our ShopCalm merchant team will call you within 24 hours to activate your store.');
+        return back()->with('enquiry_submitted', 'Thank you! Your ShopCalm onboarding request has been received. Our Super Admin team will verify your Bengaluru store details and send you a 1-Click Account Setup Link shortly.');
     }
 
     /**

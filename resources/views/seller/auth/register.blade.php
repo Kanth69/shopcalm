@@ -71,13 +71,20 @@
 <div class="register-container">
     <div class="header-card">
         <span class="badge px-3 py-1 mb-2 text-uppercase fw-bold" style="background-color: rgba(13, 148, 136, 0.25); color: #2dd4bf;">
-            30-Second Quick Application
+            Curated Bengaluru Seller Onboarding
         </span>
-        <h1 class="h3 fw-bold mb-1">Sell on ShopCalm Marketplace</h1>
-        <p class="mb-0 small" style="color: #94a3b8;">No GST or Bank details needed right now. Apply in 30 seconds — our team will call to verify and activate your store.</p>
+        <h1 class="h3 fw-bold mb-1">Partner With ShopCalm Marketplace</h1>
+        <p class="mb-0 small" style="color: #94a3b8;">Submit your store details below. Our Super Admin team will call to verify and share a 1-Click Account Setup Link — no passwords or documents needed upfront.</p>
     </div>
 
     <div class="form-card">
+        @if (session('enquiry_submitted'))
+            <div class="alert alert-success py-3 px-3 mb-4">
+                <strong class="d-block mb-1">Onboarding Request Submitted</strong>
+                <span class="small">{{ session('enquiry_submitted') }}</span>
+            </div>
+        @endif
+
         @if ($errors->any())
             <div class="alert alert-danger py-2 px-3 mb-4">
                 <strong class="d-block mb-1 small">Please fix the following errors:</strong>
@@ -133,24 +140,19 @@
                     <input type="text" name="pickup_pincode" class="form-control" value="{{ old('pickup_pincode') }}" placeholder="560053" required>
                 </div>
 
-                <div class="col-md-6">
-                    <label class="form-label">Create Password <span class="text-danger">*</span></label>
-                    <input type="password" name="password" class="form-control" placeholder="Minimum 8 characters" required>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">Confirm Password <span class="text-danger">*</span></label>
-                    <input type="password" name="password_confirmation" class="form-control" placeholder="Re-enter password" required>
+                <div class="col-12">
+                    <label class="form-label">Products / Store Note <span class="text-muted fw-normal">(Optional)</span></label>
+                    <textarea name="notes" rows="2" class="form-control" placeholder="e.g. Handmade ceramics, 40 SKUs in Indiranagar">{{ old('notes') }}</textarea>
                 </div>
             </div>
 
             <div class="alert alert-light border mt-4 mb-3 py-2 px-3 small text-muted">
                 <i class="bi bi-shield-check text-success me-1"></i>
-                <strong>2-Step Onboarding:</strong> After our quick verification call, you can add your exact Pickup Address, Bank Account, and optional GST inside the portal.
+                <strong>Invite-Only Verification:</strong> Once reviewed by our Super Admin, you will receive a 1-Click Setup Link and a dedicated Account Manager Admin for your store.
             </div>
 
             <button type="submit" class="btn btn-register-submit w-100">
-                Submit Quick Application <i class="bi bi-arrow-right ms-1"></i>
+                Request Onboarding Callback <i class="bi bi-arrow-right ms-1"></i>
             </button>
 
             <div class="text-center pt-3 mt-3 border-top">
