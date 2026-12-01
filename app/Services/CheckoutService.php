@@ -6,12 +6,14 @@ use App\Enums\MovementType;
 use App\Enums\StockSource;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PaymentIntent;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Exception;
 
 class CheckoutService
@@ -116,7 +118,7 @@ class CheckoutService
             $defaultShippingFee = (float) \App\Models\Setting::get('default_shipping_fee', 40.00);
             $baseDeliveryCharge = isset($pincodeCheck['delivery_charge']) ? (float) $pincodeCheck['delivery_charge'] : $defaultShippingFee;
             $shippingFee = ($subtotalAmount >= $freeShippingMin) ? 0.00 : $baseDeliveryCharge;
-            $rawCodFee = (float) ($pincodeCheck['cod_fee'] ?? 40.00);
+            $rawCodFee = (float) ($pincodeCheck['cod_fee'] ?? (float) Setting::get('cod_flat_fee', 40.00));
 
             // Handle Offer Discount
             $offerDiscount = app(\App\Services\OfferService::class)->calculateCheckoutOfferDiscount($cart);
@@ -299,142 +301,212 @@ class CheckoutService
     }
 
     /**
-     * Create an eager Pending Online Order before payment gateway redirect.
-     * Records the order & items immediately so no transaction is ever lost.
+     * Create a lightweight PaymentIntent before Razorpay gateway modal (ZERO rows in `orders` until paid).
      */
-    public function createPendingOnlineOrder(array $data, User $user): Order
+    public function createOnlinePaymentIntent(array $data, User $user): PaymentIntent
     {
-        return DB::transaction(function () use ($data, $user) {
-            $existingPending = $this->getActivePendingOrder($user);
-            if ($existingPending && $existingPending->payment_status !== 'paid') {
-                $this->cancelStalePendingOrder($existingPending, 'Customer placed new COD order.');
+        $cart = $this->cartService->getSelectedCart();
+        if ($cart->items->isEmpty()) {
+            throw new Exception("Shopping cart has no items selected for checkout.");
+        }
+
+        $stockValidation = $this->cartService->validateSelectedItemsStock();
+        if (!$stockValidation['valid']) {
+            throw new Exception($stockValidation['message']);
+        }
+
+        $shippingZip = $data['shipping_zip'] ?? ($data['shipping_pincode'] ?? '');
+        $deliveryService = app(\App\Services\DeliveryService::class);
+        $pincodeCheck = $deliveryService->checkServiceability($shippingZip);
+        if (!$pincodeCheck['is_serviceable']) {
+            throw new Exception("Delivery is currently unavailable to PIN code {$shippingZip}. Please select a serviceable delivery address.");
+        }
+
+        $subtotalAmount = $this->cartService->subtotal();
+        $discountAmount = 0.00;
+        $couponId = null;
+        $appliedCouponCode = $data['coupon_code'] ?? Session::get('applied_coupon');
+        if ($appliedCouponCode) {
+            $coupon = $this->couponService->validateCoupon($appliedCouponCode, $user, $subtotalAmount, $cart, $data);
+            $discountAmount = $this->couponService->calculateDiscount($coupon, $subtotalAmount);
+            $couponId = $coupon->id;
+        }
+
+        $freeShippingMin = (float) Setting::get('free_shipping_min', 499);
+        $defaultShippingFee = (float) Setting::get('default_shipping_fee', 40.00);
+        $baseDeliveryCharge = isset($pincodeCheck['delivery_charge']) ? (float) $pincodeCheck['delivery_charge'] : $defaultShippingFee;
+        $shippingFee = ($subtotalAmount >= $freeShippingMin) ? 0.00 : $baseDeliveryCharge;
+
+        $offerDiscount = app(\App\Services\OfferService::class)->calculateCheckoutOfferDiscount($cart);
+        $netSubtotalAmount = max(0, $subtotalAmount - $discountAmount - $offerDiscount);
+
+        $useWallet = !empty($data['use_wallet']) || Session::get('use_wallet', false);
+        $walletAmountUsed = 0.00;
+        if ($useWallet) {
+            $userWallet = app(\App\Services\WalletService::class)->getOrCreateWallet($user);
+            if ($userWallet->status === 'active' && $userWallet->balance > 0) {
+                $walletAmountUsed = \App\Services\WalletService::calculateUsableWalletAmount((float) $userWallet->balance, $netSubtotalAmount);
+            }
+        }
+
+        $itemsPayable = max(0, $netSubtotalAmount - $walletAmountUsed);
+        $totalAmount = round($itemsPayable + $shippingFee, 2);
+
+        // Expire previous abandoned intents for this user (zero junk rows in `orders`)
+        PaymentIntent::where('user_id', $user->id)
+            ->where('status', 'pending')
+            ->update(['status' => 'expired']);
+
+        $cartItems = $cart->items->map(fn($it) => [
+            'product_id'      => $it->product_id,
+            'quantity'        => (int) $it->quantity,
+            'unit_price'      => (float) $it->unit_price,
+            'selected_option' => $it->selected_option,
+        ])->values()->all();
+
+        $payload = array_merge($data, [
+            'subtotal_amount'  => $subtotalAmount,
+            'shipping_charge'  => $shippingFee,
+            'coupon_id'        => $couponId,
+            'coupon_code'      => $appliedCouponCode,
+            'coupon_discount'  => $discountAmount,
+            'wallet_used'      => $walletAmountUsed,
+            'total_amount'     => $totalAmount,
+            'cart_items'       => $cartItems,
+        ]);
+
+        return PaymentIntent::create([
+            'user_id'          => $user->id,
+            'intent_reference' => 'INT-' . date('ym') . '-' . strtoupper(Str::random(8)),
+            'amount'           => $totalAmount,
+            'status'           => 'pending',
+            'checkout_payload' => $payload,
+            'expires_at'       => now()->addMinutes(30),
+        ]);
+    }
+
+    /**
+     * Atomically finalize a verified online PaymentIntent into a confirmed & paid Order.
+     * Safe & idempotent across concurrent frontend verify and Razorpay webhook calls.
+     */
+    public function finalizePaidOnlineIntent(PaymentIntent $intent, array $paymentDetails): Order
+    {
+        $order = DB::transaction(function () use ($intent, $paymentDetails) {
+            $lockedIntent = PaymentIntent::where('id', $intent->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedIntent->status === 'paid' && $lockedIntent->order_id) {
+                return Order::findOrFail($lockedIntent->order_id);
             }
 
-            $cart = $this->cartService->getSelectedCart();
-            if ($cart->items->isEmpty()) {
-                throw new Exception("Shopping cart has no items selected for checkout.");
+            $user = User::findOrFail($lockedIntent->user_id);
+            $payload = $lockedIntent->checkout_payload ?? [];
+            $cartItems = $payload['cart_items'] ?? [];
+            if (empty($cartItems)) {
+                throw new Exception("Checkout payload has no items to finalize.");
             }
 
-            $stockValidation = $this->cartService->validateSelectedItemsStock();
-            if (!$stockValidation['valid']) {
-                throw new Exception($stockValidation['message']);
-            }
-
-            // Validate shipping PIN code serviceability
-            $shippingZip = $data['shipping_zip'] ?? ($data['shipping_pincode'] ?? '');
-            $deliveryService = app(\App\Services\DeliveryService::class);
-            $pincodeCheck = $deliveryService->checkServiceability($shippingZip);
-            if (!$pincodeCheck['is_serviceable']) {
-                throw new Exception("Delivery is currently unavailable to PIN code {$shippingZip}. Please select a serviceable delivery address.");
-            }
-
-            $subtotalAmount = $this->cartService->subtotal();
-            $discountAmount = 0;
-            $couponId = null;
-
-            // Handle Coupon with Anti-Fraud Validation
-            $appliedCouponCode = $data['coupon_code'] ?? Session::get('applied_coupon');
-            if ($appliedCouponCode) {
-                $coupon = $this->couponService->validateCoupon($appliedCouponCode, $user, $subtotalAmount, $cart, $data);
-                $discountAmount = $this->couponService->calculateDiscount($coupon, $subtotalAmount);
-                $couponId = $coupon->id;
-            }
-
-            // Handle Shipping Fee
-            $freeShippingMin = (float) \App\Models\Setting::get('free_shipping_min', 499);
-            $defaultShippingFee = (float) \App\Models\Setting::get('default_shipping_fee', 40.00);
-            $baseDeliveryCharge = isset($pincodeCheck['delivery_charge']) ? (float) $pincodeCheck['delivery_charge'] : $defaultShippingFee;
-            $shippingFee = ($subtotalAmount >= $freeShippingMin) ? 0.00 : $baseDeliveryCharge;
-
-            // Handle Offer Discount & Net Subtotal
-            $offerDiscount = app(\App\Services\OfferService::class)->calculateCheckoutOfferDiscount($cart);
-            $netSubtotalAmount = max(0, $subtotalAmount - $discountAmount - $offerDiscount);
-
-            // Handle Wallet Deduction (Capped to max usage % of Net Items Subtotal, never covers shipping fee)
-            $useWallet = !empty($data['use_wallet']) || Session::get('use_wallet', false);
-            $walletAmountUsed = 0.00;
-            if ($useWallet && $user) {
+            // Re-validate wallet balance safely
+            $walletAmountUsed = (float) ($payload['wallet_used'] ?? 0);
+            if ($walletAmountUsed > 0) {
                 $userWallet = app(\App\Services\WalletService::class)->getOrCreateWallet($user);
-                if ($userWallet->status === 'active' && $userWallet->balance > 0) {
-                    $walletAmountUsed = \App\Services\WalletService::calculateUsableWalletAmount((float) $userWallet->balance, $netSubtotalAmount);
+                if ($userWallet->status !== 'active' || (float) $userWallet->balance < $walletAmountUsed) {
+                    $walletAmountUsed = 0.00;
                 }
             }
 
-            $itemsPayable = max(0, $netSubtotalAmount - $walletAmountUsed);
-            $totalAmount = round($itemsPayable + $shippingFee, 2);
-
             // Save address to user's address book if new
             $existingAddress = $user->addresses()
-                ->where('address', $data['shipping_address'])
-                ->where('zip', $data['shipping_zip'])
+                ->where('address', $payload['shipping_address'] ?? '')
+                ->where('zip', $payload['shipping_zip'] ?? '')
                 ->first();
-
-            if (!$existingAddress) {
+            if (!$existingAddress && !empty($payload['shipping_address']) && !empty($payload['shipping_zip'])) {
                 $user->addresses()->create([
-                    'name'    => $data['shipping_name'],
-                    'phone'   => $data['shipping_phone'],
-                    'address' => $data['shipping_address'],
-                    'city'    => $data['shipping_city'],
-                    'state'   => $data['shipping_state'],
-                    'zip'     => $data['shipping_zip'],
-                    'country' => $data['shipping_country'] ?? 'India',
-                    'latitude'  => $data['shipping_latitude'] ?? ($data['latitude'] ?? null),
-                    'longitude' => $data['shipping_longitude'] ?? ($data['longitude'] ?? null),
-                    'landmark'  => $data['shipping_landmark'] ?? ($data['landmark'] ?? null),
+                    'name'      => $payload['shipping_name'] ?? $user->name,
+                    'phone'     => $payload['shipping_phone'] ?? $user->mobile_number,
+                    'house_no'  => $payload['shipping_house_no'] ?? null,
+                    'street'    => $payload['shipping_street'] ?? null,
+                    'address'   => $payload['shipping_address'],
+                    'city'      => $payload['shipping_city'] ?? '',
+                    'state'     => $payload['shipping_state'] ?? '',
+                    'zip'       => $payload['shipping_zip'],
+                    'country'   => $payload['shipping_country'] ?? 'India',
+                    'latitude'  => $payload['shipping_latitude'] ?? null,
+                    'longitude' => $payload['shipping_longitude'] ?? null,
+                    'landmark'  => $payload['shipping_landmark'] ?? null,
                 ]);
             }
 
             $orderNumber = $this->generateOrderNumber();
 
-            // 1. Create Initial Order with 'pending' status
             $order = Order::create([
                 'user_id'                => $user->id,
                 'order_number'           => $orderNumber,
-                'subtotal_amount'        => $subtotalAmount,
-                'shipping_charge'        => $shippingFee,
-                'coupon_id'              => $couponId,
-                'coupon_discount_amount' => $discountAmount,
+                'subtotal_amount'        => (float) ($payload['subtotal_amount'] ?? $lockedIntent->amount),
+                'shipping_charge'        => (float) ($payload['shipping_charge'] ?? 0),
+                'coupon_id'              => $payload['coupon_id'] ?? null,
+                'coupon_discount_amount' => (float) ($payload['coupon_discount'] ?? 0),
                 'wallet_amount_used'     => $walletAmountUsed,
                 'cod_fee'                => 0.00,
-                'total_amount'           => $totalAmount,
+                'total_amount'           => (float) $lockedIntent->amount,
                 'payment_method'         => 'online',
-                'payment_status'         => 'pending',
-                'status'                 => 'pending',
-                'shipping_name'          => $data['shipping_name'],
-                'shipping_email'         => $data['shipping_email'] ?? ($user->email ?? null),
-                'shipping_phone'         => $data['shipping_phone'],
-                'shipping_house_no'      => $data['shipping_house_no'] ?? ($data['house_no'] ?? null),
-                'shipping_street'        => $data['shipping_street'] ?? ($data['street'] ?? null),
-                'shipping_address'       => $data['shipping_address'],
-                'shipping_city'          => $data['shipping_city'],
-                'shipping_state'         => $data['shipping_state'],
-                'shipping_zip'           => $data['shipping_zip'] ?? ($data['shipping_pincode'] ?? ''),
-                'shipping_country'       => $data['shipping_country'] ?? 'India',
-                'shipping_latitude'      => $data['shipping_latitude'] ?? ($data['latitude'] ?? null),
-                'shipping_longitude'     => $data['shipping_longitude'] ?? ($data['longitude'] ?? null),
-                'shipping_landmark'      => $data['shipping_landmark'] ?? ($data['landmark'] ?? null),
-                'notes'                  => $data['notes'] ?? null,
+                'payment_status'         => 'paid',
+                'paid_at'                => now(),
+                'status'                 => 'confirmed',
+                'shipping_name'          => $payload['shipping_name'] ?? $user->name,
+                'shipping_email'         => !empty($payload['shipping_email']) ? $payload['shipping_email'] : ($user->email ?? null),
+                'shipping_phone'         => $payload['shipping_phone'] ?? $user->mobile_number,
+                'shipping_house_no'      => $payload['shipping_house_no'] ?? null,
+                'shipping_street'        => $payload['shipping_street'] ?? null,
+                'shipping_address'       => $payload['shipping_address'] ?? '',
+                'shipping_city'          => $payload['shipping_city'] ?? '',
+                'shipping_state'         => $payload['shipping_state'] ?? '',
+                'shipping_zip'           => $payload['shipping_zip'] ?? '',
+                'shipping_country'       => $payload['shipping_country'] ?? 'India',
+                'shipping_latitude'      => $payload['shipping_latitude'] ?? null,
+                'shipping_longitude'     => $payload['shipping_longitude'] ?? null,
+                'shipping_landmark'      => $payload['shipping_landmark'] ?? null,
+                'notes'                  => $payload['notes'] ?? null,
             ]);
 
-            // 1.1 Debit Wallet Balance immediately if used (locks balance against double-spending)
             if ($walletAmountUsed > 0) {
                 app(\App\Services\WalletService::class)->redeemWalletForOrder($user, $order, $walletAmountUsed);
-                Session::forget('use_wallet');
             }
 
-            // 2. Create Order Items and Tax Calculation (with row-level lock)
+            Payment::create([
+                'order_id'             => $order->id,
+                'user_id'              => $user->id,
+                'order_number'         => $orderNumber,
+                'gateway'              => 'razorpay',
+                'gateway_order_id'     => $paymentDetails['gateway_order_id'] ?? $lockedIntent->razorpay_order_id,
+                'gateway_payment_id'   => $paymentDetails['gateway_payment_id'] ?? null,
+                'amount'               => (float) $lockedIntent->amount,
+                'currency'             => 'INR',
+                'status'               => 'SUCCESS',
+                'payment_method_group' => $paymentDetails['payment_method_group'] ?? 'online',
+                'bank_reference'       => $paymentDetails['bank_reference'] ?? ($paymentDetails['gateway_payment_id'] ?? null),
+                'payment_time'         => $paymentDetails['payment_time'] ?? now(),
+                'gateway_message'      => $paymentDetails['gateway_message'] ?? 'Razorpay Transaction Verified Successfully',
+            ]);
+
+            if (!empty($payload['coupon_id'])) {
+                $this->couponService->recordUsage((int) $payload['coupon_id'], $user, $order, (float) ($payload['coupon_discount'] ?? 0));
+            }
+
             $totalOrderTax = 0.00;
-            foreach ($cart->items as $item) {
-                $product = Product::where('id', $item->product_id)->lockForUpdate()->first();
-                $availStock = $product ? $product->getOptionStock($item->selected_option) : 0;
-                if (!$product || $availStock < $item->quantity) {
-                    throw new Exception("Product " . ($product?->name ?? 'item') . " has insufficient stock (Only {$availStock} available).");
+            foreach ($cartItems as $item) {
+                $product = Product::where('id', $item['product_id'])->lockForUpdate()->first();
+                $selectedOption = $item['selected_option'] ?? null;
+                $qty = (int) $item['quantity'];
+
+                $availStock = $product ? $product->getOptionStock($selectedOption) : 0;
+                if (!$product || $availStock < $qty) {
+                    throw new Exception("Product " . ($product?->name ?? '#' . $item['product_id']) . " has insufficient stock (Only {$availStock} available).");
                 }
 
-                $originalPrice = (float) ($product ? $product->price : $item->unit_price);
-                $unitPrice = (float) $item->unit_price;
-                $itemOfferDiscount = max(0, $originalPrice - $unitPrice);
-                $itemTotalPrice = $unitPrice * $item->quantity;
+                $originalPrice = (float) $product->price;
+                $unitPrice = (float) ($item['unit_price'] ?? $originalPrice);
+                $offerDiscount = max(0, $originalPrice - $unitPrice);
+                $itemTotalPrice = $unitPrice * $qty;
 
                 $taxRate = (float) ($product->tax_rate ?? 18.00);
                 $taxableBase = $taxRate > 0 ? ($itemTotalPrice / (1 + ($taxRate / 100))) : $itemTotalPrice;
@@ -442,48 +514,62 @@ class CheckoutService
                 $totalOrderTax += $itemTaxAmount;
 
                 $order->items()->create([
-                    'product_id'      => $item->product_id,
-                    'product_name'    => $item->product_name ?? ($product ? $product->name : 'Product'),
+                    'product_id'      => $product->id,
+                    'product_name'    => $product->name,
                     'original_price'  => $originalPrice,
-                    'offer_discount'  => $itemOfferDiscount,
+                    'offer_discount'  => $offerDiscount,
                     'unit_price'      => $unitPrice,
-                    'quantity'        => $item->quantity,
+                    'quantity'        => $qty,
                     'total_price'     => $itemTotalPrice,
                     'tax_rate'        => $taxRate,
                     'tax_amount'      => $itemTaxAmount,
-                    'selected_option' => $item->selected_option,
+                    'selected_option' => $selectedOption,
                 ]);
+
+                $stockBefore = $product->stock;
+                $stockAfter = max(0, $stockBefore - $qty);
+
+                $order->stockMovements()->create([
+                    'product_id'    => $product->id,
+                    'movement_type' => MovementType::SALE,
+                    'source'        => StockSource::ORDER,
+                    'quantity'      => $qty,
+                    'stock_before'  => $stockBefore,
+                    'stock_after'   => $stockAfter,
+                    'notes'         => "Order #{$order->order_number} placed (Online Paid)" . ($selectedOption ? " [Option: {$selectedOption}]" : "") . ".",
+                    'created_by'    => null,
+                ]);
+
+                $product->reduceOptionStock($selectedOption, $qty);
             }
 
             $order->update(['tax_amount' => $totalOrderTax]);
 
-            // 3. Create Initial Payment Ledger Entry in PENDING status
-            Payment::create([
-                'order_id'             => $order->id,
-                'user_id'              => $user->id,
-                'order_number'         => $orderNumber,
-                'gateway'              => 'razorpay',
-                'amount'               => $totalAmount,
-                'currency'             => 'INR',
-                'status'               => 'PENDING',
-                'payment_method_group' => 'online',
-                'gateway_message'      => 'Awaiting customer payment authorization on Razorpay.',
-            ]);
+            $this->orderService->recordInitialStatus($order);
+            $this->fulfillmentService->createInitialFulfillment($order);
 
-            // 4. Initial Status History
-            $order->statusHistories()->create([
-                'previous_status' => 'pending',
-                'current_status'  => 'pending',
-                'changed_by'      => $user->id,
-                'notes'           => 'Online order initiated. Awaiting payment authorization.',
+            // Clear user's selected cart items directly (works even in stateless webhook)
+            $userCart = \App\Models\Cart::where('user_id', $user->id)->first();
+            if ($userCart) {
+                $userCart->items()->where('is_selected', true)->delete();
+            }
+
+            $lockedIntent->update([
+                'status'              => 'paid',
+                'razorpay_payment_id' => $paymentDetails['gateway_payment_id'] ?? $lockedIntent->razorpay_payment_id,
+                'order_id'            => $order->id,
             ]);
 
             return $order;
         });
+
+        Session::forget(['use_wallet', 'applied_coupon']);
+        $this->dispatchOrderConfirmationNotifications($order);
+
+        return $order;
     }
 
     /**
-     * Confirm online payment for an existing pending Order (used by Mobile API & Web).
      */
     public function confirmOnlinePayment(Order $order, array $paymentData, ?User $user = null): Order
     {
@@ -670,7 +756,7 @@ class CheckoutService
             }
 
             // 2. Resolve COD fee and update total amount if switching from prepaid (0.00)
-            $newCodFee = (float) ($pincodeCheck['cod_fee'] ?? 40.00);
+            $newCodFee = (float) ($pincodeCheck['cod_fee'] ?? (float) Setting::get('cod_flat_fee', 40.00));
             $currentCodFee = (float) $order->cod_fee;
 
             $newTotalAmount = (float) $order->total_amount;
@@ -762,27 +848,6 @@ class CheckoutService
         return $order;
     }
 
-    /**
-     * Backward-compatible alias for existing callers.
-     */
-    public function finalizePrepaidOrder(string $orderNumber, array $checkoutData, array $paymentData, User $user): Order
-    {
-        $order = Order::where('order_number', $orderNumber)->first();
-        if ($order) {
-            return $this->markOrderPaid($order, $paymentData, $user);
-        }
-
-        // Fallback if order wasn't created prior to gateway
-        $data = array_merge($checkoutData, ['payment_mode' => 'online']);
-        $pendingOrder = $this->createPendingOnlineOrder($data, $user);
-        return $this->markOrderPaid($pendingOrder, $paymentData, $user);
-    }
-
-    /**
-     * Generate a unique, high-concurrency collision-proof Order Number.
-     * Global Time-Sorted Entropy Format: SC-YYMM-XXXX-XXXX
-     * Guaranteed zero collision across simultaneous multi-user checkouts with zero slow DB queries.
-     */
     public function generateOrderNumber(): string
     {
         return 'SC-' . date('ym') . '-' . strtoupper(bin2hex(random_bytes(2))) . '-' . strtoupper(bin2hex(random_bytes(2)));
@@ -793,16 +858,25 @@ class CheckoutService
      */
     protected function dispatchOrderConfirmationNotifications(Order $order): void
     {
-        try {
-            app(\App\Services\EmailService::class)->sendOrderConfirmation($order);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("[CheckoutService] Order confirmation email failed: " . $e->getMessage());
-        }
+        $orderId = $order->id;
 
-        try {
-            app(\App\Services\WhatsAppService::class)->sendOrderConfirmation($order);
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning("[CheckoutService] WhatsApp order confirmation failed: " . $e->getMessage());
-        }
+        dispatch(function () use ($orderId) {
+            $freshOrder = Order::find($orderId);
+            if (!$freshOrder) {
+                return;
+            }
+
+            try {
+                app(\App\Services\EmailService::class)->sendOrderConfirmation($freshOrder);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("[CheckoutService] Order confirmation email failed: " . $e->getMessage());
+            }
+
+            try {
+                app(\App\Services\WhatsAppService::class)->sendOrderConfirmation($freshOrder);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("[CheckoutService] WhatsApp order confirmation failed: " . $e->getMessage());
+            }
+        })->afterResponse();
     }
 }

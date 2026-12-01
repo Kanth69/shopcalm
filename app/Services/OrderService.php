@@ -35,9 +35,13 @@ class OrderService
         return $query->latest()->paginate(10);
     }
 
-    public function getAdminOrders(Request $request)
+    public function getAdminOrders(Request $request, ?\App\Models\User $scopedAdmin = null)
     {
         $query = Order::with(['user', 'items']);
+
+        if ($scopedAdmin && !$scopedAdmin->isSuperAdmin()) {
+            $query->whereHas('fulfillments.seller', fn($sq) => $sq->visibleToAdmin($scopedAdmin));
+        }
 
         if ($request->filled('search')) {
             $search = trim($request->search);

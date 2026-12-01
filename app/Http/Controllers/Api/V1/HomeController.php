@@ -122,12 +122,19 @@ class HomeController extends BaseApiController
             ->take(16)
             ->get(['id', 'name', 'slug', 'image', 'status'])
             ->map(function ($cat) {
+                $imgPath = $cat->image ? ltrim($cat->image, '/') : null;
+                $imgUrl = null;
+                if ($imgPath) {
+                    $imgUrl = str_starts_with($imgPath, 'http')
+                        ? $imgPath
+                        : (file_exists(public_path('storage/' . $imgPath)) ? asset('storage/' . $imgPath) : null);
+                }
                 return [
                     'id'        => $cat->id,
                     'name'      => $cat->name,
                     'slug'      => $cat->slug,
                     'image'     => $cat->image,
-                    'image_url' => $cat->image ? (str_starts_with($cat->image, 'http') ? $cat->image : asset('storage/' . ltrim($cat->image, '/'))) : null,
+                    'image_url' => $imgUrl,
                 ];
             });
 
@@ -137,12 +144,19 @@ class HomeController extends BaseApiController
             ->take(12)
             ->get(['id', 'name', 'slug', 'logo', 'status'])
             ->map(function ($brand) {
+                $logoPath = $brand->logo ? ltrim($brand->logo, '/') : null;
+                $logoUrl = null;
+                if ($logoPath) {
+                    $logoUrl = str_starts_with($logoPath, 'http')
+                        ? $logoPath
+                        : (file_exists(public_path('storage/' . $logoPath)) ? asset('storage/' . $logoPath) : null);
+                }
                 return [
                     'id'       => $brand->id,
                     'name'     => $brand->name,
                     'slug'     => $brand->slug,
                     'logo'     => $brand->logo,
-                    'logo_url' => $brand->logo ? (str_starts_with($brand->logo, 'http') ? $brand->logo : asset('storage/' . ltrim($brand->logo, '/'))) : null,
+                    'logo_url' => $logoUrl,
                 ];
             });
 

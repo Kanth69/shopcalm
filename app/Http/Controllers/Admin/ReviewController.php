@@ -8,9 +8,37 @@ use Illuminate\Http\Request;
 
 class ReviewController extends Controller
 {
+    protected function getAdminUser()
+    {
+        return auth('admin')->user() ?? auth()->user();
+    }
+
+    protected function scopedReviewsQuery()
+    {
+        $user = $this->getAdminUser();
+        $query = ProductReview::query();
+        if ($user && !$user->isSuperAdmin()) {
+            $query->whereHas('product.seller', fn($sq) => $sq->visibleToAdmin($user));
+        }
+        return $query;
+    }
+
+    protected function authorizeReview(ProductReview $review): void
+    {
+        $user = $this->getAdminUser();
+        if ($user && $user->isSuperAdmin()) {
+            return;
+        }
+        $review->loadMissing('product.seller');
+        if (!$user || !$review->product?->seller?->isAccessibleByAdmin($user)) {
+            abort(403, 'Unauthorized. Review does not belong to your assigned sellers.');
+        }
+    }
+
     public function index(Request $request)
     {
-        $query = ProductReview::with(['product', 'user']);
+        $baseQuery = $this->scopedReviewsQuery();
+        $query = (clone $baseQuery)->with(['product', 'user']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -33,10 +61,10 @@ class ReviewController extends Controller
         $reviews = $query->latest()->paginate(15)->withQueryString();
 
         $stats = [
-            'all'      => ProductReview::count(),
-            'pending'  => ProductReview::where('status', 'Pending')->count(),
-            'approved' => ProductReview::where('status', 'Approved')->count(),
-            'rejected' => ProductReview::where('status', 'Rejected')->count(),
+            'all'      => (clone $baseQuery)->count(),
+            'pending'  => (clone $baseQuery)->where('status', 'Pending')->count(),
+            'approved' => (clone $baseQuery)->where('status', 'Approved')->count(),
+            'rejected' => (clone $baseQuery)->where('status', 'Rejected')->count(),
         ];
 
         return view('admin.reviews.index', compact('reviews', 'stats'));
@@ -44,6 +72,7 @@ class ReviewController extends Controller
 
     public function update(Request $request, ProductReview $review)
     {
+        $this->authorizeReview($review);
         $request->validate(['status' => 'required|in:Approved,Rejected']);
         $review->update(['status' => $request->status]);
 
@@ -66,7 +95,7 @@ class ReviewController extends Controller
             'action' => 'required|in:approve,reject,delete'
         ]);
 
-        $ids = $request->ids;
+        $ids = $this->scopedReviewsQuery()->whereIn('id', $request->ids)->pluck('id')->toArray();
         $action = $request->action;
 
         if ($action === 'approve') {
@@ -88,6 +117,7 @@ class ReviewController extends Controller
 
     public function destroy(Request $request, ProductReview $review)
     {
+        $this->authorizeReview($review);
         $review->delete();
 
         if ($request->ajax() || $request->wantsJson()) {

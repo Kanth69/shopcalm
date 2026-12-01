@@ -49,6 +49,11 @@ class OrderItem extends Model
         return $this->belongsTo(Product::class)->withTrashed();
     }
 
+    public function settlement(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(SellerSettlement::class, 'order_item_id');
+    }
+
     public function getDisplayImageAttribute(): ?string
     {
         return $this->product?->getOptionImage($this->selected_option);
@@ -61,6 +66,21 @@ class OrderItem extends Model
 
     public function getTotalCostAttribute(): float
     {
+        // For 3P marketplace seller items, platform cost equals net payable owed to the seller
+        // so P&L Gross Profit reflects true ShopCalm commission earnings rather than 100% of GMV.
+        if ($this->product && !is_null($this->product->seller_id)) {
+            if ($this->relationLoaded('settlement') ? $this->settlement : $this->settlement()->exists()) {
+                $settle = $this->settlement;
+                if ($settle) {
+                    return (float) $settle->net_payable;
+                }
+            }
+            $gross = (float) $this->total_price;
+            $commPct = $this->product->seller?->getEffectiveCommissionPercentage() ?? 10.0;
+            $commAmt = round(($gross * $commPct) / 100, 2);
+            return (float) round(max(0, $gross - $commAmt), 2);
+        }
+
         return (float) ($this->cost_price * $this->quantity);
     }
 

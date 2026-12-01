@@ -465,113 +465,66 @@
 <div class="row g-4">
     {{-- ── LEFT COLUMN (7 Cols) — Operations, Products & Timeline ── --}}
     <div class="col-lg-7">
-        {{-- Card A0: Multi-Seller / Sub-Shipment Split Dispatch --}}
-        @if($order->fulfillments->count() > 1 || $order->fulfillments->contains(fn($f) => $f->seller_id !== null))
+        {{-- Card A0: Compact Seller Pickup Readiness Checklist (Only for 3P / Mixed Orders) --}}
+        @php
+            $sellerSubs = $order->fulfillments->whereNotNull('seller_id');
+            $readySellerCount = $sellerSubs->whereIn('seller_status', ['ready_pickup', 'ready_for_pickup', 'picked_up', 'delivered'])->count();
+        @endphp
+        @if($sellerSubs->isNotEmpty())
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4" style="border: 1px solid #cbd5e1 !important;">
-                <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
+                <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <h6 class="mb-0 fw-bold text-dark d-flex align-items-center gap-2" style="font-size: 0.95rem;">
-                        <i class="bi bi-diagram-3-fill text-primary"></i>
-                        <span>Seller Sub-Shipments ({{ $order->fulfillments->count() }})</span>
+                        <i class="bi bi-shop text-primary"></i>
+                        <span>Seller Pickup Checklist ({{ $sellerSubs->count() }})</span>
                     </h6>
-                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.72rem;">
-                        Per-Pickup Dispatch
-                    </span>
+                    @if($readySellerCount === $sellerSubs->count())
+                        <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.72rem;">
+                            All Sellers Ready ({{ $readySellerCount }}/{{ $sellerSubs->count() }}) • Ready for Dispatch
+                        </span>
+                    @else
+                        <span class="badge bg-warning bg-opacity-15 text-dark border border-warning rounded-pill px-2.5 py-1 fw-bold" style="font-size: 0.72rem;">
+                            Waiting for Sellers ({{ $readySellerCount }}/{{ $sellerSubs->count() }} Ready)
+                        </span>
+                    @endif
                 </div>
-                <div class="card-body p-3 d-flex flex-column gap-3 bg-light bg-opacity-50">
-                    @foreach($order->fulfillments as $sub)
-                        @php
-                            $pickup = $sub->pickup_source;
-                            $subStatus = $sub->seller_status ?? 'pending';
-                            $subBadge = match($subStatus) {
-                                'ready_for_pickup' => 'bg-info text-dark',
-                                'picked_up', 'shipped', 'out_for_delivery' => 'bg-primary text-white',
-                                'delivered' => 'bg-success text-white',
-                                'cancelled', 'returned' => 'bg-danger text-white',
-                                default => 'bg-warning text-dark',
-                            };
-                        @endphp
-                        <div class="bg-white rounded-3 border p-3 shadow-2xs">
-                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 pb-2 mb-2 border-bottom">
-                                <div>
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <span class="fw-bold font-monospace text-dark">{{ $sub->sub_order_number ?? ('#' . $order->order_number) }}</span>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Seller &amp; Pickup Address</th>
+                                <th>Items</th>
+                                <th class="text-end pe-4">Seller Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($sellerSubs as $sub)
+                                @php
+                                    $pickup = $sub->pickup_source;
+                                    $subStatus = $sub->seller_status ?? 'pending_pack';
+                                    $subBadge = match($subStatus) {
+                                        'ready_pickup', 'ready_for_pickup' => 'bg-success text-white',
+                                        'picked_up', 'shipped', 'out_for_delivery', 'delivered' => 'bg-primary text-white',
+                                        'cancelled', 'returned' => 'bg-danger text-white',
+                                        default => 'bg-warning text-dark',
+                                    };
+                                @endphp
+                                <tr>
+                                    <td class="ps-4 py-2.5">
+                                        <strong class="text-dark d-block">{{ $pickup['name'] }}</strong>
+                                        <span class="text-muted" style="font-size: 0.75rem;">{{ $pickup['address'] ?? 'Bengaluru' }} @if(!empty($pickup['phone'])) &bull; {{ $pickup['phone'] }} @endif</span>
+                                    </td>
+                                    <td class="text-secondary py-2.5">
+                                        {{ $sub->items->map(fn($i) => $i->product_name . ' x' . $i->quantity)->implode(', ') }}
+                                    </td>
+                                    <td class="text-end pe-4 py-2.5">
                                         <span class="badge {{ $subBadge }} rounded-pill" style="font-size: 0.7rem;">
                                             {{ ucwords(str_replace('_', ' ', $subStatus)) }}
                                         </span>
-                                        @if($pickup['is_seller'])
-                                            <span class="badge bg-dark bg-opacity-10 text-dark border rounded-pill" style="font-size: 0.7rem;">Seller Pickup</span>
-                                        @else
-                                            <span class="badge bg-secondary bg-opacity-10 text-secondary border rounded-pill" style="font-size: 0.7rem;">ShopCalm Hub</span>
-                                        @endif
-                                    </div>
-                                    <div class="small text-secondary mt-1">
-                                        <i class="bi bi-shop me-1 text-primary"></i><strong>{{ $pickup['name'] }}</strong>
-                                        @if(!empty($pickup['phone'])) &bull; {{ $pickup['phone'] }} @endif
-                                    </div>
-                                    <div class="small text-muted" style="font-size: 0.76rem;">
-                                        <i class="bi bi-geo-alt me-1"></i>{{ $pickup['address'] ?? 'Bengaluru' }}
-                                    </div>
-                                </div>
-                                <div class="text-end">
-                                    <div class="small text-muted" style="font-size: 0.72rem;">Sub-Shipment COD / Value</div>
-                                    <div class="fw-bold font-monospace text-dark">
-                                        Rs. {{ number_format((float) $sub->collectible_amount > 0 ? $sub->collectible_amount : $sub->subtotal_amount, 2) }}
-                                    </div>
-                                    @if((float) $sub->collectible_amount <= 0)
-                                        <span class="badge bg-success bg-opacity-10 text-success" style="font-size: 0.65rem;">Prepaid</span>
-                                    @else
-                                        <span class="badge bg-warning bg-opacity-15 text-dark" style="font-size: 0.65rem;">Collect COD: Rs. {{ number_format($sub->collectible_amount, 2) }}</span>
-                                    @endif
-                                </div>
-                            </div>
-
-                            <div class="small text-secondary mb-2">
-                                <strong>Items ({{ $sub->items->count() }}):</strong>
-                                {{ $sub->items->map(fn($i) => $i->product_name . ' x' . $i->quantity)->implode(', ') }}
-                            </div>
-
-                            @if($subStatus !== 'delivered' && $subStatus !== 'cancelled' && $order->isLocalBengaluruDelivery())
-                                <form action="{{ route('order-manager.orders.assign-rider', $order) }}" method="POST" class="row g-2 align-items-end pt-2 border-top">
-                                    @csrf
-                                    <input type="hidden" name="fulfillment_id" value="{{ $sub->id }}">
-                                    <div class="col-md-5">
-                                        <label class="form-label small fw-bold mb-1" style="font-size: 0.74rem;">Assign Rider for This Pickup</label>
-                                        <select name="rider_id" class="form-select form-select-sm sub-rider-select" data-sub="{{ $sub->id }}" required>
-                                            <option value="">-- Select Rider --</option>
-                                            @foreach($deliveryPartners as $dp)
-                                                <option value="{{ $dp->id }}"
-                                                        data-name="{{ $dp->name }}"
-                                                        data-phone="{{ $dp->mobile_number }}"
-                                                        {{ (int)$sub->rider_id === (int)$dp->id ? 'selected' : '' }}>
-                                                    {{ $dp->name }} ({{ $dp->mobile_number ?? 'No Phone' }})
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                        <input type="hidden" name="rider_name" id="subRiderName{{ $sub->id }}" value="{{ $sub->rider_name ?? '' }}">
-                                        <input type="hidden" name="rider_phone" id="subRiderPhone{{ $sub->id }}" value="{{ $sub->rider_phone ?? '' }}">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small fw-bold mb-1" style="font-size: 0.74rem;">Slot / Note</label>
-                                        <input type="text" name="delivery_slot" class="form-control form-control-sm" value="{{ $sub->delivery_slot ?? 'Express Delivery' }}" placeholder="Slot">
-                                    </div>
-                                    <div class="col-md-3">
-                                        <button type="submit" class="btn btn-sm btn-primary w-100 fw-bold rounded-pill">
-                                            {{ $sub->rider_id ? 'Reassign Rider' : 'Assign Rider' }}
-                                        </button>
-                                    </div>
-                                </form>
-                                @if($sub->rider_id)
-                                    <div class="small text-success fw-semibold mt-1" style="font-size: 0.76rem;">
-                                        <i class="bi bi-person-check-fill me-1"></i>Assigned: {{ $sub->rider_name }} ({{ $sub->rider_phone }})
-                                    </div>
-                                @endif
-                            @elseif($sub->rider_id)
-                                <div class="small text-success fw-semibold pt-2 border-top" style="font-size: 0.76rem;">
-                                    <i class="bi bi-check-circle-fill me-1"></i>Rider: {{ $sub->rider_name }} ({{ $sub->rider_phone }})
-                                </div>
-                            @endif
-                        </div>
-                    @endforeach
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
             </div>
         @endif

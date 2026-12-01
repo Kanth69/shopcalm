@@ -52,7 +52,7 @@ class AccountController extends Controller
             }
         }
 
-        $order->load(['items.product.category', 'items.product.brand', 'coupon', 'feedback', 'cancellation', 'statusHistories', 'fulfillment']);
+        $order->load(['items.product.category', 'items.product.brand', 'items.product.seller', 'items.fulfillment', 'coupon', 'feedback', 'cancellation', 'statusHistories', 'fulfillment', 'fulfillments.seller']);
 
         $recommendedProducts = \Illuminate\Support\Facades\Cache::remember('recommended_products', 600, function () {
             $products = \App\Models\Product::with(['category', 'brand'])->where('status', 'Active')->inRandomOrder()->take(4)->get();

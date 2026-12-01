@@ -9,7 +9,9 @@ return new class extends Migration
     public function up(): void
     {
         if (Schema::hasTable('order_fulfillments')) {
-            DB::statement("ALTER TABLE order_fulfillments MODIFY COLUMN status ENUM('pending','assigned','dispatched','in_transit','out_for_delivery','delivered','failed','returned','cancelled') NOT NULL DEFAULT 'pending'");
+            if (DB::getDriverName() !== 'sqlite') {
+                DB::statement("ALTER TABLE order_fulfillments MODIFY COLUMN status ENUM('pending','assigned','dispatched','in_transit','out_for_delivery','delivered','failed','returned','cancelled') NOT NULL DEFAULT 'pending'");
+            }
             DB::table('order_fulfillments')->where('status', '')->update(['status' => 'cancelled']);
         }
     }
@@ -18,7 +20,9 @@ return new class extends Migration
     {
         if (Schema::hasTable('order_fulfillments')) {
             DB::table('order_fulfillments')->where('status', 'cancelled')->update(['status' => 'failed']);
-            DB::statement("ALTER TABLE order_fulfillments MODIFY COLUMN status ENUM('pending','assigned','dispatched','in_transit','out_for_delivery','delivered','failed','returned') NOT NULL DEFAULT 'pending'");
+            if (DB::getDriverName() !== 'sqlite') {
+                DB::statement("ALTER TABLE order_fulfillments MODIFY COLUMN status ENUM('pending','assigned','dispatched','in_transit','out_for_delivery','delivered','failed','returned') NOT NULL DEFAULT 'pending'");
+            }
         }
     }
 };

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\SellerProfile;
 use App\Models\Banner;
 use App\Models\Setting;
 use App\Services\OfferService;
@@ -584,6 +585,47 @@ class ShopController extends Controller
         $offerService->applyOfferDiscountsToProducts($products->getCollection());
 
         return view('customer.brand_products', compact('brand', 'products'));
+    }
+
+    public function sellerStore(string $slug, Request $request, OfferService $offerService)
+    {
+        $seller = SellerProfile::where('slug', $slug)
+            ->where('status', 'approved')
+            ->firstOrFail();
+
+        $baseQuery = Product::with(['category', 'brand', 'seller'])
+            ->withAvg(['reviews as avg_rating' => fn($q) => $q->where('status', 'Approved')], 'rating')
+            ->where('status', 'Active')
+            ->where('seller_id', $seller->id);
+
+        if ($request->filled('category')) {
+            $baseQuery->whereHas('category', fn($q) => $q->where('slug', $request->category));
+        }
+
+        if ($request->filled('brand')) {
+            $baseQuery->whereHas('brand', fn($q) => $q->where('slug', $request->brand));
+        }
+
+        match ($request->input('sort', 'latest')) {
+            'price_asc'  => $baseQuery->orderBy('price', 'asc'),
+            'price_desc' => $baseQuery->orderBy('price', 'desc'),
+            default      => $baseQuery->latest(),
+        };
+
+        $products = $baseQuery->paginate(12)->withQueryString();
+        $offerService->applyOfferDiscountsToProducts($products->getCollection());
+
+        $categories = Category::where('status', 'Active')
+            ->whereHas('products', fn($q) => $q->where('status', 'Active')->where('seller_id', $seller->id))
+            ->orderBy('name')
+            ->get();
+
+        $brands = Brand::where('status', 1)
+            ->whereHas('products', fn($q) => $q->where('status', 'Active')->where('seller_id', $seller->id))
+            ->orderBy('name')
+            ->get();
+
+        return view('customer.store.show', compact('seller', 'products', 'categories', 'brands'));
     }
 
     public function categories()

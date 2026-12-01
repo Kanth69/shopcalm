@@ -137,6 +137,12 @@ class AdminDashboardService
             'low_stock_products' => Product::where('stock', '<=', 5)->where('stock', '>', 0)->count(),
             'out_of_stock_products' => Product::where('stock', '=', 0)->count(),
             'pending_reviews' => ProductReview::where('status', 'Pending')->count(),
+            'total_sellers' => SellerProfile::count(),
+            'approved_sellers' => SellerProfile::where('status', 'approved')->count(),
+            'pending_sellers' => SellerProfile::where('status', 'pending_approval')->count(),
+            'ready_payout_count' => SellerSettlement::where('status', 'ready_for_payout')->count(),
+            'ready_payout_amount' => (float) SellerSettlement::where('status', 'ready_for_payout')->sum('net_payable'),
+            'commission_earned' => (float) SellerSettlement::whereIn('status', ['pending_return_window', 'ready_for_payout', 'paid'])->sum('commission_amount'),
         ];
     }
 

@@ -19,10 +19,18 @@
                     <a href="{{ route('brand.products', $brand->slug) }}" class="brand-item group text-decoration-none d-block h-100">
                         <div class="p-2 p-md-2.5 border-0 rounded-4 transition-all brand-card shadow-xs d-flex align-items-center justify-content-center"
                              style="background: #ffffff; border: 1px solid #e2e8f0 !important; min-height: 68px; height: 100%; transition: all 0.2s ease;">
-                            @if($brand->logo)
+                            @php
+                                $hasBrandLogo = !empty($brand->logo) && file_exists(public_path('storage/' . $brand->logo));
+                            @endphp
+                            @if($hasBrandLogo)
                                 <img src="{{ asset('storage/' . $brand->logo) }}" alt="{{ $brand->name }}" class="img-fluid brand-logo-home" style="max-height: 48px; max-width: 88%; width: auto; object-fit: contain; transition: transform 0.2s ease;">
                             @else
-                                <span class="fw-bolder text-dark small text-truncate px-1" style="font-size: 0.8rem; letter-spacing: 0.04em;">{{ strtoupper($brand->name) }}</span>
+                                <div class="d-flex align-items-center justify-content-center gap-1.5 px-1 w-100 overflow-hidden">
+                                    <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 fw-bold text-white" style="width: 26px; height: 26px; font-size: 0.72rem; background: linear-gradient(135deg, #4f46e5, #0ea5e9);">
+                                        {{ strtoupper(substr($brand->name, 0, 1)) }}
+                                    </span>
+                                    <span class="fw-bolder text-dark small text-truncate" style="font-size: 0.78rem; letter-spacing: 0.04em;">{{ strtoupper($brand->name) }}</span>
+                                </div>
                             @endif
                         </div>
                     </a>

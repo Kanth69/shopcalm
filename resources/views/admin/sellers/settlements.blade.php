@@ -10,12 +10,17 @@
 
 @section('actions')
     @if($isSuperAdmin)
-        <form action="{{ route('admin.sellers.settlements.release-ready') }}" method="POST" class="d-inline">
-            @csrf
-            <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
-                <i class="bi bi-arrow-repeat me-1"></i> Release Mature Return-Window Payouts
-            </button>
-        </form>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('admin.sellers.settlements', array_merge(request()->query(), ['export' => 'csv'])) }}" class="btn btn-outline-success btn-sm fw-semibold">
+                <i class="bi bi-download me-1"></i> Export CSV
+            </a>
+            <form action="{{ route('admin.sellers.settlements.release-ready') }}" method="POST" class="d-inline">
+                @csrf
+                <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
+                    <i class="bi bi-arrow-repeat me-1"></i> Release Mature Return-Window Payouts
+                </button>
+            </form>
+        </div>
     @else
         <span class="badge bg-light text-dark border px-3 py-2 small">
             Read-Only View: Assigned Sellers Ledger (Only Super Admin can release payouts)
@@ -65,6 +70,19 @@
                         @endforeach
                     </select>
                 </div>
+                @if($isSuperAdmin && isset($adminManagers))
+                <div class="col-md-3">
+                    <select name="assigned_admin_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All Account Managers</option>
+                        <option value="unassigned" {{ request('assigned_admin_id') === 'unassigned' ? 'selected' : '' }}>Unassigned Seller</option>
+                        @foreach($adminManagers as $mgr)
+                            <option value="{{ $mgr->id }}" {{ (string) request('assigned_admin_id') === (string) $mgr->id ? 'selected' : '' }}>
+                                Mgr: {{ $mgr->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
                 <div class="col-md-3">
                     <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
                         <option value="">All Statuses</option>
@@ -120,7 +138,15 @@
                                     <td><strong class="text-success fs-6">&#8377;{{ number_format($settle->net_payable, 2) }}</strong></td>
                                     <td>
                                         @if($settle->status === 'paid')
-                                            <span class="badge bg-success bg-opacity-10 text-success px-2 py-1">Paid (UTR: {{ $settle->payout_reference_id }})</span>
+                                            <span class="badge bg-success bg-opacity-10 text-success px-2 py-1 d-inline-block">Paid (UTR: {{ $settle->payout_reference_id }})</span>
+                                            @if($settle->processedBy || $settle->paid_at)
+                                                <div class="text-muted mt-1" style="font-size: 0.7rem;">
+                                                    By: <strong>{{ $settle->processedBy?->name ?? 'Super Admin' }}</strong>
+                                                    @if($settle->paid_at)
+                                                        &bull; {{ $settle->paid_at->format('d M, h:i A') }}
+                                                    @endif
+                                                </div>
+                                            @endif
                                         @elseif($settle->status === 'ready_for_payout')
                                             <span class="badge bg-info bg-opacity-10 text-info px-2 py-1">Ready for Payout</span>
                                         @elseif($settle->status === 'on_hold')

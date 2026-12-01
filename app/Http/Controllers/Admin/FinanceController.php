@@ -77,7 +77,7 @@ class FinanceController extends Controller
         ];
 
         // 2. Query Builder based on Status Scope
-        $query = Order::with(['user', 'items.product'])
+        $query = Order::with(['user', 'items.product.seller', 'items.settlement'])
             ->whereBetween('created_at', [$start, $end]);
 
         if ($statusScope === 'all') {

@@ -199,6 +199,10 @@
                 <i class="bi bi-box-seam"></i>
                 <span>My Products</span>
             </a>
+            <a href="{{ route('seller.stock.index') }}" class="nav-link {{ request()->routeIs('seller.stock.*') ? 'active' : '' }}">
+                <i class="bi bi-boxes"></i>
+                <span>Quick Stock</span>
+            </a>
             <a href="{{ $sellerKycReady ? route('seller.products.create') : route('seller.profile') }}" class="nav-link {{ request()->routeIs('seller.products.create') ? 'active' : '' }} d-flex justify-content-between">
                 <span class="d-flex align-items-center gap-2"><i class="bi bi-plus-circle"></i> Add Product</span>
                 @if(!$sellerKycReady)
@@ -207,26 +211,32 @@
             </a>
 
             <div class="nav-section">Fulfillment & Payouts</div>
-            <a href="{{ route('seller.orders.index') }}" class="nav-link {{ request()->routeIs('seller.orders.*') ? 'active' : '' }}">
-                <i class="bi bi-bag-check"></i>
-                <span>Shipments & Orders</span>
+            @php
+                $sellerPendingPackCount = $sellerNavProfile
+                    ? \App\Models\OrderFulfillment::where('seller_id', $sellerNavProfile->id)->where('seller_status', 'pending_pack')->count()
+                    : 0;
+                $sellerOpenReps = $sellerNavProfile
+                    ? \App\Models\OrderReplacement::whereHas('product', fn($q) => $q->where('seller_id', $sellerNavProfile->id))
+                        ->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])
+                        ->count()
+                    : 0;
+                $sellerNotifTotal = $sellerPendingPackCount + $sellerOpenReps;
+            @endphp
+            <a href="{{ route('seller.orders.index') }}" class="nav-link {{ request()->routeIs('seller.orders.*') ? 'active' : '' }} d-flex justify-content-between">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-bag-check"></i> Shipments & Orders</span>
+                <span id="sidebarPendingPackBadge" class="badge bg-danger {{ $sellerPendingPackCount > 0 ? '' : 'd-none' }}" style="font-size: 0.65rem;">{{ $sellerPendingPackCount }}</span>
             </a>
             <a href="{{ route('seller.replacements.index') }}" class="nav-link {{ request()->routeIs('seller.replacements.*') ? 'active' : '' }} d-flex justify-content-between">
                 <span class="d-flex align-items-center gap-2"><i class="bi bi-arrow-repeat"></i> Replacements</span>
-                @php
-                    $sellerOpenReps = $sellerNavProfile
-                        ? \App\Models\OrderReplacement::whereHas('product', fn($q) => $q->where('seller_id', $sellerNavProfile->id))
-                            ->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])
-                            ->count()
-                        : 0;
-                @endphp
-                @if($sellerOpenReps > 0)
-                    <span class="badge bg-warning text-dark" style="font-size: 0.65rem;">{{ $sellerOpenReps }}</span>
-                @endif
+                <span id="sidebarOpenRepsBadge" class="badge bg-warning text-dark {{ $sellerOpenReps > 0 ? '' : 'd-none' }}" style="font-size: 0.65rem;">{{ $sellerOpenReps }}</span>
             </a>
             <a href="{{ route('seller.settlements.index') }}" class="nav-link {{ request()->routeIs('seller.settlements.*') ? 'active' : '' }}">
                 <i class="bi bi-wallet2"></i>
                 <span>Payments & Payouts</span>
+            </a>
+            <a href="{{ route('seller.reports.index') }}" class="nav-link {{ request()->routeIs('seller.reports.*') ? 'active' : '' }}">
+                <i class="bi bi-bar-chart-line"></i>
+                <span>Sales & Earnings</span>
             </a>
 
             <div class="nav-section">Settings & Account</div>
@@ -262,8 +272,37 @@
                 </div>
             </div>
 
-            <div class="d-flex align-items-center gap-3">
-                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 small">
+            <div class="d-flex align-items-center gap-2 gap-md-3">
+                <button type="button" onclick="toggleSellerSound()" class="btn btn-light btn-sm border rounded-3 d-flex align-items-center seller-sound-toggle-btn" title="Toggle live sound chime">
+                    <i class="bi bi-volume-up-fill text-success"></i>
+                </button>
+
+                <!-- Seller Live Notifications Bell Dropdown -->
+                <div class="dropdown">
+                    <a class="btn btn-light position-relative p-2 rounded-3 border d-flex align-items-center justify-content-center" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" style="width: 38px; height: 38px;">
+                        <i class="bi bi-bell fs-5 text-dark"></i>
+                        <span id="sellerNotifBellBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger border border-white {{ $sellerNotifTotal > 0 ? '' : 'd-none' }}" style="font-size: 0.65rem;">
+                            {{ $sellerNotifTotal }}
+                        </span>
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-3 mt-2" style="width: 330px; max-height: 420px; overflow-y: auto;">
+                        <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
+                            <h6 class="mb-0 fw-bold text-dark small"><i class="bi bi-bell-fill text-primary me-1"></i> Store Alerts</h6>
+                            <span id="sellerNotifHeaderBadge" class="badge {{ $sellerNotifTotal > 0 ? 'bg-danger' : 'bg-success' }} rounded-pill px-2.5 py-1" style="font-size: 0.68rem;">
+                                {{ $sellerNotifTotal > 0 ? $sellerNotifTotal . ' Action Needed' : 'All Caught Up' }}
+                            </span>
+                        </div>
+                        <div id="sellerNotifFeedContainer">
+                            <div class="text-center py-3 text-muted small">Loading alerts...</div>
+                        </div>
+                        <div class="border-top pt-2 mt-2 d-flex justify-content-between small">
+                            <a href="{{ route('seller.orders.index', ['seller_status' => 'pending_pack']) }}" class="text-primary fw-semibold text-decoration-none">Pending Orders</a>
+                            <a href="{{ route('seller.settlements.index') }}" class="text-success fw-semibold text-decoration-none">Settlements</a>
+                        </div>
+                    </div>
+                </div>
+
+                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 small d-none d-sm-inline">
                     <i class="bi bi-patch-check-fill me-1"></i> {{ $sellerKycReady ? 'Verified Setup' : 'Stage 1 Approved' }}
                 </span>
                 @if($sellerKycReady)
@@ -308,8 +347,9 @@
         </main>
     </div>
 
-    <!-- Bootstrap 5 JS -->
+    <!-- Bootstrap 5 JS & SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.20/dist/sweetalert2.all.min.js"></script>
     <script>
         const sidebar = document.getElementById('sellerSidebar');
         const toggleBtn = document.getElementById('sidebarToggle');
@@ -319,6 +359,7 @@
             });
         }
     </script>
+    @include('components.seller-live-poller')
     @stack('scripts')
 </body>
 </html>

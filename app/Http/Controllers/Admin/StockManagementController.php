@@ -21,11 +21,42 @@ class StockManagementController extends Controller
         $this->stockService = $stockService;
     }
 
+    private function getAdminUser()
+    {
+        return Auth::guard('admin')->user() ?? Auth::user();
+    }
+
     private function checkSuperAdmin(): void
     {
-        $user = Auth::guard('admin')->user() ?? Auth::user();
+        $user = $this->getAdminUser();
         if (!$user || !$user->isAdmin()) {
             abort(403, 'Unauthorized access. Only Admin or Super Admin has permission to manage Stock & Inventory.');
+        }
+    }
+
+    private function scopedProductsQuery()
+    {
+        $user = $this->getAdminUser();
+        $query = Product::query();
+        if ($user && !$user->isSuperAdmin()) {
+            $query->whereHas('seller', fn($sq) => $sq->visibleToAdmin($user));
+        }
+        return $query;
+    }
+
+    private function authorizeStockProduct(Product $product): void
+    {
+        $this->checkSuperAdmin();
+        $user = $this->getAdminUser();
+        if ($user->isSuperAdmin()) {
+            return;
+        }
+        if (is_null($product->seller_id)) {
+            abort(403, 'Unauthorized. Only Super Admin can manage ShopCalm 1P In-House stock.');
+        }
+        $product->loadMissing('seller');
+        if (!$product->seller || !$product->seller->isAccessibleByAdmin($user)) {
+            abort(403, 'Unauthorized. This product belongs to a seller outside your assigned account scope.');
         }
     }
 
@@ -33,7 +64,8 @@ class StockManagementController extends Controller
     {
         $this->checkSuperAdmin();
 
-        $query = Product::with(['category', 'brand']);
+        $baseQuery = $this->scopedProductsQuery();
+        $query = (clone $baseQuery)->with(['category', 'brand']);
 
         // Search
         if ($request->filled('search')) {
@@ -62,11 +94,11 @@ class StockManagementController extends Controller
 
         // High level stats for the header
         $stats = [
-            'total_products' => Product::count(),
-            'total_stock' => Product::sum('stock'),
-            'low_stock' => Product::where('stock', '<=', 5)->where('stock', '>', 0)->count(),
-            'out_of_stock' => Product::where('stock', '=', 0)->count(),
-            'total_value' => Product::sum(DB::raw('stock * price')),
+            'total_products' => (clone $baseQuery)->count(),
+            'total_stock' => (clone $baseQuery)->sum('stock'),
+            'low_stock' => (clone $baseQuery)->where('stock', '<=', 5)->where('stock', '>', 0)->count(),
+            'out_of_stock' => (clone $baseQuery)->where('stock', '=', 0)->count(),
+            'total_value' => (clone $baseQuery)->sum(DB::raw('stock * price')),
         ];
 
         return view('admin.stock.dashboard', compact('products', 'stats'));
@@ -74,7 +106,7 @@ class StockManagementController extends Controller
 
     public function show(Product $product)
     {
-        $this->checkSuperAdmin();
+        $this->authorizeStockProduct($product);
 
         $product->load(['category', 'brand', 'stockMovements.createdBy']);
         $movements = $product->stockMovements()->latest()->paginate(10);
@@ -85,8 +117,12 @@ class StockManagementController extends Controller
     public function history(Request $request)
     {
         $this->checkSuperAdmin();
+        $user = $this->getAdminUser();
 
         $query = StockMovement::with(['product', 'createdBy', 'reference']);
+        if ($user && !$user->isSuperAdmin()) {
+            $query->whereHas('product.seller', fn($sq) => $sq->visibleToAdmin($user));
+        }
 
         if ($request->filled('search')) {
             $query->whereHas('product', function ($q) use ($request) {
@@ -110,7 +146,7 @@ class StockManagementController extends Controller
 
     public function addStockForm(Product $product)
     {
-        $this->checkSuperAdmin();
+        $this->authorizeStockProduct($product);
 
         if ($product->status !== 'Active') {
             return redirect()->route('admin.stock.dashboard')->with('toast', ['type' => 'error', 'title' => 'Error', 'message' => 'Inactive products cannot receive stock.']);
@@ -122,7 +158,7 @@ class StockManagementController extends Controller
 
     public function addStock(Request $request, Product $product)
     {
-        $this->checkSuperAdmin();
+        $this->authorizeStockProduct($product);
 
         $request->validate([
             'quantity' => 'required|integer|min:1',
@@ -140,7 +176,7 @@ class StockManagementController extends Controller
 
     public function reduceStockForm(Product $product)
     {
-        $this->checkSuperAdmin();
+        $this->authorizeStockProduct($product);
 
         $product->load(['category', 'brand']);
         return view('admin.stock.reduce', compact('product'));
@@ -148,7 +184,7 @@ class StockManagementController extends Controller
 
     public function reduceStock(Request $request, Product $product)
     {
-        $this->checkSuperAdmin();
+        $this->authorizeStockProduct($product);
 
         $request->validate([
             'quantity' => 'required|integer|min:1|max:' . $product->stock,
@@ -167,7 +203,7 @@ class StockManagementController extends Controller
 
     public function adjustStockForm(Product $product)
     {
-        $this->checkSuperAdmin();
+        $this->authorizeStockProduct($product);
 
         $product->load(['category', 'brand']);
         return view('admin.stock.adjust', compact('product'));
@@ -175,7 +211,7 @@ class StockManagementController extends Controller
 
     public function adjustStock(Request $request, Product $product)
     {
-        $this->checkSuperAdmin();
+        $this->authorizeStockProduct($product);
 
         $request->validate([
             'new_stock' => 'required|integer|min:0',

@@ -419,29 +419,28 @@ class CheckoutController extends Controller
                     }
                 }
 
-                // EAGER ONLINE ORDER CREATION
-                $order = $this->checkoutService->createPendingOnlineOrder($data, $user);
+                // PAYMENT INTENT FIRST (Zero rows in `orders` until payment succeeds!)
+                $intent = $this->checkoutService->createOnlinePaymentIntent($data, $user);
 
                 // Call Razorpay Service to create Razorpay Order
                 try {
                     $razorpay = app(\App\Services\RazorpayService::class);
-                    $rzResult = $razorpay->createRazorpayOrder($order->order_number, (float) $order->total_amount, [
-                        'shipping_name' => $order->shipping_name,
-                        'email'         => $order->shipping_email,
+                    $rzResult = $razorpay->createRazorpayOrder($intent->intent_reference, (float) $intent->amount, [
+                        'shipping_name' => $data['shipping_name'] ?? $user->name,
+                        'email'         => $data['shipping_email'] ?? $user->email,
+                        'intent_id'     => $intent->id,
                     ]);
                 } catch (\Exception $e) {
-                    $this->checkoutService->markOrderPaymentFailed($order, $e->getMessage());
+                    $intent->update([
+                        'status'         => 'failed',
+                        'failure_reason' => $e->getMessage(),
+                    ]);
                     throw $e;
                 }
 
-                // Update payment record with gateway order ID
-                $payment = \App\Models\Payment::where('order_id', $order->id)->latest()->first();
-                if ($payment) {
-                    $payment->update([
-                        'gateway'          => 'razorpay',
-                        'gateway_order_id' => $rzResult['razorpay_order_id'] ?? null,
-                    ]);
-                }
+                $intent->update([
+                    'razorpay_order_id' => $rzResult['razorpay_order_id'] ?? null,
+                ]);
 
                 if ($request->ajax() || $request->wantsJson()) {
                     return response()->json([
@@ -452,13 +451,14 @@ class CheckoutController extends Controller
                         'razorpay_order_id' => $rzResult['razorpay_order_id'],
                         'amount_paise'      => $rzResult['amount'],
                         'currency'          => $rzResult['currency'],
-                        'order_number'      => $order->order_number,
-                        'order_id'          => $order->id,
-                        'failed_url'        => route('checkout.payment_failed', $order),
+                        'order_number'      => $intent->intent_reference,
+                        'intent_id'         => $intent->id,
+                        'order_id'          => null,
+                        'failed_url'        => null,
                         'prefill'           => [
-                            'name'    => $order->shipping_name,
-                            'email'   => $order->shipping_email,
-                            'contact' => $order->shipping_phone,
+                            'name'    => $data['shipping_name'] ?? $user->name,
+                            'email'   => $data['shipping_email'] ?? $user->email,
+                            'contact' => $data['shipping_phone'] ?? $user->mobile_number,
                         ],
                     ]);
                 }
@@ -661,27 +661,18 @@ class CheckoutController extends Controller
      */
     public function verifyRazorpayPayment(Request $request)
     {
+        $intentId = $request->input('intent_id');
         $orderId = $request->input('order_id');
         $razorpayOrderId = (string) $request->input('razorpay_order_id', '');
         $razorpayPaymentId = (string) $request->input('razorpay_payment_id', '');
         $razorpaySignature = (string) $request->input('razorpay_signature', '');
 
-        if (empty($orderId) || $razorpayOrderId === '' || $razorpayPaymentId === '' || $razorpaySignature === '') {
+        if ((empty($intentId) && empty($orderId)) || $razorpayOrderId === '' || $razorpayPaymentId === '' || $razorpaySignature === '') {
             return response()->json([
                 'success' => false,
                 'message' => 'Missing required payment verification fields.',
             ], 400);
         }
-
-        $order = Order::find($orderId);
-        if (!$order) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Order not found.',
-            ], 400);
-        }
-
-        $user = Auth::guard('customer')->user() ?? Auth::user() ?? $order->user;
 
         $razorpay = app(\App\Services\RazorpayService::class);
         $isValid = $razorpay->verifyPaymentSignature(
@@ -691,7 +682,7 @@ class CheckoutController extends Controller
         );
 
         if (!$isValid) {
-            \Illuminate\Support\Facades\Log::warning("Razorpay Signature Verification Failed for Order #{$order->order_number}");
+            \Illuminate\Support\Facades\Log::warning("Razorpay Signature Verification Failed for RZP Order {$razorpayOrderId}");
             return response()->json([
                 'success' => false,
                 'message' => 'Payment verification failed due to invalid signature.',
@@ -699,19 +690,43 @@ class CheckoutController extends Controller
         }
 
         $paymentDetails = [
-            'gateway'                => 'razorpay',
-            'gateway_order_id'       => $request->razorpay_order_id,
-            'gateway_payment_id'     => $request->razorpay_payment_id,
-            'payment_method_group'   => 'online',
-            'bank_reference'         => $request->razorpay_payment_id,
-            'payment_time'           => now(),
-            'gateway_message'        => 'Razorpay Transaction Verified Successfully',
+            'gateway'              => 'razorpay',
+            'gateway_order_id'     => $razorpayOrderId,
+            'gateway_payment_id'   => $razorpayPaymentId,
+            'payment_method_group' => 'online',
+            'bank_reference'       => $razorpayPaymentId,
+            'payment_time'         => now(),
+            'gateway_message'      => 'Razorpay Transaction Verified Successfully',
         ];
 
+        // 1. New PaymentIntent flow (Order created ONLY after payment verified)
+        $intent = !empty($intentId)
+            ? \App\Models\PaymentIntent::find($intentId)
+            : \App\Models\PaymentIntent::where('razorpay_order_id', $razorpayOrderId)->first();
+
+        if ($intent) {
+            $order = $this->checkoutService->finalizePaidOnlineIntent($intent, $paymentDetails);
+            Session::forget('applied_coupon');
+
+            return response()->json([
+                'success'      => true,
+                'redirect_url' => route('checkout.success', $order),
+                'message'      => 'Payment verified successfully!',
+            ]);
+        }
+
+        // 2. Fallback for legacy / retryPayment existing Orders
+        $order = Order::find($orderId);
+        if (!$order) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order or Payment Intent not found.',
+            ], 400);
+        }
+
+        $user = Auth::guard('customer')->user() ?? Auth::user() ?? $order->user;
         $order = $this->checkoutService->markOrderPaid($order, $paymentDetails, $user);
         Session::forget('applied_coupon');
-
-        // Order confirmation notifications (Email if provided, WhatsApp compulsory) handled centrally in CheckoutService
 
         return response()->json([
             'success'      => true,
@@ -732,21 +747,24 @@ class CheckoutController extends Controller
             $razorpayOrderId = $paymentEntity['order_id'] ?? null;
 
             if ($razorpayOrderId && in_array($event, ['payment.captured', 'order.paid'])) {
-                $payment = \App\Models\Payment::where('gateway_order_id', $razorpayOrderId)->first();
-                if ($payment && $payment->order) {
-                    $order = $payment->order;
-                    $user = $order->user;
+                $paymentDetails = [
+                    'gateway'            => 'razorpay',
+                    'gateway_order_id'   => $razorpayOrderId,
+                    'gateway_payment_id' => $paymentEntity['id'] ?? '',
+                    'bank_reference'     => $paymentEntity['acquirer_data']['rrn'] ?? $paymentEntity['id'] ?? '',
+                    'payment_time'       => now(),
+                    'gateway_message'    => 'Payment captured via Razorpay Webhook',
+                ];
 
-                    $paymentDetails = [
-                        'gateway'            => 'razorpay',
-                        'gateway_order_id'   => $razorpayOrderId,
-                        'gateway_payment_id' => $paymentEntity['id'] ?? '',
-                        'bank_reference'     => $paymentEntity['acquirer_data']['rrn'] ?? $paymentEntity['id'] ?? '',
-                        'payment_time'       => now(),
-                        'gateway_message'    => 'Payment captured via Razorpay Webhook',
-                    ];
-
-                    $this->checkoutService->markOrderPaid($order, $paymentDetails, $user);
+                $intent = \App\Models\PaymentIntent::where('razorpay_order_id', $razorpayOrderId)->first();
+                if ($intent) {
+                    $this->checkoutService->finalizePaidOnlineIntent($intent, $paymentDetails);
+                } else {
+                    $payment = \App\Models\Payment::where('gateway_order_id', $razorpayOrderId)->first();
+                    if ($payment && $payment->order) {
+                        $order = $payment->order;
+                        $this->checkoutService->markOrderPaid($order, $paymentDetails, $order->user);
+                    }
                 }
             }
         } catch (\Exception $e) {

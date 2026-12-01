@@ -96,7 +96,17 @@
                                                 <div class="text-muted mt-1" style="font-size: 0.72rem;">{{ $rep->rejection_reason }}</div>
                                             @endif
                                         @elseif($rep->status === 'picked_up')
-                                            <span class="badge bg-info text-dark">Picked Up - Prepare Fresh Unit</span>
+                                            @if(str_contains((string) $rep->order_manager_notes, '[Seller Fresh Unit Ready:'))
+                                                <span class="badge bg-success mb-1">Fresh Unit Ready for Pickup</span>
+                                            @else
+                                                <span class="badge bg-info text-dark mb-1">Picked Up - Prepare Fresh Unit</span>
+                                                <form action="{{ route('seller.replacements.ready', $rep) }}" method="POST" class="mt-1">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-xs btn-primary py-0 px-2" style="font-size: 0.72rem;">
+                                                        <i class="bi bi-check2-circle me-1"></i>Mark Fresh Unit Ready
+                                                    </button>
+                                                </form>
+                                            @endif
                                         @elseif(in_array($rep->status, ['approved', 'pickup_assigned']))
                                             <span class="badge bg-primary">Pickup Scheduled</span>
                                         @else

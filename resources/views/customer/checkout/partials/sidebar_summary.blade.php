@@ -116,7 +116,7 @@
             <div class="d-flex justify-content-between align-items-center mb-2.5 small text-secondary" style="font-size: 0.86rem;">
                 <div class="d-flex align-items-center gap-1">
                     <span>Delivery Fee:</span>
-                    <i class="bi bi-info-circle text-muted" style="font-size: 0.74rem;" title="Free delivery on orders above ₹499"></i>
+                    <i class="bi bi-info-circle text-muted" style="font-size: 0.74rem;" title="Free delivery on orders above ₹{{ number_format((float) \App\Models\Setting::get('free_shipping_min', 499), 0) }}"></i>
                 </div>
                 <span id="summary-shipping-fee">
                     @if(($shippingFee ?? 0) > 0)

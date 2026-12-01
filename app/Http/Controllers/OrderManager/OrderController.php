@@ -225,19 +225,7 @@ class OrderController extends Controller
                 $order->update($updateData);
             }
 
-            if ($order->fulfillment) {
-                $fStatus = match($newStatus) {
-                    'delivered' => 'delivered',
-                    'out for delivery' => 'out_for_delivery',
-                    'shipped' => 'dispatched',
-                    'cancelled', 'returned' => 'returned',
-                    default => $order->fulfillment->status,
-                };
-                $order->fulfillment->update([
-                    'status'       => $fStatus,
-                    'delivered_at' => ($newStatus === 'delivered') ? now() : $order->fulfillment->delivered_at,
-                ]);
-            }
+            $this->fulfillmentService->syncFulfillmentsForOrderStatus($order, $newStatus);
 
             $order->statusHistories()->create([
                 'previous_status' => $previousStatus,
@@ -380,6 +368,7 @@ class OrderController extends Controller
     public function updateTracking(Request $request, Order $order): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $request->validate([
+            'fulfillment_id'  => ['nullable', 'integer'],
             'courier_partner' => ['required', 'string', 'max:100'],
             'tracking_number' => ['required', 'string', 'max:100'],
             'tracking_url'    => ['nullable', 'url', 'max:500'],
@@ -526,19 +515,45 @@ class OrderController extends Controller
     }
 
     /**
-     * Generate printable warehouse packing slip.
+     * Generate printable warehouse packing slip (supports optional ?fulfillment_id= for multi-vendor sub-orders).
      */
-    public function packingSlip(Order $order): View
+    public function packingSlip(Request $request, Order $order): View
     {
+        if ($request->filled('fulfillment_id')) {
+            $fulfillment = \App\Models\OrderFulfillment::where('order_id', $order->id)
+                ->where('id', (int) $request->query('fulfillment_id'))
+                ->with(['seller', 'items.product', 'rider'])
+                ->firstOrFail();
+
+            if ($fulfillment->seller) {
+                $profile = $fulfillment->seller;
+                $sellerItems = $fulfillment->items;
+                return view('seller.orders.packing-slip', compact('profile', 'order', 'fulfillment', 'sellerItems'));
+            }
+        }
+
         $order->load(['user', 'items.product', 'fulfillment']);
         return view('order-manager.orders.packing-slip', compact('order'));
     }
 
     /**
-     * Generate 4" x 6" (100mm x 150mm) Thermal Shipping Label with Barcode & QR Code.
+     * Generate 4" x 6" (100mm x 150mm) Thermal Shipping Label (supports optional ?fulfillment_id= for multi-vendor sub-orders).
      */
-    public function shippingLabel(Order $order): View
+    public function shippingLabel(Request $request, Order $order): View
     {
+        if ($request->filled('fulfillment_id')) {
+            $fulfillment = \App\Models\OrderFulfillment::where('order_id', $order->id)
+                ->where('id', (int) $request->query('fulfillment_id'))
+                ->with(['seller', 'items.product', 'rider'])
+                ->firstOrFail();
+
+            if ($fulfillment->seller) {
+                $profile = $fulfillment->seller;
+                $sellerItems = $fulfillment->items;
+                return view('seller.orders.shipping-label', compact('profile', 'order', 'fulfillment', 'sellerItems'));
+            }
+        }
+
         $order->load(['user', 'items.product', 'fulfillment', 'rider']);
         return view('order-manager.orders.shipping-label', compact('order'));
     }
@@ -746,20 +761,7 @@ class OrderController extends Controller
             $oldStatus = $order->status;
             $order->update(['status' => $newStatus]);
 
-            if ($order->fulfillment) {
-                $fulfStatus = match($newStatus) {
-                    'packed'           => 'packed',
-                    'shipped'          => 'assigned',
-                    'out for delivery' => 'out_for_delivery',
-                    'delivered'        => 'delivered',
-                    default            => 'processing',
-                };
-                $fulfData = ['status' => $fulfStatus];
-                if ($newStatus === 'out for delivery' && empty($order->fulfillment->dispatched_at)) {
-                    $fulfData['dispatched_at'] = now();
-                }
-                $order->fulfillment->update($fulfData);
-            }
+            $this->fulfillmentService->syncFulfillmentsForOrderStatus($order, $newStatus);
 
             $order->statusHistories()->create([
                 'previous_status' => $oldStatus,

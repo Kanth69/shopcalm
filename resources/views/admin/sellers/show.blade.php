@@ -271,9 +271,26 @@
                     <div class="mb-3 small">
                         <span class="text-muted d-block">Platform Commission:</span>
                         <strong class="fs-5 text-dark">{{ $seller->getEffectiveCommissionPercentage() }}%</strong>
+                        @if(is_null($seller->custom_commission_percentage))
+                            <span class="badge bg-light text-muted border ms-1">Default</span>
+                        @else
+                            <span class="badge bg-info-subtle text-info border border-info-subtle ms-1">Custom</span>
+                        @endif
                     </div>
 
                     @if($isSuperAdmin)
+                        <form action="{{ route('admin.sellers.update-commission', $seller) }}" method="POST" class="mb-3">
+                            @csrf
+                            <label class="form-label small fw-semibold text-dark mb-1">Edit Custom Commission (%)</label>
+                            <div class="input-group input-group-sm">
+                                <input type="number" step="0.01" min="0" max="50" name="custom_commission_percentage" class="form-control @error('custom_commission_percentage') is-invalid @enderror" value="{{ old('custom_commission_percentage', $seller->custom_commission_percentage) }}" placeholder="Default (10.00%)">
+                                <span class="input-group-text">%</span>
+                                <button type="submit" class="btn btn-primary fw-semibold">Save</button>
+                            </div>
+                            <div class="form-text small">Leave blank to use default 10% platform commission.</div>
+                            @error('custom_commission_percentage') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                        </form>
+
                         <form action="{{ route('admin.sellers.assign-admin', $seller) }}" method="POST" class="mb-3">
                             @csrf
                             <label class="form-label small fw-semibold text-dark mb-1">Assigned Account Manager (Admin)</label>
@@ -289,10 +306,42 @@
                                 <button type="submit" class="btn btn-primary fw-semibold">Assign</button>
                             </div>
                         </form>
+
+                        @php
+                            $authorizedBrandIds = $seller->authorizedBrands->pluck('id')->all();
+                        @endphp
+                        <form action="{{ route('admin.sellers.update-authorized-brands', $seller) }}" method="POST" class="mb-3">
+                            @csrf
+                            <label class="form-label small fw-semibold text-dark mb-1">Authorized Global Brands (Brand Gating)</label>
+                            <div class="border rounded p-2 bg-light" style="max-height: 150px; overflow-y: auto;">
+                                @forelse(($allBrands ?? []) as $brand)
+                                    <div class="form-check small mb-1">
+                                        <input class="form-check-input" type="checkbox" name="brand_ids[]" value="{{ $brand->id }}" id="auth_brand_{{ $brand->id }}" {{ in_array($brand->id, $authorizedBrandIds) ? 'checked' : '' }}>
+                                        <label class="form-check-label text-dark" for="auth_brand_{{ $brand->id }}">
+                                            {{ $brand->name }}
+                                        </label>
+                                    </div>
+                                @empty
+                                    <span class="text-muted small">No active global brands available.</span>
+                                @endforelse
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-2">
+                                <span class="form-text small m-0">Unchecked = Own Shop / Generic only.</span>
+                                <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">Save Brands</button>
+                            </div>
+                        </form>
                     @else
                         <div class="mb-3 small">
                             <span class="text-muted d-block">Assigned Account Manager:</span>
                             <strong class="text-primary">{{ $seller->assignedAdmin?->name ?? 'Assigned to You' }}</strong>
+                        </div>
+                        <div class="mb-3 small">
+                            <span class="text-muted d-block mb-1">Authorized Global Brands:</span>
+                            @forelse($seller->authorizedBrands as $authBrand)
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle me-1 mb-1">{{ $authBrand->name }}</span>
+                            @empty
+                                <span class="badge bg-light text-muted border">Own Shop / Generic Only</span>
+                            @endforelse
                         </div>
                     @endif
 

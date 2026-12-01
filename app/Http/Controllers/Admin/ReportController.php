@@ -13,15 +13,21 @@ use Illuminate\Support\Facades\Response;
 
 class ReportController extends Controller
 {
+    private function getAdminUser()
+    {
+        return auth('admin')->user() ?? auth()->user();
+    }
+
     public function index(Request $request)
     {
-        if (!auth()->user()->isAdmin()) {
+        $user = $this->getAdminUser();
+        if (!$user || !$user->isAdmin()) {
             abort(403);
         }
 
         $type = $request->input('type', 'sales');
-        if ($type === 'profit_loss' && !auth()->user()->isSuperAdmin()) {
-            abort(403, 'Unauthorized access to Super Admin Financial P&L Reports.');
+        if (in_array($type, ['profit_loss', 'customers'], true) && !$user->isSuperAdmin()) {
+            abort(403, 'Unauthorized access to Super Admin store-wide Financial & Customer Reports.');
         }
 
         $preset = $request->input('preset');
@@ -48,11 +54,11 @@ class ReportController extends Controller
         }
 
         $data = match($type) {
-            'orders' => $this->getOrdersReport($start, $end),
-            'sales' => $this->getSalesReport($start, $end),
-            'revenue' => $this->getRevenueReport($start, $end),
+            'orders' => $this->getOrdersReport($start, $end, $user),
+            'sales' => $this->getSalesReport($start, $end, $user),
+            'revenue' => $this->getRevenueReport($start, $end, $user),
             'customers' => $this->getCustomersReport($start, $end),
-            'products' => $this->getProductsReport($start, $end),
+            'products' => $this->getProductsReport($start, $end, $user),
             'profit_loss' => $this->getProfitLossReport($start, $end),
             default => []
         };
@@ -64,33 +70,40 @@ class ReportController extends Controller
         return view('admin.reports.index', compact('data', 'type', 'start', 'end', 'preset'));
     }
 
-    private function getOrdersReport($start, $end)
+    private function getOrdersReport($start, $end, User $user)
     {
-        return Order::with(['user', 'items.product'])
-            ->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59'])
-            ->latest()
-            ->get();
+        $query = Order::with(['user', 'items.product'])
+            ->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
+        if (!$user->isSuperAdmin()) {
+            $query->whereHas('fulfillments.seller', fn($sq) => $sq->visibleToAdmin($user));
+        }
+        return $query->latest()->get();
     }
 
-    private function getSalesReport($start, $end)
+    private function getSalesReport($start, $end, User $user)
     {
-        return Order::with(['user', 'items.product'])
+        $query = Order::with(['user', 'items.product'])
             ->whereIn('status', Order::INCOME_STATUSES)
-            ->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59'])
-            ->latest()
-            ->get();
+            ->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
+        if (!$user->isSuperAdmin()) {
+            $query->whereHas('fulfillments.seller', fn($sq) => $sq->visibleToAdmin($user));
+        }
+        return $query->latest()->get();
     }
 
-    private function getRevenueReport($start, $end)
+    private function getRevenueReport($start, $end, User $user)
     {
-        return Order::select(
+        $query = Order::select(
                 DB::raw('DATE(created_at) as date'),
                 DB::raw('COUNT(id) as orders_count'),
                 DB::raw('SUM(total_amount) as revenue')
             )
             ->whereIn('status', Order::INCOME_STATUSES)
-            ->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59'])
-            ->groupBy('date')
+            ->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
+        if (!$user->isSuperAdmin()) {
+            $query->whereHas('fulfillments.seller', fn($sq) => $sq->visibleToAdmin($user));
+        }
+        return $query->groupBy('date')
             ->orderBy('date', 'desc')
             ->get();
     }
@@ -104,9 +117,9 @@ class ReportController extends Controller
             ->get();
     }
 
-    private function getProductsReport($start, $end)
+    private function getProductsReport($start, $end, User $user)
     {
-        return Product::with('category')
+        $query = Product::with('category')
             ->withSum(['orderItems as total_qty' => function($q) use ($start, $end) {
                 $q->whereHas('order', fn($oq) => $oq->whereIn('status', Order::INCOME_STATUSES))
                   ->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
@@ -114,9 +127,11 @@ class ReportController extends Controller
             ->withSum(['orderItems as revenue' => function($q) use ($start, $end) {
                 $q->whereHas('order', fn($oq) => $oq->whereIn('status', Order::INCOME_STATUSES))
                   ->whereBetween('created_at', [$start . ' 00:00:00', $end . ' 23:59:59']);
-            }], 'total_price')
-            ->orderBy('total_qty', 'desc')
-            ->get();
+            }], 'total_price');
+        if (!$user->isSuperAdmin()) {
+            $query->whereHas('seller', fn($sq) => $sq->visibleToAdmin($user));
+        }
+        return $query->orderBy('total_qty', 'desc')->get();
     }
 
     private function getProfitLossReport($start, $end)

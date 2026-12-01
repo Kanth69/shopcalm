@@ -21,16 +21,29 @@ class StaffNotificationController extends Controller
         $sinceAssignedId = (int) $request->query('since_assigned_id', 0);
         $portal = $request->query('portal', 'order_manager'); // 'order_manager', 'admin', 'product_manager', 'delivery', 'support'
 
-        $maxId = Order::max('id') ?? 0;
-        $maxProductId = Product::where('status', 'Pending_Approval')->max('id') ?? 0;
+        $adminUser = Auth::guard('admin')->user() ?? Auth::user();
+        $isScopedAdmin = ($portal === 'admin') && $adminUser && !$adminUser->isSuperAdmin();
+
+        $orderBase = Order::query();
+        if ($isScopedAdmin) {
+            $orderBase->whereHas('fulfillments.seller', fn($sq) => $sq->visibleToAdmin($adminUser));
+        }
+
+        $pendingProdBase = Product::where('status', 'Pending_Approval');
+        if ($isScopedAdmin) {
+            $pendingProdBase->whereHas('seller', fn($sq) => $sq->visibleToAdmin($adminUser));
+        }
+
+        $maxId = (clone $orderBase)->max('id') ?? 0;
+        $maxProductId = (clone $pendingProdBase)->max('id') ?? 0;
         $maxRejectedId = Product::where('status', 'Rejected')->max('id') ?? 0;
-        $pendingProductsCount = Product::where('status', 'Pending_Approval')->count();
+        $pendingProductsCount = (clone $pendingProdBase)->count();
 
         // 1. Only Order Manager and Admin portals should receive store order notifications & rows.
         // Product Managers, Support, and Delivery Partners should NEVER receive incoming store orders!
         $newOrders = [];
         if (in_array($portal, ['order_manager', 'admin']) && $sinceId > 0 && $maxId > $sinceId) {
-            $rawOrders = Order::with(['items.product', 'fulfillment'])
+            $rawOrders = (clone $orderBase)->with(['items.product', 'fulfillment'])
                 ->where('id', '>', $sinceId)
                 ->orderBy('id', 'desc')
                 ->take(10)
@@ -63,11 +76,10 @@ class StaffNotificationController extends Controller
             }
         }
 
-        // 2. Real-time pending product submissions tracking for Admin ONLY
+        // 2. Real-time pending product submissions tracking for Admin (scoped to assigned sellers for ROLE_ADMIN)
         $newPendingProducts = [];
         if ($portal === 'admin' && $sinceProductId > 0 && $maxProductId > $sinceProductId) {
-            $rawProducts = Product::with('submitter')
-                ->where('status', 'Pending_Approval')
+            $rawProducts = (clone $pendingProdBase)->with(['submitter', 'seller'])
                 ->where('id', '>', $sinceProductId)
                 ->orderBy('id', 'desc')
                 ->take(10)
@@ -119,14 +131,14 @@ class StaffNotificationController extends Controller
         // 5. Aggregate metrics based on portal role
         $stats = [];
         if (in_array($portal, ['order_manager', 'admin'])) {
-            $todayRealizedRevenue = (float) Order::whereDate('created_at', today())->whereIn('status', Order::INCOME_STATUSES)->sum('total_amount');
+            $todayRealizedRevenue = (float) (clone $orderBase)->whereDate('created_at', today())->whereIn('status', Order::INCOME_STATUSES)->sum('total_amount');
             $stats = [
-                'total_orders'           => Order::count(),
-                'needs_processing'       => Order::whereIn('status', ['pending', 'confirmed'])->count(),
-                'packing_queue'          => Order::whereIn('status', ['processing', 'packed'])->count(),
-                'in_transit'             => Order::whereIn('status', ['shipped', 'out for delivery'])->count(),
-                'delivered'              => Order::where('status', 'delivered')->count(),
-                'today_orders'           => Order::whereDate('created_at', today())->count(),
+                'total_orders'           => (clone $orderBase)->count(),
+                'needs_processing'       => (clone $orderBase)->whereIn('status', ['pending', 'confirmed'])->count(),
+                'packing_queue'          => (clone $orderBase)->whereIn('status', ['processing', 'packed'])->count(),
+                'in_transit'             => (clone $orderBase)->whereIn('status', ['shipped', 'out for delivery'])->count(),
+                'delivered'              => (clone $orderBase)->where('status', 'delivered')->count(),
+                'today_orders'           => (clone $orderBase)->whereDate('created_at', today())->count(),
                 'today_revenue'          => $todayRealizedRevenue,
                 'today_revenue_fmt'      => '₹' . number_format($todayRealizedRevenue, 2),
                 'pending_products_count' => $pendingProductsCount,

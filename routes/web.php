@@ -52,11 +52,13 @@ $registerStaffRoutes = function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard/stats', [AdminDashboardController::class, 'stats'])->name('dashboard.stats');
 
-        Route::resource('categories', CategoryController::class)->except(['show']);
-        Route::resource('brands', BrandController::class)->except(['show']);
+        // Scoped Product Catalog & Approval Queue (Assigned Sellers for ROLE_ADMIN; All 1P+3P for Super Admin)
+        Route::post('products/{product}/approve', [ProductController::class, 'approve'])->name('products.approve');
+        Route::post('products/{product}/reject', [ProductController::class, 'reject'])->name('products.reject');
+        Route::delete('products/gallery/{id}', [ProductController::class, 'deleteGalleryImage'])->name('products.gallery.destroy');
         Route::resource('products', ProductController::class);
 
-        // Seller Partner Management
+        // Seller Partner Management (Scoped Read-Only for ROLE_ADMIN; Full Control in Controller for Super Admin)
         Route::get('sellers', [\App\Http\Controllers\Admin\SellerManagementController::class, 'index'])->name('sellers.index');
         Route::get('sellers/enquiries', [\App\Http\Controllers\Admin\SellerManagementController::class, 'enquiries'])->name('sellers.enquiries');
         Route::post('sellers/enquiries/{enquiry}/convert', [\App\Http\Controllers\Admin\SellerManagementController::class, 'convertEnquiry'])->name('sellers.enquiries.convert');
@@ -65,33 +67,19 @@ $registerStaffRoutes = function () {
         Route::get('sellers/settlements', [\App\Http\Controllers\Admin\SellerManagementController::class, 'settlements'])->name('sellers.settlements');
         Route::post('sellers/settlements/release-ready', [\App\Http\Controllers\Admin\SellerManagementController::class, 'releaseReturnWindowSettlements'])->name('sellers.settlements.release-ready');
         Route::post('sellers/settlements/{settlement}/mark-paid', [\App\Http\Controllers\Admin\SellerManagementController::class, 'markSettlementPaid'])->name('sellers.settlements.mark-paid');
-        Route::get('sellers/{seller}', [\App\Http\Controllers\Admin\SellerManagementController::class, 'show'])->name('sellers.show');
         Route::post('sellers/invite', [\App\Http\Controllers\Admin\SellerManagementController::class, 'invite'])->name('sellers.invite');
+        Route::get('sellers/{seller}', [\App\Http\Controllers\Admin\SellerManagementController::class, 'show'])->name('sellers.show');
         Route::post('sellers/{seller}/assign-admin', [\App\Http\Controllers\Admin\SellerManagementController::class, 'assignAdmin'])->name('sellers.assign-admin');
+        Route::post('sellers/{seller}/commission', [\App\Http\Controllers\Admin\SellerManagementController::class, 'updateCommission'])->name('sellers.update-commission');
+        Route::post('sellers/{seller}/authorized-brands', [\App\Http\Controllers\Admin\SellerManagementController::class, 'updateAuthorizedBrands'])->name('sellers.update-authorized-brands');
         Route::post('sellers/{seller}/approve', [\App\Http\Controllers\Admin\SellerManagementController::class, 'approve'])->name('sellers.approve');
         Route::post('sellers/{seller}/reject', [\App\Http\Controllers\Admin\SellerManagementController::class, 'reject'])->name('sellers.reject');
         Route::post('sellers/{seller}/suspend', [\App\Http\Controllers\Admin\SellerManagementController::class, 'suspend'])->name('sellers.suspend');
         Route::post('sellers/{seller}/reactivate', [\App\Http\Controllers\Admin\SellerManagementController::class, 'reactivate'])->name('sellers.reactivate');
         Route::post('sellers/{seller}/generate-setup-link', [\App\Http\Controllers\Admin\SellerManagementController::class, 'generateSetupLink'])->name('sellers.generate-link');
         Route::post('sellers/{seller}/verify-kyc', [\App\Http\Controllers\Admin\SellerManagementController::class, 'verifyKyc'])->name('sellers.verify-kyc');
-        Route::resource('coupons', CouponController::class);
-        Route::resource('offers', \App\Http\Controllers\Admin\OfferController::class)->except(['show']);
-        Route::resource('banners', BannerController::class)->except(['show']);
-        Route::resource('pages', AdminPageController::class)->only(['index', 'edit', 'update']);
-        Route::get('enquiries', fn() => redirect()->route('support.enquiries.index'))->name('enquiries.index');
-        Route::get('customers', fn() => redirect()->route('support.customers.index'))->name('customers.index');
 
-        Route::post('roles/{role}/toggle-status', [RoleController::class, 'toggleStatus'])->name('roles.toggle-status');
-        Route::resource('roles', RoleController::class);
-
-        Route::get('/profile', [AdminProfileController::class, 'index'])->name('profile.index');
-        Route::patch('/profile', [AdminProfileController::class, 'update'])->name('profile.update');
-        Route::patch('/profile/password', [AdminProfileController::class, 'updatePassword'])->name('profile.password');
-        Route::patch('/profile/avatar', [AdminProfileController::class, 'updateAvatar'])->name('profile.avatar');
-
-        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
-        Route::get('/finance', [\App\Http\Controllers\Admin\FinanceController::class, 'index'])->name('finance.index');
-
+        // Scoped Inventory & Stock
         Route::get('/stock', [StockManagementController::class, 'dashboard'])->name('stock.dashboard');
         Route::prefix('stock')->name('stock.')->group(function () {
             Route::get('/history', [StockManagementController::class, 'history'])->name('history');
@@ -104,81 +92,98 @@ $registerStaffRoutes = function () {
             Route::get('/{product}', [StockManagementController::class, 'show'])->name('show');
         });
 
-        Route::post('products/{product}/approve', [ProductController::class, 'approve'])->name('products.approve');
-        Route::post('products/{product}/reject', [ProductController::class, 'reject'])->name('products.reject');
-
-        Route::delete('products/gallery/{id}', [ProductController::class, 'deleteGalleryImage'])->name('products.gallery.destroy');
-
-        Route::get('reviews', [\App\Http\Controllers\Admin\ReviewController::class, 'index'])->name('reviews.index');
-        Route::patch('reviews/{review}', [\App\Http\Controllers\Admin\ReviewController::class, 'update'])->name('reviews.update');
-        Route::delete('reviews/{review}', [\App\Http\Controllers\Admin\ReviewController::class, 'destroy'])->name('reviews.destroy');
-        Route::post('reviews/bulk-action', [\App\Http\Controllers\Admin\ReviewController::class, 'bulkAction'])->name('reviews.bulk-action');
-
-        // Subscribers Redirect to Support Portal
-        Route::get('subscribers', fn() => redirect()->route('support.subscribers.index'))->name('subscribers.index');
-
+        // Scoped Orders & Reports
         Route::get('orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::get('orders/{order}', [AdminOrderController::class, 'show'])->name('orders.show');
         Route::post('orders/{order}/cancel', [AdminOrderController::class, 'cancelOrder'])->name('orders.cancel');
         Route::get('orders/{order}/invoice', [AdminOrderController::class, 'invoice'])->name('orders.invoice');
         Route::get('orders/{order}/packing-slip', [AdminOrderController::class, 'packingSlip'])->name('orders.packing-slip');
         Route::get('live-orders', [\App\Http\Controllers\StaffNotificationController::class, 'liveOrders'])->name('live-orders');
+        Route::get('replacements', [AdminOrderController::class, 'replacements'])->name('replacements.index');
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
 
-        // Serviceable Pincodes Management
-        Route::post('pincodes/bulk-import', [\App\Http\Controllers\Admin\PincodeController::class, 'bulkImport'])->name('pincodes.bulk-import');
-        Route::post('pincodes/{pincode}/toggle-serviceable', [\App\Http\Controllers\Admin\PincodeController::class, 'toggleServiceable'])->name('pincodes.toggle-serviceable');
-        Route::post('pincodes/{pincode}/toggle-cod', [\App\Http\Controllers\Admin\PincodeController::class, 'toggleCod'])->name('pincodes.toggle-cod');
-        Route::resource('pincodes', \App\Http\Controllers\Admin\PincodeController::class)->except(['show']);
+        // Scoped Product Reviews
+        Route::get('reviews', [\App\Http\Controllers\Admin\ReviewController::class, 'index'])->name('reviews.index');
+        Route::patch('reviews/{review}', [\App\Http\Controllers\Admin\ReviewController::class, 'update'])->name('reviews.update');
+        Route::delete('reviews/{review}', [\App\Http\Controllers\Admin\ReviewController::class, 'destroy'])->name('reviews.destroy');
+        Route::post('reviews/bulk-action', [\App\Http\Controllers\Admin\ReviewController::class, 'bulkAction'])->name('reviews.bulk-action');
 
-        // Customer Wallets & Referral Management
-        Route::get('wallets', [\App\Http\Controllers\Admin\WalletController::class, 'index'])->name('wallets.index');
-        Route::post('wallets/rules', [\App\Http\Controllers\Admin\WalletController::class, 'updateRules'])->name('wallets.update-rules');
-        Route::post('wallets/{wallet}/adjust', [\App\Http\Controllers\Admin\WalletController::class, 'adjust'])->name('wallets.adjust');
-        Route::post('wallets/{wallet}/toggle-status', [\App\Http\Controllers\Admin\WalletController::class, 'toggleStatus'])->name('wallets.toggle-status');
+        // Admin Self Profile
+        Route::get('/profile', [AdminProfileController::class, 'index'])->name('profile.index');
+        Route::patch('/profile', [AdminProfileController::class, 'update'])->name('profile.update');
+        Route::patch('/profile/password', [AdminProfileController::class, 'updatePassword'])->name('profile.password');
+        Route::patch('/profile/avatar', [AdminProfileController::class, 'updateAvatar'])->name('profile.avatar');
 
-        // Customer Refunds Management
-        Route::get('refunds', [\App\Http\Controllers\Admin\RefundController::class, 'index'])->name('refunds.index');
-        Route::post('refunds/{cancellation}/process', [\App\Http\Controllers\Admin\RefundController::class, 'processRefund'])->name('refunds.process');
-        Route::post('refunds/{cancellation}/sync-razorpay', [\App\Http\Controllers\Admin\RefundController::class, 'syncRazorpay'])->name('refunds.sync-razorpay');
-        Route::post('refunds/{cancellation}/trigger-razorpay', [\App\Http\Controllers\Admin\RefundController::class, 'triggerRazorpay'])->name('refunds.trigger-razorpay');
+        // Strictly Super Admin Only Platform Modules
+        Route::middleware('super.admin')->group(function () {
+            Route::resource('categories', CategoryController::class)->except(['show']);
+            Route::resource('brands', BrandController::class)->except(['show']);
+            Route::resource('coupons', CouponController::class);
+            Route::resource('offers', \App\Http\Controllers\Admin\OfferController::class)->except(['show']);
+            Route::resource('banners', BannerController::class)->except(['show']);
+            Route::resource('pages', AdminPageController::class)->only(['index', 'edit', 'update']);
+            Route::get('enquiries', fn() => redirect()->route('support.enquiries.index'))->name('enquiries.index');
+            Route::get('customers', fn() => redirect()->route('support.customers.index'))->name('customers.index');
+            Route::get('subscribers', fn() => redirect()->route('support.subscribers.index'))->name('subscribers.index');
 
-        Route::resource('pages', \App\Http\Controllers\Admin\PageController::class)->only(['index', 'edit', 'update']);
+            Route::post('roles/{role}/toggle-status', [RoleController::class, 'toggleStatus'])->name('roles.toggle-status');
+            Route::resource('roles', RoleController::class);
+            Route::get('/finance', [\App\Http\Controllers\Admin\FinanceController::class, 'index'])->name('finance.index');
 
-        Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
-        Route::patch('settings', [SettingController::class, 'update'])->name('settings.update');
-        Route::get('settings/brevo-credits', [SettingController::class, 'getBrevoCredits'])->name('settings.brevo-credits');
-        Route::post('settings/test-email', [SettingController::class, 'sendTestEmail'])->name('settings.test-email');
+            // Serviceable Pincodes Management
+            Route::post('pincodes/bulk-import', [\App\Http\Controllers\Admin\PincodeController::class, 'bulkImport'])->name('pincodes.bulk-import');
+            Route::post('pincodes/{pincode}/toggle-serviceable', [\App\Http\Controllers\Admin\PincodeController::class, 'toggleServiceable'])->name('pincodes.toggle-serviceable');
+            Route::post('pincodes/{pincode}/toggle-cod', [\App\Http\Controllers\Admin\PincodeController::class, 'toggleCod'])->name('pincodes.toggle-cod');
+            Route::resource('pincodes', \App\Http\Controllers\Admin\PincodeController::class)->except(['show']);
 
-        // Dedicated Integrations & API Hub Dashboards
-        Route::prefix('integrations')->name('integrations.')->group(function () {
-            Route::get('/', [\App\Http\Controllers\Admin\IntegrationController::class, 'index'])->name('index');
-            Route::get('brevo', [\App\Http\Controllers\Admin\IntegrationController::class, 'brevo'])->name('brevo');
-            Route::post('brevo/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateBrevo'])->name('brevo.update');
-            Route::get('whatsapp', [\App\Http\Controllers\Admin\IntegrationController::class, 'whatsapp'])->name('whatsapp');
-            Route::post('whatsapp/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateWhatsApp'])->name('whatsapp.update');
-            Route::get('razorpay', [\App\Http\Controllers\Admin\IntegrationController::class, 'razorpay'])->name('razorpay');
-            Route::post('razorpay/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateRazorpay'])->name('razorpay.update');
-            Route::get('locationiq', [\App\Http\Controllers\Admin\IntegrationController::class, 'locationiq'])->name('locationiq');
-            Route::post('locationiq/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateLocationiq'])->name('locationiq.update');
-            Route::post('locationiq/test', [\App\Http\Controllers\Admin\IntegrationController::class, 'testLocationiq'])->name('locationiq.test');
-            Route::post('locationiq/test-osm', [\App\Http\Controllers\Admin\IntegrationController::class, 'testOsm'])->name('locationiq.test-osm');
-            Route::post('locationiq/keys/add', [\App\Http\Controllers\Admin\IntegrationController::class, 'addLocationiqKey'])->name('locationiq.keys.add');
-            Route::post('locationiq/keys/delete', [\App\Http\Controllers\Admin\IntegrationController::class, 'deleteLocationiqKey'])->name('locationiq.keys.delete');
-            Route::post('locationiq/keys/toggle', [\App\Http\Controllers\Admin\IntegrationController::class, 'toggleLocationiqKey'])->name('locationiq.keys.toggle');
-            Route::get('pincodes', [\App\Http\Controllers\Admin\IntegrationController::class, 'pincodes'])->name('pincodes');
-            Route::post('pincodes/test-lookup', [\App\Http\Controllers\Admin\IntegrationController::class, 'testPincodeLookup'])->name('pincodes.test-lookup');
-            Route::get('firebase', [\App\Http\Controllers\Admin\IntegrationController::class, 'firebase'])->name('firebase');
-            Route::post('firebase/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateFirebase'])->name('firebase.update');
-            Route::post('firebase/test', [\App\Http\Controllers\Admin\IntegrationController::class, 'testFirebase'])->name('firebase.test');
-        });
+            // Customer Wallets & Referral Management
+            Route::get('wallets', [\App\Http\Controllers\Admin\WalletController::class, 'index'])->name('wallets.index');
+            Route::post('wallets/rules', [\App\Http\Controllers\Admin\WalletController::class, 'updateRules'])->name('wallets.update-rules');
+            Route::post('wallets/{wallet}/adjust', [\App\Http\Controllers\Admin\WalletController::class, 'adjust'])->name('wallets.adjust');
+            Route::post('wallets/{wallet}/toggle-status', [\App\Http\Controllers\Admin\WalletController::class, 'toggleStatus'])->name('wallets.toggle-status');
 
-        // App Push Notifications Broadcast Console (Super Admin)
-        Route::prefix('notifications')->name('notifications.')->group(function () {
-            Route::get('/', [\App\Http\Controllers\Admin\AppNotificationController::class, 'index'])->name('index');
-            Route::get('/create', [\App\Http\Controllers\Admin\AppNotificationController::class, 'create'])->name('create');
-            Route::post('/send', [\App\Http\Controllers\Admin\AppNotificationController::class, 'send'])->name('send');
-            Route::post('/{notification}/approve', [\App\Http\Controllers\Admin\AppNotificationController::class, 'approve'])->name('approve');
-            Route::post('/{notification}/reject', [\App\Http\Controllers\Admin\AppNotificationController::class, 'reject'])->name('reject');
+            // Customer Refunds Management
+            Route::get('refunds', [\App\Http\Controllers\Admin\RefundController::class, 'index'])->name('refunds.index');
+            Route::post('refunds/{cancellation}/process', [\App\Http\Controllers\Admin\RefundController::class, 'processRefund'])->name('refunds.process');
+            Route::post('refunds/{cancellation}/sync-razorpay', [\App\Http\Controllers\Admin\RefundController::class, 'syncRazorpay'])->name('refunds.sync-razorpay');
+            Route::post('refunds/{cancellation}/trigger-razorpay', [\App\Http\Controllers\Admin\RefundController::class, 'triggerRazorpay'])->name('refunds.trigger-razorpay');
+
+            Route::get('settings', [SettingController::class, 'index'])->name('settings.index');
+            Route::patch('settings', [SettingController::class, 'update'])->name('settings.update');
+            Route::get('settings/brevo-credits', [SettingController::class, 'getBrevoCredits'])->name('settings.brevo-credits');
+            Route::post('settings/test-email', [SettingController::class, 'sendTestEmail'])->name('settings.test-email');
+
+            // Dedicated Integrations & API Hub Dashboards
+            Route::prefix('integrations')->name('integrations.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\Admin\IntegrationController::class, 'index'])->name('index');
+                Route::get('brevo', [\App\Http\Controllers\Admin\IntegrationController::class, 'brevo'])->name('brevo');
+                Route::post('brevo/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateBrevo'])->name('brevo.update');
+                Route::get('whatsapp', [\App\Http\Controllers\Admin\IntegrationController::class, 'whatsapp'])->name('whatsapp');
+                Route::post('whatsapp/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateWhatsApp'])->name('whatsapp.update');
+                Route::get('razorpay', [\App\Http\Controllers\Admin\IntegrationController::class, 'razorpay'])->name('razorpay');
+                Route::post('razorpay/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateRazorpay'])->name('razorpay.update');
+                Route::get('locationiq', [\App\Http\Controllers\Admin\IntegrationController::class, 'locationiq'])->name('locationiq');
+                Route::post('locationiq/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateLocationiq'])->name('locationiq.update');
+                Route::post('locationiq/test', [\App\Http\Controllers\Admin\IntegrationController::class, 'testLocationiq'])->name('locationiq.test');
+                Route::post('locationiq/test-osm', [\App\Http\Controllers\Admin\IntegrationController::class, 'testOsm'])->name('locationiq.test-osm');
+                Route::post('locationiq/keys/add', [\App\Http\Controllers\Admin\IntegrationController::class, 'addLocationiqKey'])->name('locationiq.keys.add');
+                Route::post('locationiq/keys/delete', [\App\Http\Controllers\Admin\IntegrationController::class, 'deleteLocationiqKey'])->name('locationiq.keys.delete');
+                Route::post('locationiq/keys/toggle', [\App\Http\Controllers\Admin\IntegrationController::class, 'toggleLocationiqKey'])->name('locationiq.keys.toggle');
+                Route::get('pincodes', [\App\Http\Controllers\Admin\IntegrationController::class, 'pincodes'])->name('pincodes');
+                Route::post('pincodes/test-lookup', [\App\Http\Controllers\Admin\IntegrationController::class, 'testPincodeLookup'])->name('pincodes.test-lookup');
+                Route::get('firebase', [\App\Http\Controllers\Admin\IntegrationController::class, 'firebase'])->name('firebase');
+                Route::post('firebase/update', [\App\Http\Controllers\Admin\IntegrationController::class, 'updateFirebase'])->name('firebase.update');
+                Route::post('firebase/test', [\App\Http\Controllers\Admin\IntegrationController::class, 'testFirebase'])->name('firebase.test');
+            });
+
+            // App Push Notifications Broadcast Console (Super Admin)
+            Route::prefix('notifications')->name('notifications.')->group(function () {
+                Route::get('/', [\App\Http\Controllers\Admin\AppNotificationController::class, 'index'])->name('index');
+                Route::get('/create', [\App\Http\Controllers\Admin\AppNotificationController::class, 'create'])->name('create');
+                Route::post('/send', [\App\Http\Controllers\Admin\AppNotificationController::class, 'send'])->name('send');
+                Route::post('/{notification}/approve', [\App\Http\Controllers\Admin\AppNotificationController::class, 'approve'])->name('approve');
+                Route::post('/{notification}/reject', [\App\Http\Controllers\Admin\AppNotificationController::class, 'reject'])->name('reject');
+            });
         });
     });
 
@@ -361,14 +366,22 @@ $registerStaffRoutes = function () {
             Route::get('dashboard', [\App\Http\Controllers\Seller\SellerDashboardController::class, 'index'])->name('dashboard');
             Route::get('profile', [\App\Http\Controllers\Seller\SellerDashboardController::class, 'profile'])->name('profile');
             Route::put('profile', [\App\Http\Controllers\Seller\SellerDashboardController::class, 'updateProfile'])->name('profile.update');
+            Route::put('profile/password', [\App\Http\Controllers\Seller\SellerDashboardController::class, 'updatePassword'])->name('profile.password');
 
+            Route::get('live-notifications', [\App\Http\Controllers\Seller\SellerDashboardController::class, 'liveNotifications'])->name('live-notifications');
+            Route::get('stock', [\App\Http\Controllers\Seller\SellerProductController::class, 'stockIndex'])->name('stock.index');
+            Route::post('stock/{product}', [\App\Http\Controllers\Seller\SellerProductController::class, 'stockUpdate'])->name('stock.update');
+            Route::delete('products/gallery/{id}', [\App\Http\Controllers\Seller\SellerProductController::class, 'deleteGalleryImage'])->name('products.gallery.destroy');
             Route::resource('products', \App\Http\Controllers\Seller\SellerProductController::class)->except(['show']);
             Route::resource('orders', \App\Http\Controllers\Seller\SellerOrderController::class)->only(['index', 'show']);
             Route::post('orders/{fulfillment}/ready-pickup', [\App\Http\Controllers\Seller\SellerOrderController::class, 'markReadyForPickup'])->name('orders.ready-pickup');
             Route::get('orders/{fulfillment}/packing-slip', [\App\Http\Controllers\Seller\SellerOrderController::class, 'packingSlip'])->name('orders.packing-slip');
             Route::get('orders/{fulfillment}/shipping-label', [\App\Http\Controllers\Seller\SellerOrderController::class, 'shippingLabel'])->name('orders.shipping-label');
             Route::get('replacements', [\App\Http\Controllers\Seller\SellerOrderController::class, 'replacements'])->name('replacements.index');
+            Route::post('replacements/{replacement}/ready-dispatch', [\App\Http\Controllers\Seller\SellerOrderController::class, 'markReplacementReady'])->name('replacements.ready');
             Route::get('settlements', [\App\Http\Controllers\Seller\SellerOrderController::class, 'settlements'])->name('settlements.index');
+            Route::get('settlements/export', [\App\Http\Controllers\Seller\SellerOrderController::class, 'exportSettlements'])->name('settlements.export');
+            Route::get('reports', [\App\Http\Controllers\Seller\SellerOrderController::class, 'reports'])->name('reports.index');
         });
     });
 
@@ -388,6 +401,7 @@ $registerCustomerRoutes = function () {
     Route::get('/brands', [ShopController::class, 'brands'])->name('brands.index');
     Route::get('/category/{category:slug}', [ShopController::class, 'categoryProducts'])->name('category.products');
     Route::get('/brand/{brand:slug}', [ShopController::class, 'brandProducts'])->name('brand.products');
+    Route::get('/store/{slug}', [ShopController::class, 'sellerStore'])->name('store.show');
     Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap');
 
     // Cart Routes

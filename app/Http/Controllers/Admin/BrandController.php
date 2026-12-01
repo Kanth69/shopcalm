@@ -76,6 +76,12 @@ class BrandController extends Controller
         $this->checkSuperAdmin();
         $validated = $request->validated();
 
+        $cleanName = trim($validated['name']);
+        if (Brand::whereRaw('LOWER(TRIM(name)) = ?', [strtolower($cleanName)])->exists()) {
+            return back()->withInput()->withErrors(['name' => "Brand '{$cleanName}' already exists (case-insensitive duplicate check)."]);
+        }
+        $validated['name'] = $cleanName;
+
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['name']);
         }
@@ -115,6 +121,12 @@ class BrandController extends Controller
     {
         $this->checkSuperAdmin();
         $validated = $request->validated();
+
+        $cleanName = trim($validated['name']);
+        if (Brand::whereRaw('LOWER(TRIM(name)) = ?', [strtolower($cleanName)])->where('id', '!=', $brand->id)->exists()) {
+            return back()->withInput()->withErrors(['name' => "Brand '{$cleanName}' already exists (case-insensitive duplicate check)."]);
+        }
+        $validated['name'] = $cleanName;
 
         if (empty($validated['slug'])) {
             $validated['slug'] = Str::slug($validated['name']);

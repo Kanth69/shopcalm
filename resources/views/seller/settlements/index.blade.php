@@ -7,6 +7,11 @@
             <h2 class="h4 fw-bold text-dark mb-1">Payments &amp; Settlements</h2>
             <p class="text-muted small mb-0">Track delivered earnings, ShopCalm commission deductions ({{ $profile->getEffectiveCommissionPercentage() }}%), and bank payouts.</p>
         </div>
+        <div>
+            <a href="{{ route('seller.settlements.export', request()->only('status')) }}" class="btn btn-outline-primary btn-sm fw-semibold">
+                <i class="bi bi-download me-1"></i> Download Statement (CSV)
+            </a>
+        </div>
     </div>
 
     <!-- Payout Summary KPIs -->

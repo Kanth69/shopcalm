@@ -42,7 +42,7 @@
                     </div>
 
                     <div class="row g-3 mb-3">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <label class="form-label fw-bold text-dark small">SKU Code <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light text-muted border-end-0 font-monospace">#</span>
@@ -51,10 +51,15 @@
                             @error('sku') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                         </div>
 
-                        <div class="col-md-6">
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold text-dark small">Seller Internal SKU <span class="text-muted fw-normal">(3P Optional)</span></label>
+                            <input type="text" name="seller_sku" class="form-control font-monospace text-uppercase @error('seller_sku') is-invalid @enderror" value="{{ old('seller_sku', $product->seller_sku) }}" placeholder="e.g. ICS-LAMP-01">
+                            @error('seller_sku') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                        </div>
+
+                        <div class="col-md-4">
                             <label class="form-label fw-bold text-dark small">Slug (URL)</label>
                             <input type="text" name="slug" class="form-control @error('slug') is-invalid @enderror" value="{{ old('slug', $product->slug) }}">
-                            <div class="form-text text-muted" style="font-size: 0.72rem;">Custom URL slug for product page.</div>
                             @error('slug') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                         </div>
                     </div>
@@ -105,14 +110,23 @@
                             @error('price') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                         </div>
 
-                        <div class="col-md-3">
-                            <label class="form-label fw-bold text-dark small">Purchase Cost Price (CP) @if(!$product->seller_id)<span class="text-danger">*</span>@endif</label>
+                        @php $initSellerMode = !($isSuperAdmin ?? true) || old('seller_id', $product->seller_id); @endphp
+                        <div class="col-md-3" id="costPriceFieldGroup" style="{{ $initSellerMode ? 'display: none;' : '' }}">
+                            <label class="form-label fw-bold text-dark small">Purchase Cost Price (CP) @if(!$product->seller_id)<span class="text-danger" id="costPriceReqStar">*</span>@endif</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light text-muted">₹</span>
-                                <input type="number" name="cost_price" id="admin_input_cost" step="0.01" min="0" class="form-control @error('cost_price') is-invalid @enderror" value="{{ old('cost_price', $product->cost_price) }}" {{ !$product->seller_id ? 'required' : '' }} placeholder="e.g. 250.00" oninput="calculateAdminMarginPreview()">
+                                <input type="number" name="cost_price" id="admin_input_cost" step="0.01" min="0" class="form-control @error('cost_price') is-invalid @enderror" value="{{ old('cost_price', $product->cost_price) }}" {{ !$initSellerMode ? 'required' : '' }} placeholder="e.g. 250.00" oninput="calculateAdminMarginPreview()">
                             </div>
-                            <div class="form-text text-muted" style="font-size: 0.72rem;">{{ $product->seller_id ? 'Marketplace seller item (commission model).' : 'ShopCalm purchase rate (internal only).' }}</div>
+                            <div class="form-text text-muted" style="font-size: 0.72rem;">ShopCalm 1P purchase rate (internal only).</div>
                             @error('cost_price') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                        </div>
+
+                        <div class="col-md-3" id="sellerCommissionFieldGroup" style="{{ $initSellerMode ? '' : 'display: none;' }}">
+                            <label class="form-label fw-bold text-dark small">Seller Net Payout (Est.)</label>
+                            <div class="p-2 rounded-3 bg-success bg-opacity-10 border border-success border-opacity-25 text-center">
+                                <strong class="text-success fs-6" id="admin_seller_payout_est">₹0.00</strong>
+                                <div class="text-muted" style="font-size: 0.68rem;" id="admin_seller_comm_label">Commission: 10%</div>
+                            </div>
                         </div>
 
                         <div class="col-md-3">
@@ -445,14 +459,31 @@
                     </h6>
                 </div>
                 <div class="card-body p-4">
-                    <div class="mb-3">
-                        <label class="form-label fw-bold text-dark small">Product Owner (Store / Seller)</label>
-                        <select name="seller_id" id="admin_seller_select" class="form-select @error('seller_id') is-invalid @enderror">
-                            @if($isSuperAdmin ?? true)
-                                <option value="" {{ old('seller_id', $product->seller_id) ? '' : 'selected' }}>ShopCalm Retail (In-House 1P)</option>
-                            @endif
+                    @if($isSuperAdmin ?? true)
+                        @php
+                            $initialProductType = old('product_type', old('seller_id', $product->seller_id) ? '3p' : '1p');
+                        @endphp
+                        <div class="mb-3">
+                            <label class="form-label fw-bold text-dark small">Product Type <span class="text-danger">*</span></label>
+                            <select name="product_type" id="admin_product_type" class="form-select" onchange="syncAdminOwnerPricingMode()">
+                                <option value="1p" {{ $initialProductType === '1p' ? 'selected' : '' }}>ShopCalm Own (1P In-House)</option>
+                                <option value="3p" {{ $initialProductType === '3p' ? 'selected' : '' }}>Marketplace 3P Seller</option>
+                            </select>
+                        </div>
+                    @else
+                        <input type="hidden" name="product_type" id="admin_product_type" value="3p">
+                        <div class="mb-3">
+                            <label class="form-label fw-bold text-dark small">Product Type</label>
+                            <input type="text" class="form-control bg-light" value="Marketplace 3P (Assigned Seller)" readonly>
+                        </div>
+                    @endif
+
+                    <div class="mb-3" id="admin_seller_wrapper" style="{{ ($isSuperAdmin ?? true) && $initialProductType === '1p' ? 'display:none;' : '' }}">
+                        <label class="form-label fw-bold text-dark small">3P Seller Store <span class="text-danger">*</span></label>
+                        <select name="seller_id" id="admin_seller_select" class="form-select @error('seller_id') is-invalid @enderror" {{ !($isSuperAdmin ?? true) || (($isSuperAdmin ?? true) && $initialProductType === '3p') ? 'required' : '' }} onchange="syncAdminOwnerPricingMode()">
+                            <option value="" data-commission="10">Select Seller Store</option>
                             @foreach(($sellers ?? []) as $sel)
-                                <option value="{{ $sel->id }}" {{ (string) old('seller_id', $product->seller_id) === (string) $sel->id ? 'selected' : '' }}>
+                                <option value="{{ $sel->id }}" data-commission="{{ $sel->getEffectiveCommissionPercentage() }}" data-authorized-brands='@json($sel->authorizedBrands->pluck("id")->values())' {{ (string) old('seller_id', $product->seller_id) === (string) $sel->id ? 'selected' : '' }}>
                                     Seller: {{ $sel->shop_name }} ({{ $sel->pickup_city }})
                                 </option>
                             @endforeach
@@ -475,7 +506,7 @@
                     <div class="mb-3">
                         <label class="form-label fw-bold text-dark small">Brand <span class="text-muted fw-normal">(Optional)</span></label>
                         <select name="brand_id" id="brand_id" class="form-select @error('brand_id') is-invalid @enderror">
-                            <option value="">-- No Brand / Generic (Optional) --</option>
+                            <option value="">-- Own Shop / Generic (Optional) --</option>
                             @foreach($brands as $brand)
                                 <option value="{{ $brand->id }}" data-category-id="{{ $brand->category_id }}" {{ old('brand_id', $product->brand_id) == $brand->id ? 'selected' : '' }}>
                                     {{ $brand->name }}
@@ -1056,27 +1087,71 @@
 
     document.addEventListener('DOMContentLoaded', function() {
         const categorySelect = document.getElementById('category_id');
-        const brandSelect = document.getElementById('brand_id');
-        const allBrandOptions = Array.from(brandSelect.options).filter(opt => opt.value !== "");
+        categorySelect.addEventListener('change', updateAdminBrands);
+        syncAdminOwnerPricingMode();
+    });
 
-        function updateBrands() {
-            const selectedCategoryId = categorySelect.value;
-            allBrandOptions.forEach(option => {
-                if (!selectedCategoryId || option.getAttribute('data-category-id') === selectedCategoryId) {
-                    option.style.display = '';
-                } else {
-                    option.style.display = 'none';
-                    if (brandSelect.value === option.value) {
-                        brandSelect.value = '';
-                    }
-                }
-            });
+    function updateAdminBrands() {
+        const categorySelect = document.getElementById('category_id');
+        const brandSelect = document.getElementById('brand_id');
+        const typeEl = document.getElementById('admin_product_type');
+        const sel = document.getElementById('admin_seller_select');
+        if (!categorySelect || !brandSelect) return;
+
+        const isSuper = {{ ($isSuperAdmin ?? true) ? 'true' : 'false' }};
+        const is3P = !isSuper || (typeEl && typeEl.value === '3p');
+        let authorizedIds = [];
+        if (is3P && sel && sel.value !== '') {
+            try {
+                authorizedIds = JSON.parse(sel.selectedOptions?.[0]?.dataset?.authorizedBrands || '[]').map(Number);
+            } catch (e) {
+                authorizedIds = [];
+            }
         }
 
-        categorySelect.addEventListener('change', updateBrands);
-        updateBrands();
+        const selectedCategoryId = categorySelect.value;
+        Array.from(brandSelect.options).forEach(option => {
+            if (option.value === '') return;
+            const catMatch = !selectedCategoryId || option.getAttribute('data-category-id') === selectedCategoryId;
+            const sellerMatch = !is3P || authorizedIds.includes(parseInt(option.value, 10));
+            const allowed = catMatch && sellerMatch;
+            option.style.display = allowed ? '' : 'none';
+            option.disabled = !allowed;
+            if (!allowed && brandSelect.value === option.value) {
+                brandSelect.value = '';
+            }
+        });
+    }
+
+    function syncAdminOwnerPricingMode() {
+        const typeEl = document.getElementById('admin_product_type');
+        const selWrapper = document.getElementById('admin_seller_wrapper');
+        const sel = document.getElementById('admin_seller_select');
+        const isSuper = {{ ($isSuperAdmin ?? true) ? 'true' : 'false' }};
+        const is3P = !isSuper || (typeEl && typeEl.value === '3p');
+
+        if (isSuper && selWrapper) {
+            selWrapper.style.display = is3P ? '' : 'none';
+        }
+        if (sel) {
+            sel.required = is3P;
+            if (isSuper && !is3P) {
+                sel.value = '';
+            }
+        }
+
+        const cpGroup = document.getElementById('costPriceFieldGroup');
+        const commGroup = document.getElementById('sellerCommissionFieldGroup');
+        const cp = document.getElementById('admin_input_cost');
+        const star = document.getElementById('costPriceReqStar');
+
+        if (cpGroup) cpGroup.style.display = is3P ? 'none' : '';
+        if (commGroup) commGroup.style.display = is3P ? '' : 'none';
+        if (cp) cp.required = !is3P;
+        if (star) star.style.display = is3P ? 'none' : '';
+        updateAdminBrands();
         calculateAdminMarginPreview();
-    });
+    }
 
     function toggleReplacementWindow(checkbox) {
         const wrapper = document.getElementById('replacement_window_wrapper');
@@ -1092,6 +1167,11 @@
 
         const discountElem = document.getElementById('admin_preview_discount');
         const marginElem = document.getElementById('admin_preview_margin');
+        const payoutElem = document.getElementById('admin_seller_payout_est');
+        const commLabelElem = document.getElementById('admin_seller_comm_label');
+
+        const sel = document.getElementById('admin_seller_select');
+        const commPct = parseFloat(sel?.selectedOptions?.[0]?.dataset?.commission || 10);
 
         if (discountElem) {
             if (mrp > price && mrp > 0) {
@@ -1102,8 +1182,19 @@
             }
         }
 
+        if (payoutElem) {
+            const net = price > 0 ? price - ((price * commPct) / 100) : 0;
+            payoutElem.textContent = '₹' + net.toFixed(2);
+            if (commLabelElem) commLabelElem.textContent = 'Commission: ' + commPct + '%';
+        }
+
         if (marginElem) {
-            if (price > cost && cost > 0) {
+            const isSuper = {{ ($isSuperAdmin ?? true) ? 'true' : 'false' }};
+            const isSellerMode = !isSuper || (sel && sel.value !== '');
+            if (isSellerMode) {
+                const commAmt = price > 0 ? ((price * commPct) / 100).toFixed(2) : '0.00';
+                marginElem.textContent = 'Platform Fee: ₹' + commAmt + ' (' + commPct + '%)';
+            } else if (price > cost && cost > 0) {
                 const margin = (price - cost).toFixed(2);
                 const marginPct = Math.round(((price - cost) / price) * 100);
                 marginElem.textContent = '₹' + margin + ' (' + marginPct + '%)';

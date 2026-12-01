@@ -107,8 +107,9 @@ class CartController extends BaseApiController
         }
 
         $freeShippingMin = (float) Setting::get('free_shipping_min', 499);
+        $defaultShippingFee = (float) Setting::get('default_shipping_fee', 40.00);
         $selectedCount = count(array_filter($items, fn($i) => $i['is_selected']));
-        $deliveryCharge = ($subtotal >= $freeShippingMin || $selectedCount === 0) ? 0.00 : 40.00;
+        $deliveryCharge = ($subtotal >= $freeShippingMin || $selectedCount === 0) ? 0.00 : $defaultShippingFee;
         $grandTotal = $subtotal;
 
         return [

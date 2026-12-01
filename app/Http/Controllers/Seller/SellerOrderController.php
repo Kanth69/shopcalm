@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Seller;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderFulfillment;
+use App\Models\OrderItem;
 use App\Models\OrderReplacement;
 use App\Models\SellerSettlement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SellerOrderController extends Controller
 {
@@ -224,6 +227,143 @@ class SellerOrderController extends Controller
             'openCount',
             'completedCount',
             'rejectedCount'
+        ));
+    }
+
+    /**
+     * Seller marks fresh replacement unit ready for courier pickup once old item is picked up.
+     */
+    public function markReplacementReady(OrderReplacement $replacement): RedirectResponse
+    {
+        $profile = $this->getSellerProfile();
+        $replacement->load('product');
+
+        if (!$replacement->product || (int) $replacement->product->seller_id !== (int) $profile->id) {
+            abort(403, 'Unauthorized replacement access.');
+        }
+
+        if ($replacement->status !== 'picked_up') {
+            return back()->with('warning', 'Fresh unit can only be marked ready after the defective item has been picked up.');
+        }
+
+        $tag = '[Seller Fresh Unit Ready: ' . now()->format('d M Y, h:i A') . ']';
+        $existingNotes = trim((string) $replacement->order_manager_notes);
+        if (!str_contains($existingNotes, '[Seller Fresh Unit Ready:')) {
+            $replacement->update([
+                'order_manager_notes' => trim($existingNotes . "\n" . $tag),
+            ]);
+        }
+
+        return back()->with('success', "Replacement #{$replacement->replacement_number} marked as Fresh Unit Ready for Pickup.");
+    }
+
+    /**
+     * Export Seller Payout & Commission Statement as CSV.
+     */
+    public function exportSettlements(Request $request): StreamedResponse
+    {
+        $profile = $this->getSellerProfile();
+        $sellerId = $profile->id;
+
+        $query = SellerSettlement::where('seller_id', $sellerId)
+            ->with(['order', 'orderItem'])
+            ->latest();
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        $rows = $query->get();
+        $filename = 'seller-settlements-' . now()->format('Y-m-d') . '.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, [
+                'Order #',
+                'Product',
+                'Gross Amount (INR)',
+                'Commission %',
+                'Commission (INR)',
+                'Net Payable (INR)',
+                'Status',
+                'UTR / Reference',
+                'Paid At',
+                'Recorded At',
+            ]);
+            foreach ($rows as $row) {
+                fputcsv($out, [
+                    $row->order?->order_number ?? ('ORD-' . $row->order_id),
+                    $row->orderItem?->product_name ?? 'Item #' . $row->order_item_id,
+                    number_format((float) $row->gross_amount, 2, '.', ''),
+                    $row->commission_percentage,
+                    number_format((float) $row->commission_amount, 2, '.', ''),
+                    number_format((float) $row->net_payable, 2, '.', ''),
+                    $row->status,
+                    $row->transaction_reference ?? '',
+                    $row->paid_at ? $row->paid_at->format('Y-m-d H:i') : '',
+                    $row->created_at ? $row->created_at->format('Y-m-d H:i') : '',
+                ]);
+            }
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Date-wise Seller Sales & Earnings Report.
+     */
+    public function reports(Request $request): View
+    {
+        $profile = $this->getSellerProfile();
+        $sellerId = $profile->id;
+
+        $from = $request->input('from', now()->subDays(30)->toDateString());
+        $to = $request->input('to', now()->toDateString());
+
+        $settlementBase = SellerSettlement::where('seller_id', $sellerId)
+            ->whereDate('created_at', '>=', $from)
+            ->whereDate('created_at', '<=', $to);
+
+        $grossSales = (clone $settlementBase)->sum('gross_amount');
+        $totalCommission = (clone $settlementBase)->sum('commission_amount');
+        $netEarnings = (clone $settlementBase)->sum('net_payable');
+        $paidEarnings = (clone $settlementBase)->where('status', 'paid')->sum('net_payable');
+
+        $fulfillmentCount = OrderFulfillment::where('seller_id', $sellerId)
+            ->whereDate('created_at', '>=', $from)
+            ->whereDate('created_at', '<=', $to)
+            ->whereNotIn('seller_status', ['cancelled'])
+            ->count();
+
+        $productBreakdown = SellerSettlement::query()
+            ->join('order_items', 'seller_settlements.order_item_id', '=', 'order_items.id')
+            ->where('seller_settlements.seller_id', $sellerId)
+            ->whereDate('seller_settlements.created_at', '>=', $from)
+            ->whereDate('seller_settlements.created_at', '<=', $to)
+            ->select(
+                'order_items.product_id',
+                'order_items.product_name',
+                DB::raw('SUM(order_items.quantity) as units_sold'),
+                DB::raw('SUM(seller_settlements.gross_amount) as gross_total'),
+                DB::raw('SUM(seller_settlements.commission_amount) as commission_total'),
+                DB::raw('SUM(seller_settlements.net_payable) as net_total')
+            )
+            ->groupBy('order_items.product_id', 'order_items.product_name')
+            ->orderByDesc('net_total')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('seller.reports.index', compact(
+            'profile',
+            'from',
+            'to',
+            'grossSales',
+            'totalCommission',
+            'netEarnings',
+            'paidEarnings',
+            'fulfillmentCount',
+            'productBreakdown'
         ));
     }
 }

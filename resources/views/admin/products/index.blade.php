@@ -68,7 +68,7 @@
     <div class="col-6 col-md-3 col-lg">
         <a href="{{ route('admin.products.index') }}" class="text-decoration-none d-block h-100">
             <div class="card border-0 shadow-sm p-3 h-100">
-                <span class="text-muted small text-uppercase fw-semibold" style="font-size: 0.68rem;">All Catalog SKUs</span>
+                <span class="text-muted small text-uppercase fw-semibold" style="font-size: 0.68rem;">{{ ($isSuperAdmin ?? true) ? 'All Catalog SKUs' : 'My Assigned Catalog' }}</span>
                 <h4 class="fw-bold text-dark my-1 mb-0">{{ number_format($totalCount) }}</h4>
                 <span class="text-success small" style="font-size: 0.72rem;">{{ $activeCount }} Live Active</span>
             </div>
@@ -308,7 +308,12 @@
                                     <a href="{{ route('admin.products.show', $product) }}" class="fw-bold text-dark text-decoration-none" style="font-size:0.875rem;">
                                         {{ Str::limit($product->name, 35) }}
                                     </a>
-                                    <div style="font-size:0.72rem; color:#94a3b8;">SKU: {{ $product->sku }}</div>
+                                    <div style="font-size:0.72rem; color:#94a3b8;">
+                                        SKU: {{ $product->sku }}
+                                        @if($product->seller_sku)
+                                            &bull; Shop SKU: <strong class="text-secondary">{{ $product->seller_sku }}</strong>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         </td>

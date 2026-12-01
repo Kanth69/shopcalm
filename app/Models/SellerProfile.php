@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
@@ -140,6 +141,11 @@ class SellerProfile extends Model
     public function settlements(): HasMany
     {
         return $this->hasMany(SellerSettlement::class, 'seller_id');
+    }
+
+    public function authorizedBrands(): BelongsToMany
+    {
+        return $this->belongsToMany(Brand::class, 'brand_seller_profile')->withTimestamps();
     }
 
     public function isApproved(): bool

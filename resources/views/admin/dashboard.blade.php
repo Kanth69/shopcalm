@@ -83,6 +83,58 @@
     @endforeach
 </div>
 
+{{-- Marketplace Partners & Payouts Summary Strip --}}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <a href="{{ route('admin.sellers.index') }}" class="text-decoration-none d-block h-100">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-muted small fw-bold text-uppercase" style="font-size:0.68rem;">Active Sellers</span>
+                    <i class="bi bi-shop text-primary"></i>
+                </div>
+                <h4 class="fw-bold text-dark mb-0">{{ number_format($stats['approved_sellers'] ?? 0) }} <span class="text-muted fw-normal fs-6">/ {{ number_format($stats['total_sellers'] ?? 0) }}</span></h4>
+                <span class="text-muted" style="font-size:0.72rem;">Marketplace Partners</span>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{{ route('admin.sellers.index', ['status' => 'pending_approval']) }}" class="text-decoration-none d-block h-100">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-muted small fw-bold text-uppercase" style="font-size:0.68rem;">Pending Sellers</span>
+                    <i class="bi bi-person-check text-warning"></i>
+                </div>
+                <h4 class="fw-bold text-warning mb-0">{{ number_format($stats['pending_sellers'] ?? 0) }}</h4>
+                <span class="text-muted" style="font-size:0.72rem;">Awaiting Verification</span>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{{ route('admin.sellers.settlements', ['status' => 'ready_for_payout']) }}" class="text-decoration-none d-block h-100">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-muted small fw-bold text-uppercase" style="font-size:0.68rem;">Ready for Payout</span>
+                    <i class="bi bi-wallet2 text-info"></i>
+                </div>
+                <h4 class="fw-bold text-info mb-0">&#8377;{{ number_format($stats['ready_payout_amount'] ?? 0, 2) }}</h4>
+                <span class="text-muted" style="font-size:0.72rem;">{{ $stats['ready_payout_count'] ?? 0 }} settlement(s) due</span>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{{ route('admin.sellers.settlements') }}" class="text-decoration-none d-block h-100">
+            <div class="card border-0 shadow-sm rounded-4 p-3 h-100 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="text-muted small fw-bold text-uppercase" style="font-size:0.68rem;">3P Commission</span>
+                    <i class="bi bi-percent text-success"></i>
+                </div>
+                <h4 class="fw-bold text-success mb-0">&#8377;{{ number_format($stats['commission_earned'] ?? 0, 2) }}</h4>
+                <span class="text-muted" style="font-size:0.72rem;">Marketplace Commission Earned</span>
+            </div>
+        </a>
+    </div>
+</div>
+
 {{-- Pending Product Approvals Queue Card --}}
 @if(($stats['pending_products'] ?? 0) > 0)
 <div class="card mb-4 border-0 shadow-sm rounded-4 overflow-hidden" style="background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%); border: 1px solid #fde68a !important;">

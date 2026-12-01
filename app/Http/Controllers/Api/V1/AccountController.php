@@ -788,14 +788,17 @@ class AccountController extends BaseApiController
         ]);
 
         $decision = $validated['decision'];
-        $fulfillment = $order->fulfillment;
+        $activeFulfillments = $order->fulfillments()->whereNotIn('status', ['delivered', 'cancelled'])->get();
+        if ($activeFulfillments->isEmpty() && $order->fulfillment) {
+            $activeFulfillments = collect([$order->fulfillment]);
+        }
         $resolutionNote = '';
 
         if ($decision === 'reschedule_tomorrow') {
             $slot = $validated['delivery_slot'] ?? 'Tomorrow Morning (8:00 AM - 12:00 PM)';
             $resolutionNote = "Rescheduled by Customer to {$slot}";
 
-            if ($fulfillment) {
+            foreach ($activeFulfillments as $fulfillment) {
                 $fulfillment->update([
                     'delivery_slot'              => $slot,
                     'delivery_issue_resolved_at' => now(),
@@ -808,7 +811,7 @@ class AccountController extends BaseApiController
             $customNote = $validated['instructions'] ?: 'Please leave package with building security or next-door neighbor';
             $resolutionNote = "Customer Handover Instruction: {$customNote}";
 
-            if ($fulfillment) {
+            foreach ($activeFulfillments as $fulfillment) {
                 $fulfillment->update([
                     'delivery_issue_resolved_at' => now(),
                     'delivery_issue_resolution'  => $resolutionNote,
@@ -818,7 +821,7 @@ class AccountController extends BaseApiController
         } elseif ($decision === 'reattempt_today') {
             $resolutionNote = 'Customer is at home now — ready for doorstep handover';
 
-            if ($fulfillment) {
+            foreach ($activeFulfillments as $fulfillment) {
                 $fulfillment->update([
                     'delivery_issue_resolved_at' => now(),
                     'delivery_issue_resolution'  => $resolutionNote,

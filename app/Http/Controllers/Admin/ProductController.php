@@ -144,7 +144,7 @@ class ProductController extends Controller
         $products = $query->paginate(10)->withQueryString();
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
         $brands = Brand::where('status', 1)->orderBy('name')->get();
-        $sellers = \App\Models\SellerProfile::visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
+        $sellers = \App\Models\SellerProfile::with('authorizedBrands:id')->visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
         $adminManagers = $isSuperAdmin
             ? User::whereIn('role_id', [User::ROLE_ADMIN, User::ROLE_SUPER_ADMIN])->where('status', 'Active')->orderBy('name')->get()
             : collect();
@@ -283,7 +283,7 @@ class ProductController extends Controller
         $this->checkSuperAdmin();
         $adminUser = $this->getAdminUser();
         $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
-        $sellers = \App\Models\SellerProfile::visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
+        $sellers = \App\Models\SellerProfile::with('authorizedBrands:id')->visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
 
         if (!$isSuperAdmin && $sellers->isEmpty()) {
             return redirect()->route('admin.products.index')->with('toast', [
@@ -306,13 +306,34 @@ class ProductController extends Controller
 
         $validated = $request->validated();
 
+        if ($request->filled('brand_id') && !Brand::where('id', $request->input('brand_id'))->where('status', 1)->exists()) {
+            return back()->withInput()->withErrors(['brand_id' => 'Please select a valid active global brand.']);
+        }
+
         $sellerId = $request->filled('seller_id') ? (int) $request->input('seller_id') : null;
+        if ($isSuperAdmin) {
+            $productType = $request->input('product_type');
+            if ($productType === '1p') {
+                $sellerId = null;
+            } elseif ($productType === '3p' && !$sellerId) {
+                return back()->withInput()->withErrors(['seller_id' => 'Please select a 3P Seller for Marketplace 3P products.']);
+            }
+        }
         if (!$isSuperAdmin) {
             if (!$sellerId || !\App\Models\SellerProfile::visibleToAdmin($adminUser)->where('id', $sellerId)->exists()) {
                 abort(403, 'Unauthorized. You can only create products for sellers assigned to you.');
             }
         }
         $validated['seller_id'] = $sellerId;
+
+        if ($sellerId && $request->filled('brand_id')) {
+            $isAuthorizedBrand = \App\Models\SellerProfile::where('id', $sellerId)
+                ->whereHas('authorizedBrands', fn($q) => $q->where('brands.id', (int) $request->input('brand_id'))->where('brands.status', 1))
+                ->exists();
+            if (!$isAuthorizedBrand) {
+                return back()->withInput()->withErrors(['brand_id' => 'This 3P seller is not authorized to list under the selected brand. Leave Brand blank for Own Shop / Generic or authorize the brand on the Seller profile first.']);
+            }
+        }
 
         $validated['slug'] = !empty($validated['slug']) ? $validated['slug'] : Str::slug($validated['name']);
 
@@ -439,7 +460,7 @@ class ProductController extends Controller
         $this->authorizeProductAccess($product);
         $adminUser = $this->getAdminUser();
         $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
-        $sellers = \App\Models\SellerProfile::visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
+        $sellers = \App\Models\SellerProfile::with('authorizedBrands:id')->visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
         $brands = Brand::where('status', 1)->orderBy('name')->get();
         $product->load('galleryImages');
@@ -454,8 +475,20 @@ class ProductController extends Controller
         $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
 
         $validated = $request->validated();
-        if ($isSuperAdmin && $request->has('seller_id')) {
-            $validated['seller_id'] = $request->filled('seller_id') ? (int) $request->input('seller_id') : null;
+
+        if ($request->filled('brand_id') && !Brand::where('id', $request->input('brand_id'))->where('status', 1)->exists()) {
+            return back()->withInput()->withErrors(['brand_id' => 'Please select a valid active global brand.']);
+        }
+
+        if ($isSuperAdmin && ($request->has('product_type') || $request->has('seller_id'))) {
+            $productType = $request->input('product_type');
+            if ($productType === '1p') {
+                $validated['seller_id'] = null;
+            } elseif ($productType === '3p' && !$request->filled('seller_id')) {
+                return back()->withInput()->withErrors(['seller_id' => 'Please select a 3P Seller for Marketplace 3P products.']);
+            } else {
+                $validated['seller_id'] = $request->filled('seller_id') ? (int) $request->input('seller_id') : null;
+            }
         } elseif (!$isSuperAdmin) {
             $targetSellerId = $request->filled('seller_id') ? (int) $request->input('seller_id') : (int) $product->seller_id;
             if (!\App\Models\SellerProfile::visibleToAdmin($adminUser)->where('id', $targetSellerId)->exists()) {
@@ -464,6 +497,15 @@ class ProductController extends Controller
             $validated['seller_id'] = $targetSellerId;
         }
         $effectiveSellerId = $validated['seller_id'] ?? $product->seller_id;
+
+        if ($effectiveSellerId && $request->filled('brand_id')) {
+            $isAuthorizedBrand = \App\Models\SellerProfile::where('id', $effectiveSellerId)
+                ->whereHas('authorizedBrands', fn($q) => $q->where('brands.id', (int) $request->input('brand_id'))->where('brands.status', 1))
+                ->exists();
+            if (!$isAuthorizedBrand) {
+                return back()->withInput()->withErrors(['brand_id' => 'This 3P seller is not authorized to list under the selected brand. Leave Brand blank for Own Shop / Generic or authorize the brand on the Seller profile first.']);
+            }
+        }
         $validated['slug'] = !empty($validated['slug']) ? $validated['slug'] : Str::slug($validated['name']);
 
         // Handle duplicate slug

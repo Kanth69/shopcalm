@@ -64,9 +64,17 @@
                                                 @if($item->selected_option)
                                                     <span class="badge bg-light text-secondary border rounded-pill px-2 py-0.5" style="font-size: 0.7rem;">{{ $item->selected_option }}</span>
                                                 @endif
-                                                <span class="badge bg-light text-dark border rounded-pill px-2 py-0.5" style="font-size: 0.7rem;">
-                                                    Sold by: {{ $item->product?->seller?->shop_name ?? 'ShopCalm Retail' }}
-                                                </span>
+                                                @if($item->product?->seller)
+                                                    @if($item->product->seller->slug && $item->product->seller->status === 'approved')
+                                                        <a href="{{ route('store.show', $item->product->seller->slug) }}" class="badge bg-light text-primary border rounded-pill px-2 py-0.5 text-decoration-none" style="font-size: 0.7rem;">
+                                                            Sold by: {{ $item->product->seller->shop_name }}
+                                                        </a>
+                                                    @else
+                                                        <span class="badge bg-light text-dark border rounded-pill px-2 py-0.5" style="font-size: 0.7rem;">
+                                                            Sold by: {{ $item->product->seller->shop_name }}
+                                                        </span>
+                                                    @endif
+                                                @endif
                                                 @if($item->fulfillment?->sub_order_number)
                                                     <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2 py-0.5" style="font-size: 0.7rem;">
                                                         Shipment: {{ $item->fulfillment->sub_order_number }}

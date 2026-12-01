@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductImage;
 use App\Services\ImageOptimizerService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -88,9 +90,154 @@ class SellerProductController extends Controller
         }
 
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
-        $brands = Brand::orderBy('name')->get();
+        $brands = $profile->authorizedBrands()->where('brands.status', 1)->orderBy('brands.name')->get();
 
         return view('seller.products.create', compact('categories', 'brands', 'profile'));
+    }
+
+    /**
+     * Validate Seller product create/update submission (Admin-parity fields, commission-wise).
+     */
+    protected function validateProductRequest(Request $request, ?Product $product = null): array
+    {
+        $isUpdate = $product !== null;
+
+        return $request->validate([
+            'name'                    => ['required', 'string', 'max:255'],
+            'category_id'             => ['required', 'exists:categories,id'],
+            'brand_id'                => ['nullable', 'exists:brands,id'],
+            'sku'                     => [$isUpdate ? 'required' : 'nullable', 'string', 'max:100', 'unique:products,sku' . ($isUpdate ? ",{$product->id}" : '')],
+            'seller_sku'              => ['nullable', 'string', 'max:100'],
+            'short_description'       => ['nullable', 'string', 'max:500'],
+            'description'             => ['nullable', 'string'],
+            'video_url'               => ['nullable', 'string', 'max:3000'],
+            'mrp'                     => ['required', 'numeric', 'min:0'],
+            'price'                   => ['required', 'numeric', 'min:0', 'lte:mrp'],
+            'stock'                   => ['required', 'integer', 'min:0'],
+            'main_image'              => [$isUpdate ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp,jfif,avif', 'max:10240'],
+            'gallery_images'          => ['nullable', 'array'],
+            'gallery_images.*'        => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,jfif,avif', 'max:10240'],
+            'weight'                  => ['nullable', 'numeric', 'min:0'],
+            'length'                  => ['nullable', 'numeric', 'min:0'],
+            'width'                   => ['nullable', 'numeric', 'min:0'],
+            'height'                  => ['nullable', 'numeric', 'min:0'],
+            'hsn_code'                => ['nullable', 'string', 'max:20'],
+            'tax_rate'                => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'is_replaceable'          => ['nullable', 'boolean'],
+            'replacement_window_days' => ['nullable', 'integer', 'min:0', 'max:30'],
+            'has_options'             => ['nullable', 'boolean'],
+            'option_type'             => ['nullable', 'string', 'max:50'],
+            'option_keys'             => ['nullable', 'array'],
+            'option_values'           => ['nullable', 'array'],
+            'option_existing_images'  => ['nullable', 'array'],
+            'option_image_files'      => ['nullable', 'array'],
+            'option_image_files.*'    => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,jfif,avif', 'max:10240'],
+            'option_stocks'           => ['nullable', 'array'],
+        ], [
+            'price.lte'           => 'Selling Price cannot be higher than MRP as per marketplace compliance.',
+            'main_image.required' => 'Please upload a primary product photo.',
+        ]);
+    }
+
+    /**
+     * Parse dynamic variant matrix (Admin parity) or legacy option_stocks input into clean arrays.
+     */
+    protected function extractOptionsAndStock(Request $request): array
+    {
+        $hasOptions = $request->boolean('has_options');
+        $totalStock = max(0, (int) $request->input('stock', 0));
+
+        if (!$hasOptions) {
+            return [
+                'has_options'   => false,
+                'option_type'   => null,
+                'option_stocks' => null,
+                'option_images' => null,
+                'stock'         => $totalStock,
+            ];
+        }
+
+        $stocksMap = [];
+        $optionImagesMap = [];
+
+        if ($request->filled('option_keys') && is_array($request->input('option_keys'))) {
+            $keys = $request->input('option_keys', []);
+            $values = $request->input('option_values', []);
+            $existingImages = $request->input('option_existing_images', []);
+
+            foreach ($keys as $idx => $keyName) {
+                $trimmedKey = trim((string) $keyName);
+                if ($trimmedKey !== '') {
+                    $stocksMap[$trimmedKey] = max(0, (int) ($values[$idx] ?? 0));
+                    if (!empty($existingImages[$idx])) {
+                        $optionImagesMap[$trimmedKey] = $existingImages[$idx];
+                    }
+                }
+            }
+
+            if ($request->hasFile('option_image_files')) {
+                foreach ($request->file('option_image_files') as $idx => $file) {
+                    if ($file && $file->isValid()) {
+                        $trimmedKey = trim((string) ($keys[$idx] ?? ''));
+                        if ($trimmedKey !== '') {
+                            $optionImagesMap[$trimmedKey] = $this->imageOptimizer->optimizeAndStore($file, 'products/variants');
+                        }
+                    }
+                }
+            }
+
+            foreach ($optionImagesMap as $k => $imgPath) {
+                if (str_contains($k, ' - ')) {
+                    $colorPart = trim(explode(' - ', $k, 2)[0] ?? '');
+                    if ($colorPart !== '' && !isset($optionImagesMap[$colorPart])) {
+                        $optionImagesMap[$colorPart] = $imgPath;
+                    }
+                }
+            }
+        } elseif (is_array($request->input('option_stocks'))) {
+            foreach ($request->input('option_stocks') as $optKey => $optQty) {
+                $qty = max(0, (int) $optQty);
+                $trimmedKey = trim((string) $optKey);
+                if ($trimmedKey !== '' && $qty > 0) {
+                    $stocksMap[$trimmedKey] = $qty;
+                }
+            }
+        }
+
+        if (empty($stocksMap)) {
+            return [
+                'has_options'   => false,
+                'option_type'   => null,
+                'option_stocks' => null,
+                'option_images' => null,
+                'stock'         => $totalStock,
+            ];
+        }
+
+        return [
+            'has_options'   => true,
+            'option_type'   => $request->input('option_type') ?: 'size',
+            'option_stocks' => $stocksMap,
+            'option_images' => !empty($optionImagesMap) ? $optionImagesMap : null,
+            'stock'         => array_sum($stocksMap),
+        ];
+    }
+
+    /**
+     * Save uploaded gallery photos to storage and link them to the product.
+     */
+    protected function storeGalleryImages(Request $request, Product $product): void
+    {
+        if (!$request->hasFile('gallery_images')) {
+            return;
+        }
+
+        foreach ($request->file('gallery_images') as $image) {
+            if ($image && $image->isValid()) {
+                $path = $this->imageOptimizer->optimizeAndStore($image, 'products/gallery');
+                $product->galleryImages()->create(['image' => $path]);
+            }
+        }
     }
 
     /**
@@ -104,83 +251,64 @@ class SellerProductController extends Controller
         }
 
         $user = Auth::guard('seller')->user();
+        $this->validateProductRequest($request);
 
-        $request->validate([
-            'name'              => ['required', 'string', 'max:255'],
-            'category_id'       => ['required', 'exists:categories,id'],
-            'brand_id'          => ['nullable', 'exists:brands,id'],
-            'sku'               => ['nullable', 'string', 'max:100', 'unique:products,sku'],
-            'seller_sku'        => ['nullable', 'string', 'max:100'],
-            'short_description' => ['nullable', 'string', 'max:500'],
-            'description'       => ['nullable', 'string'],
-            'mrp'               => ['required', 'numeric', 'min:0'],
-            'price'             => ['required', 'numeric', 'min:0', 'lte:mrp'],
-            'stock'             => ['required', 'integer', 'min:0'],
-            'main_image'        => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'weight'            => ['nullable', 'numeric', 'min:0'],
-            'is_replaceable'    => ['nullable', 'boolean'],
-            'replacement_window_days' => ['nullable', 'integer', 'min:0', 'max:30'],
-            'has_options'       => ['nullable', 'boolean'],
-            'option_type'       => ['nullable', 'string', 'max:50'],
-            'option_stocks'     => ['nullable', 'array'],
-        ], [
-            'price.lte'         => 'Selling Price cannot be higher than MRP as per marketplace compliance.',
-            'main_image.required' => 'Please upload a clear product photo.',
-        ]);
-
-        $mainImagePath = null;
-        if ($request->hasFile('main_image')) {
-            $mainImagePath = $this->imageOptimizer->optimizeAndStore($request->file('main_image'), 'products/main');
+        if ($request->filled('brand_id') && !$profile->authorizedBrands()->where('brands.status', 1)->where('brands.id', (int) $request->brand_id)->exists()) {
+            return back()->withInput()->withErrors(['brand_id' => 'You are not authorized to list products under this brand. Leave Brand blank for Own Shop / Generic or request Super Admin authorization.']);
         }
 
-        // Generate clean SKU if omitted
-        $sku = $request->sku;
-        if (empty($sku)) {
+        $mainImagePath = $request->hasFile('main_image')
+            ? $this->imageOptimizer->optimizeAndStore($request->file('main_image'), 'products/main')
+            : null;
+
+        $sku = trim((string) $request->input('sku'));
+        if ($sku === '') {
             $sku = 'SC-' . strtoupper(Str::random(4)) . '-' . mt_rand(1000, 9999);
         }
 
-        $hasOptions = $request->boolean('has_options');
-        $cleanOptionStocks = null;
-        $totalStock = (int) $request->stock;
-        if ($hasOptions && is_array($request->option_stocks)) {
-            $cleanOptionStocks = [];
-            foreach ($request->option_stocks as $optKey => $optQty) {
-                $qty = max(0, (int) $optQty);
-                if ($qty > 0) {
-                    $cleanOptionStocks[trim((string) $optKey)] = $qty;
-                }
-            }
-            if (!empty($cleanOptionStocks)) {
-                $totalStock = array_sum($cleanOptionStocks);
-            } else {
-                $cleanOptionStocks = null;
-                $hasOptions = false;
-            }
+        $slugBase = Str::slug($request->name) ?: 'product';
+        $slug = $slugBase;
+        $suffix = 1;
+        while (Product::where('slug', $slug)->exists()) {
+            $slug = $slugBase . '-' . $suffix++;
         }
+
+        $optionPayload = $this->extractOptionsAndStock($request);
+        $isReplaceable = $request->boolean('is_replaceable');
 
         $product = Product::create([
             'seller_id'               => $profile->id,
             'submitted_by'            => $user->id,
             'category_id'             => $request->category_id,
-            'brand_id'                => $request->brand_id,
+            'brand_id'                => $request->brand_id ?: null,
             'name'                    => $request->name,
-            'sku'                     => $sku,
-            'seller_sku'              => $request->seller_sku,
+            'slug'                    => $slug,
+            'sku'                     => strtoupper($sku),
+            'seller_sku'              => $request->filled('seller_sku') ? strtoupper(trim($request->seller_sku)) : null,
             'short_description'       => $request->short_description,
             'description'             => $request->description,
+            'video_url'               => $request->video_url,
             'mrp'                     => (float) $request->mrp,
             'price'                   => (float) $request->price,
-            'cost_price'              => null, // 3P seller items use commission % rather than 1P purchase cost
-            'stock'                   => $totalStock,
+            'cost_price'              => null, // 3P seller items sell commission-wise rather than 1P purchase cost
+            'stock'                   => $optionPayload['stock'],
             'main_image'              => $mainImagePath,
-            'weight'                  => (float) ($request->weight ?? 0.5),
-            'status'                  => 'Pending_Approval', // Undergoes Admin quality review
-            'is_replaceable'          => $request->boolean('is_replaceable', true),
-            'replacement_window_days' => (int) ($request->replacement_window_days ?? 7),
-            'has_options'             => $hasOptions,
-            'option_type'             => $hasOptions ? $request->option_type : null,
-            'option_stocks'           => $cleanOptionStocks,
+            'weight'                  => (float) ($request->input('weight') ?? 0.5),
+            'length'                  => $request->filled('length') ? (float) $request->length : 15.0,
+            'width'                   => $request->filled('width') ? (float) $request->width : 10.0,
+            'height'                  => $request->filled('height') ? (float) $request->height : 5.0,
+            'hsn_code'                => $request->hsn_code,
+            'tax_rate'                => $request->filled('tax_rate') ? (float) $request->tax_rate : 18.0,
+            'status'                  => 'Pending_Approval',
+            'is_replaceable'          => $isReplaceable,
+            'replacement_window_days' => $isReplaceable ? ((int) $request->input('replacement_window_days', 7) ?: 7) : 0,
+            'has_options'             => $optionPayload['has_options'],
+            'option_type'             => $optionPayload['option_type'],
+            'option_stocks'           => $optionPayload['option_stocks'],
+            'option_images'           => $optionPayload['option_images'],
         ]);
+
+        $this->storeGalleryImages($request, $product);
 
         return redirect()->route('seller.products.index')
             ->with('success', "Product '{$product->name}' submitted for review! Our ShopCalm team will verify and make it live shortly.");
@@ -198,8 +326,8 @@ class SellerProductController extends Controller
         }
 
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
-        $brands = Brand::orderBy('name')->get();
-        $product->load(['latestRejectionReason']);
+        $brands = $profile->authorizedBrands()->where('brands.status', 1)->orderBy('brands.name')->get();
+        $product->load(['latestRejectionReason', 'galleryImages']);
 
         return view('seller.products.edit', compact('product', 'categories', 'brands', 'profile'));
     }
@@ -215,65 +343,43 @@ class SellerProductController extends Controller
             abort(403, 'Unauthorized access to this product.');
         }
 
-        $request->validate([
-            'name'              => ['required', 'string', 'max:255'],
-            'category_id'       => ['required', 'exists:categories,id'],
-            'brand_id'          => ['nullable', 'exists:brands,id'],
-            'sku'               => ['required', 'string', 'max:100', "unique:products,sku,{$product->id}"],
-            'seller_sku'        => ['nullable', 'string', 'max:100'],
-            'short_description' => ['nullable', 'string', 'max:500'],
-            'description'       => ['nullable', 'string'],
-            'mrp'               => ['required', 'numeric', 'min:0'],
-            'price'             => ['required', 'numeric', 'min:0', 'lte:mrp'],
-            'stock'             => ['required', 'integer', 'min:0'],
-            'main_image'        => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'weight'            => ['nullable', 'numeric', 'min:0'],
-            'is_replaceable'    => ['nullable', 'boolean'],
-            'replacement_window_days' => ['nullable', 'integer', 'min:0', 'max:30'],
-            'has_options'       => ['nullable', 'boolean'],
-            'option_type'       => ['nullable', 'string', 'max:50'],
-            'option_stocks'     => ['nullable', 'array'],
-        ]);
-
-        $hasOptions = $request->boolean('has_options');
-        $cleanOptionStocks = null;
-        $totalStock = (int) $request->stock;
-        if ($hasOptions && is_array($request->option_stocks)) {
-            $cleanOptionStocks = [];
-            foreach ($request->option_stocks as $optKey => $optQty) {
-                $qty = max(0, (int) $optQty);
-                if ($qty > 0) {
-                    $cleanOptionStocks[trim((string) $optKey)] = $qty;
-                }
-            }
-            if (!empty($cleanOptionStocks)) {
-                $totalStock = array_sum($cleanOptionStocks);
-            } else {
-                $cleanOptionStocks = null;
-                $hasOptions = false;
-            }
+        $this->validateProductRequest($request, $product);
+        if ($request->filled('brand_id') && !$profile->authorizedBrands()->where('brands.status', 1)->where('brands.id', (int) $request->brand_id)->exists()) {
+            return back()->withInput()->withErrors(['brand_id' => 'You are not authorized to list products under this brand. Leave Brand blank for Own Shop / Generic or request Super Admin authorization.']);
         }
+        $optionPayload = $this->extractOptionsAndStock($request);
+        $isReplaceable = $request->boolean('is_replaceable');
 
         $updateData = [
             'category_id'             => $request->category_id,
-            'brand_id'                => $request->brand_id,
+            'brand_id'                => $request->brand_id ?: null,
             'name'                    => $request->name,
-            'sku'                     => $request->sku,
-            'seller_sku'              => $request->seller_sku,
+            'sku'                     => strtoupper(trim($request->sku)),
+            'seller_sku'              => $request->filled('seller_sku') ? strtoupper(trim($request->seller_sku)) : null,
             'short_description'       => $request->short_description,
             'description'             => $request->description,
+            'video_url'               => $request->video_url,
             'mrp'                     => (float) $request->mrp,
             'price'                   => (float) $request->price,
-            'stock'                   => $totalStock,
-            'weight'                  => (float) ($request->weight ?? $product->weight),
-            'is_replaceable'          => $request->boolean('is_replaceable', true),
-            'replacement_window_days' => (int) ($request->replacement_window_days ?? 7),
-            'has_options'             => $hasOptions,
-            'option_type'             => $hasOptions ? $request->option_type : null,
-            'option_stocks'           => $cleanOptionStocks,
+            'stock'                   => $optionPayload['stock'],
+            'weight'                  => (float) ($request->input('weight') ?? $product->weight),
+            'length'                  => $request->filled('length') ? (float) $request->length : $product->length,
+            'width'                   => $request->filled('width') ? (float) $request->width : $product->width,
+            'height'                  => $request->filled('height') ? (float) $request->height : $product->height,
+            'hsn_code'                => $request->hsn_code,
+            'tax_rate'                => $request->filled('tax_rate') ? (float) $request->tax_rate : $product->tax_rate,
+            'is_replaceable'          => $isReplaceable,
+            'replacement_window_days' => $isReplaceable ? ((int) $request->input('replacement_window_days', 7) ?: 7) : 0,
+            'has_options'             => $optionPayload['has_options'],
+            'option_type'             => $optionPayload['option_type'],
+            'option_stocks'           => $optionPayload['option_stocks'],
+            'option_images'           => $optionPayload['option_images'],
         ];
 
         if ($request->hasFile('main_image')) {
+            if ($product->main_image) {
+                Storage::disk('public')->delete($product->main_image);
+            }
             $updateData['main_image'] = $this->imageOptimizer->optimizeAndStore($request->file('main_image'), 'products/main');
         }
 
@@ -294,13 +400,32 @@ class SellerProductController extends Controller
         }
 
         $product->update($updateData);
+        $this->storeGalleryImages($request, $product);
 
         $msg = $needsReapproval
-            ? "Product '{$product->name}' updated and sent for Admin re-approval because Title, Category, or Photo changed."
+            ? "Product '{$product->name}' updated and sent for Admin re-approval because Title, Category, or Main Photo changed."
             : "Product '{$product->name}' updated successfully.";
 
         return redirect()->route('seller.products.index')
             ->with('success', $msg);
+    }
+
+    /**
+     * Delete a gallery image belonging to one of this Seller's products.
+     */
+    public function deleteGalleryImage($id): JsonResponse
+    {
+        $profile = $this->getSellerProfile();
+        $image = ProductImage::with('product')->findOrFail($id);
+
+        if (!$image->product || (int) $image->product->seller_id !== (int) $profile->id) {
+            abort(403, 'Unauthorized access to this gallery image.');
+        }
+
+        Storage::disk('public')->delete($image->image);
+        $image->delete();
+
+        return response()->json(['success' => true, 'message' => 'Gallery image deleted successfully.']);
     }
 
     /**
@@ -318,5 +443,60 @@ class SellerProductController extends Controller
 
         return redirect()->route('seller.products.index')
             ->with('success', "Product '{$product->name}' has been deleted.");
+    }
+
+    /**
+     * Quick Stock & Low-Stock Inventory Manager for Seller.
+     */
+    public function stockIndex(Request $request): View
+    {
+        $profile = $this->getSellerProfile();
+        $sellerId = $profile->id;
+
+        $query = Product::where('seller_id', $sellerId)
+            ->with(['category', 'brand']);
+
+        if ($request->filled('search')) {
+            $term = trim($request->search);
+            $query->where(function ($q) use ($term) {
+                $q->where('name', 'like', "%{$term}%")
+                  ->orWhere('sku', 'like', "%{$term}%");
+            });
+        }
+
+        if ($request->input('filter') === 'low') {
+            $query->where('stock', '<=', 5);
+        } elseif ($request->input('filter') === 'out') {
+            $query->where('stock', '<=', 0);
+        }
+
+        $products = $query->orderBy('stock', 'asc')->paginate(20)->withQueryString();
+        $lowStockCount = Product::where('seller_id', $sellerId)->where('stock', '>', 0)->where('stock', '<=', 5)->count();
+        $outOfStockCount = Product::where('seller_id', $sellerId)->where('stock', '<=', 0)->count();
+
+        return view('seller.products.stock', compact('profile', 'products', 'lowStockCount', 'outOfStockCount'));
+    }
+
+    /**
+     * Inline quick stock update for simple (non-variant) seller products.
+     */
+    public function stockUpdate(Request $request, Product $product): RedirectResponse
+    {
+        $profile = $this->getSellerProfile();
+        if ($product->seller_id !== $profile->id) {
+            abort(403, 'Unauthorized access to this product.');
+        }
+
+        if ($product->has_options) {
+            return back()->with('warning', "'{$product->name}' uses variant options. Please update variant-wise stock in Edit Product.");
+        }
+
+        $validated = $request->validate([
+            'stock' => ['required', 'integer', 'min:0', 'max:100000'],
+        ]);
+
+        $product->update(['stock' => (int) $validated['stock']]);
+
+        return back()->with('success', "Stock for '{$product->name}' updated to {$validated['stock']} units.");
     }
 }

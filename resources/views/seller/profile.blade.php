@@ -233,6 +233,41 @@
             </button>
         </div>
     </form>
+
+    <!-- 5. Account Security & Change Password -->
+    <div class="card border-0 shadow-sm mb-5">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold mb-0 text-dark fs-6"><i class="bi bi-shield-lock me-2 text-primary"></i> 5. Account Security &amp; Change Password</h5>
+            <span class="badge bg-light text-muted border small">Login Credentials</span>
+        </div>
+        <div class="card-body p-4">
+            <form action="{{ route('seller.profile.password') }}" method="POST">
+                @csrf
+                @method('PUT')
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-secondary">Current Password <span class="text-danger">*</span></label>
+                        <input type="password" name="current_password" class="form-control @error('current_password') is-invalid @enderror" required>
+                        @error('current_password') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-secondary">New Password (Min 8 chars) <span class="text-danger">*</span></label>
+                        <input type="password" name="password" class="form-control @error('password') is-invalid @enderror" minlength="8" required>
+                        @error('password') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-secondary">Confirm New Password <span class="text-danger">*</span></label>
+                        <input type="password" name="password_confirmation" class="form-control" minlength="8" required>
+                    </div>
+                </div>
+                <div class="text-end mt-3">
+                    <button type="submit" class="btn btn-outline-dark px-4 fw-semibold">
+                        <i class="bi bi-key me-1"></i> Update Password
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 @endsection
 

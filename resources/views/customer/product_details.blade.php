@@ -382,10 +382,18 @@
                         {{ $product->category->name }}
                     </a>
                 @endif
-                <span class="text-muted small">•</span>
-                <span class="badge bg-light text-dark border rounded-pill px-2.5 py-0.5 fw-semibold" style="font-size: 0.74rem;">
-                    Sold by: {{ $product->seller?->shop_name ?? 'ShopCalm Retail' }}
-                </span>
+                @if($product->seller)
+                    <span class="text-muted small">•</span>
+                    @if($product->seller->slug && $product->seller->status === 'approved')
+                        <a href="{{ route('store.show', $product->seller->slug) }}" class="badge bg-light text-primary border rounded-pill px-2.5 py-0.5 fw-semibold text-decoration-none" style="font-size: 0.74rem;" title="Visit {{ $product->seller->shop_name }} Storefront">
+                            Sold by: {{ $product->seller->shop_name }} <i class="bi bi-box-arrow-up-right ms-1" style="font-size: 0.65rem;"></i>
+                        </a>
+                    @else
+                        <span class="badge bg-light text-dark border rounded-pill px-2.5 py-0.5 fw-semibold" style="font-size: 0.74rem;">
+                            Sold by: {{ $product->seller->shop_name }}
+                        </span>
+                    @endif
+                @endif
             </div>
 
             {{-- Title --}}
@@ -454,38 +462,6 @@
                     @endif
                 </div>
             </div>
-
-            {{-- 4. ShopCalm Official Replacement / Return Policy Card --}}
-            @if($product->is_replaceable)
-                <div class="p-3 rounded-3 mb-3 d-flex align-items-start gap-2.5 border" style="background: #f0fdf4; border-color: #bbf7d0 !important;">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; background: #dcfce7; color: #16a34a;">
-                        <i class="bi bi-arrow-repeat fs-6"></i>
-                    </div>
-                    <div>
-                        <div class="fw-bold text-dark" style="font-size: 0.86rem;">
-                            {{ $product->replacement_window_days ?? 7 }} Days Replacement Only
-                        </div>
-                        <div class="text-secondary small" style="font-size: 0.76rem; line-height: 1.4;">
-                            Eligible for free replacement within {{ $product->replacement_window_days ?? 7 }} days of delivery if defective, damaged, or wrong item delivered (with unboxing proof). Returns or cash refunds are not offered.
-                        </div>
-                    </div>
-                </div>
-            @else
-                <div class="p-3 rounded-3 mb-3 d-flex align-items-start gap-2.5 border" style="background: #f8fafc; border-color: #e2e8f0 !important;">
-                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; background: #f1f5f9; color: #64748b;">
-                        <i class="bi bi-shield-x fs-6"></i>
-                    </div>
-                    <div>
-                        <div class="fw-bold text-dark" style="font-size: 0.86rem;">
-                            Non-Returnable & Non-Replaceable
-                        </div>
-                        <div class="text-muted small" style="font-size: 0.76rem; line-height: 1.4;">
-                            To provide direct wholesale-level partner pricing and ensure item hygiene, this product is non-returnable and non-replaceable once delivered.
-                        </div>
-                    </div>
-                </div>
-            @endif
-
 
             {{-- 5. Short Description --}}
             @if($product->short_description)
@@ -580,6 +556,9 @@
             @endif
 
             {{-- 8. 4 Buyer Guarantees Strip (Amazon Trust Bar) --}}
+            @php
+                $freeShippingMin = (float) \App\Models\Setting::get('free_shipping_min', 499);
+            @endphp
             <div class="p-3 rounded-4 mb-4" style="background: #f8fafc; border: 1px solid #e2e8f0;">
                 <div class="row g-2 g-sm-3 text-center align-items-center">
                     <div class="col-6 col-sm-3 border-end border-light-subtle pb-2 pb-sm-0">
@@ -595,15 +574,22 @@
                             <div class="rounded-circle d-flex align-items-center justify-content-center mb-1 shadow-xs" style="width: 38px; height: 38px; background: #ffffff; color: #10b981;">
                                 <i class="bi bi-truck fs-5"></i>
                             </div>
-                            <span class="fw-bold text-dark" style="font-size: 0.74rem; line-height: 1.25;">Free Delivery<br class="d-none d-sm-inline"> Orders ₹499+</span>
+                            <span class="fw-bold text-dark" style="font-size: 0.74rem; line-height: 1.25;">Free Delivery<br class="d-none d-sm-inline"> Orders ₹{{ number_format($freeShippingMin, 0) }}+</span>
                         </div>
                     </div>
                     <div class="col-6 col-sm-3 border-end border-light-subtle pt-2 pt-sm-0">
                         <div class="d-flex flex-column align-items-center">
-                            <div class="rounded-circle d-flex align-items-center justify-content-center mb-1 shadow-xs" style="width: 38px; height: 38px; background: #ffffff; color: #f59e0b;">
-                                <i class="bi bi-patch-check-fill fs-5"></i>
-                            </div>
-                            <span class="fw-bold text-dark" style="font-size: 0.74rem; line-height: 1.25;">100% Genuine<br class="d-none d-sm-inline"> Direct Brands</span>
+                            @if($product->is_replaceable)
+                                <div class="rounded-circle d-flex align-items-center justify-content-center mb-1 shadow-xs" style="width: 38px; height: 38px; background: #ffffff; color: #16a34a;">
+                                    <i class="bi bi-arrow-repeat fs-5"></i>
+                                </div>
+                                <span class="fw-bold text-dark" style="font-size: 0.74rem; line-height: 1.25;">{{ $product->replacement_window_days ?? 7 }} Days<br class="d-none d-sm-inline"> Replacement</span>
+                            @else
+                                <div class="rounded-circle d-flex align-items-center justify-content-center mb-1 shadow-xs" style="width: 38px; height: 38px; background: #ffffff; color: #64748b;">
+                                    <i class="bi bi-shield-x fs-5"></i>
+                                </div>
+                                <span class="fw-bold text-dark" style="font-size: 0.74rem; line-height: 1.25;">Non-Returnable<br class="d-none d-sm-inline"> No Replacement</span>
+                            @endif
                         </div>
                     </div>
                     <div class="col-6 col-sm-3 pt-2 pt-sm-0">

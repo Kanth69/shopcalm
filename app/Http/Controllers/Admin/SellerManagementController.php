@@ -136,10 +136,11 @@ class SellerManagementController extends Controller
 
         $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
         $adminManagers = $isSuperAdmin ? $this->getAdminManagers() : collect();
+        $allBrands = $isSuperAdmin ? \App\Models\Brand::where('status', 1)->orderBy('name')->get() : collect();
 
-        $seller->load(['user', 'assignedAdmin', 'category', 'approvedBy', 'products']);
+        $seller->load(['user', 'assignedAdmin', 'category', 'approvedBy', 'products', 'authorizedBrands']);
 
-        return view('admin.sellers.show', compact('seller', 'isSuperAdmin', 'adminManagers'));
+        return view('admin.sellers.show', compact('seller', 'isSuperAdmin', 'adminManagers', 'allBrands'));
     }
 
     /**
@@ -537,9 +538,63 @@ class SellerManagementController extends Controller
     }
 
     /**
+     * Update seller-specific custom platform commission percentage (Super Admin Only).
+     */
+    public function updateCommission(Request $request, SellerProfile $seller): RedirectResponse
+    {
+        $this->requireSuperAdmin();
+
+        $validated = $request->validate([
+            'custom_commission_percentage' => ['nullable', 'numeric', 'min:0', 'max:50'],
+        ]);
+
+        $rate = $request->filled('custom_commission_percentage')
+            ? round((float) $validated['custom_commission_percentage'], 2)
+            : null;
+
+        $seller->update([
+            'custom_commission_percentage' => $rate,
+        ]);
+
+        $effective = $seller->fresh()->getEffectiveCommissionPercentage();
+
+        return back()->with('toast', [
+            'type'    => 'success',
+            'title'   => 'Commission Updated',
+            'message' => "Platform commission for '{$seller->shop_name}' set to {$effective}%.",
+        ]);
+    }
+
+    /**
+     * Whitelist authorized global brands for a 3P seller (Super Admin Only).
+     */
+    public function updateAuthorizedBrands(Request $request, SellerProfile $seller): RedirectResponse
+    {
+        $this->requireSuperAdmin();
+
+        $validated = $request->validate([
+            'brand_ids'   => ['nullable', 'array'],
+            'brand_ids.*' => ['integer', 'exists:brands,id'],
+        ]);
+
+        $brandIds = collect($validated['brand_ids'] ?? [])->map(fn($id) => (int) $id)->unique()->values()->all();
+        $seller->authorizedBrands()->sync($brandIds);
+
+        $count = count($brandIds);
+
+        return back()->with('toast', [
+            'type'    => 'success',
+            'title'   => 'Authorized Brands Updated',
+            'message' => $count > 0
+                ? "'{$seller->shop_name}' is now authorized to list under {$count} global brand(s)."
+                : "'{$seller->shop_name}' is set to Own Shop / Generic only (0 third-party brands).",
+        ]);
+    }
+
+    /**
      * View Seller Commission & Payouts Queue (Scoped Read-Only for Assigned Admin, Full Control for Super Admin).
      */
-    public function settlements(Request $request): View
+    public function settlements(Request $request)
     {
         $adminUser = $this->getAdminUser();
         $isSuperAdmin = (bool) $adminUser?->isSuperAdmin();
@@ -555,8 +610,46 @@ class SellerManagementController extends Controller
             $query->where('seller_id', (int) $request->seller_id);
         }
 
+        if ($isSuperAdmin && $request->filled('assigned_admin_id')) {
+            if ($request->assigned_admin_id === 'unassigned') {
+                $query->whereHas('seller', fn($sq) => $sq->whereNull('assigned_admin_id'));
+            } else {
+                $query->whereHas('seller', fn($sq) => $sq->where('assigned_admin_id', (int) $request->assigned_admin_id));
+            }
+        }
+
+        if ($isSuperAdmin && $request->query('export') === 'csv') {
+            $rows = (clone $query)->latest()->get();
+            $filename = 'shopcalm_seller_payouts_' . now()->format('Y-m-d_His') . '.csv';
+            return response()->streamDownload(function () use ($rows) {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, ['Seller Shop', 'Account Manager', 'Bank Name', 'Account Number', 'IFSC', 'Order #', 'Item', 'Gross (INR)', 'Comm %', 'Commission (INR)', 'Net Payable (INR)', 'Status', 'UTR / Reference', 'Processed By', 'Paid At']);
+                foreach ($rows as $row) {
+                    fputcsv($out, [
+                        $row->seller?->shop_name ?? 'Seller',
+                        $row->seller?->assignedAdmin?->name ?? 'Unassigned',
+                        $row->seller?->bank_name ?? '',
+                        $row->seller?->bank_account_number ?? '',
+                        $row->seller?->bank_ifsc_code ?? '',
+                        $row->order?->order_number ?? ('#' . $row->order_id),
+                        $row->orderItem?->product_name ?? 'Order Item',
+                        $row->gross_amount,
+                        $row->commission_percentage,
+                        $row->commission_amount,
+                        $row->net_payable,
+                        $row->status,
+                        $row->payout_reference_id ?? '',
+                        $row->processedBy?->name ?? '',
+                        $row->paid_at ? $row->paid_at->format('Y-m-d H:i:s') : '',
+                    ]);
+                }
+                fclose($out);
+            }, $filename, ['Content-Type' => 'text/csv']);
+        }
+
         $settlements = $query->latest()->paginate(20)->withQueryString();
         $sellers = SellerProfile::visibleToAdmin($adminUser)->where('status', 'approved')->orderBy('shop_name')->get();
+        $adminManagers = $isSuperAdmin ? $this->getAdminManagers() : collect();
 
         $totalCommission = (clone $scopedBase)->sum('commission_amount');
         $readyPayoutTotal = (clone $scopedBase)->where('status', 'ready_for_payout')->sum('net_payable');
@@ -566,6 +659,7 @@ class SellerManagementController extends Controller
         return view('admin.sellers.settlements', compact(
             'settlements',
             'sellers',
+            'adminManagers',
             'totalCommission',
             'readyPayoutTotal',
             'returnWindowTotal',

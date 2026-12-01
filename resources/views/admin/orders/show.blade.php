@@ -13,7 +13,7 @@
         <a href="{{ route('admin.orders.index') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold">
             <i class="bi bi-arrow-left me-1"></i> Back
         </a>
-        @if(!in_array($order->status, ['cancelled', 'returned']))
+        @if(auth('admin')->user()?->isSuperAdmin() && !in_array($order->status, ['cancelled', 'returned']))
             <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold shadow-xs" data-bs-toggle="modal" data-bs-target="#adminCancelOrderModal">
                 <i class="bi bi-x-circle me-1"></i> Cancel Order
             </button>
@@ -304,6 +304,73 @@
     </div>
 </div>
 
+{{-- 2.5 Multi-Vendor Split Shipments (OrderFulfillments) --}}
+@if($order->fulfillments->isNotEmpty())
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 bg-white">
+    <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.95rem;">
+            <i class="bi bi-diagram-3-fill me-2 text-primary"></i>Split Vendor Shipments ({{ $order->fulfillments->count() }})
+        </h6>
+        <span class="badge bg-light text-secondary border px-2.5 py-1 rounded-pill" style="font-size: 0.72rem;">
+            Way B Multi-Vendor Fulfillment
+        </span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+                    <tr>
+                        <th class="ps-4 text-uppercase text-muted fw-bold" style="font-size: 0.7rem;">Sub-Order #</th>
+                        <th class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem;">Fulfillment Source</th>
+                        <th class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem;">Seller Pack Status</th>
+                        <th class="text-uppercase text-muted fw-bold" style="font-size: 0.7rem;">Rider &amp; Delivery Status</th>
+                        <th class="pe-4 text-end text-uppercase text-muted fw-bold" style="font-size: 0.7rem;">Subtotal / COD</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($order->fulfillments as $ful)
+                    <tr>
+                        <td class="ps-4 font-monospace fw-bold text-primary">{{ $ful->sub_order_number }}</td>
+                        <td>
+                            @if($ful->seller)
+                                <a href="{{ route('admin.sellers.show', $ful->seller) }}" class="fw-bold text-dark text-decoration-none">
+                                    <i class="bi bi-shop text-primary me-1"></i>{{ $ful->seller->shop_name }}
+                                </a>
+                                <div class="text-muted" style="font-size: 0.7rem;">{{ $ful->seller->pickup_city }}</div>
+                            @else
+                                <span class="badge bg-primary bg-opacity-10 text-primary">ShopCalm 1P Warehouse</span>
+                            @endif
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border text-capitalize">
+                                {{ str_replace('_', ' ', $ful->seller_status ?? 'pending_pack') }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge bg-info bg-opacity-10 text-dark text-capitalize me-1">
+                                {{ str_replace('_', ' ', $ful->status ?? 'pending') }}
+                            </span>
+                            <span class="text-muted" style="font-size: 0.72rem;">
+                                {{ $ful->rider?->name ?? $ful->rider_name ?? 'Rider Unassigned' }}
+                            </span>
+                        </td>
+                        <td class="pe-4 text-end">
+                            <strong class="text-dark d-block">&#8377;{{ number_format($ful->subtotal_amount ?? 0, 2) }}</strong>
+                            @if(($ful->collectible_amount ?? 0) > 0)
+                                <span class="text-warning fw-semibold" style="font-size: 0.7rem;">COD: &#8377;{{ number_format($ful->collectible_amount, 2) }}</span>
+                            @else
+                                <span class="text-success" style="font-size: 0.7rem;">Prepaid / &#8377;0 COD</span>
+                            @endif
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+@endif
+
 {{-- 3. Full-Width Ordered Items Table & Totals Card --}}
 <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 bg-white">
     <div class="card-header bg-white py-3.5 px-4 border-bottom d-flex align-items-center justify-content-between">
@@ -517,7 +584,7 @@
 @endif
 
 {{-- ── Admin Cancel Order Modal ── --}}
-@if(!in_array($order->status, ['cancelled', 'returned']))
+@if(auth('admin')->user()?->isSuperAdmin() && !in_array($order->status, ['cancelled', 'returned']))
 <div class="modal fade" id="adminCancelOrderModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">

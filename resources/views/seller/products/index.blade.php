@@ -101,7 +101,12 @@
                                     <td>
                                         <div style="max-width: 260px;">
                                             <strong class="text-dark d-block text-truncate">{{ $prod->name }}</strong>
-                                            <span class="text-muted" style="font-size: 0.75rem;">SKU: {{ $prod->sku }}</span>
+                                            <span class="text-muted d-block" style="font-size: 0.75rem;">
+                                                SKU: {{ $prod->sku }}
+                                                @if($prod->seller_sku)
+                                                    &bull; Shop SKU: <strong>{{ $prod->seller_sku }}</strong>
+                                                @endif
+                                            </span>
                                             @if($prod->has_options && is_array($prod->option_stocks))
                                                 <div class="d-flex flex-wrap gap-1 mt-1">
                                                     @foreach($prod->option_stocks as $optKey => $optQty)

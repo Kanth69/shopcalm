@@ -296,9 +296,7 @@ class Order extends Model
 
     public function getTotalCostAttribute(): float
     {
-        return (float) $this->items->sum(function ($item) {
-            return ($item->product?->cost_price ?? 0) * $item->quantity;
-        });
+        return (float) $this->items->sum(fn($item) => (float) $item->total_cost);
     }
 
     public function getGrossProfitAttribute(): float

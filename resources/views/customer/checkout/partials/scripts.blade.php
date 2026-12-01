@@ -460,13 +460,14 @@ document.addEventListener('DOMContentLoaded', function() {
         applySelectedAddress(currentSelectedAddress);
     }
 
+    const DEFAULT_FREE_SHIPPING_MIN = {{ (float) \App\Models\Setting::get('free_shipping_min', 499) }};
     const checkoutForm = document.getElementById('checkout-form');
 
     document.querySelectorAll('input[name="payment_method"]').forEach(radio => {
             radio.addEventListener('change', updatePayButtonUI);
         radio.addEventListener('change', function() {
             if (typeof updateShippingFeeAndTotal === 'function') {
-                updateShippingFeeAndTotal(window.activeShippingCharge, 499);
+                updateShippingFeeAndTotal(window.activeShippingCharge, DEFAULT_FREE_SHIPPING_MIN);
             } else {
                 updateReviewSummaries();
             }
@@ -759,7 +760,8 @@ document.addEventListener('DOMContentLoaded', function() {
                                 'Accept': 'application/json'
                             },
                             body: JSON.stringify({
-                                order_id: data.order_id,
+                                intent_id: data.intent_id || null,
+                                order_id: data.order_id || null,
                                 razorpay_order_id: response.razorpay_order_id,
                                 razorpay_payment_id: response.razorpay_payment_id,
                                 razorpay_signature: response.razorpay_signature
@@ -900,7 +902,7 @@ document.addEventListener('DOMContentLoaded', function() {
             .then(data => {
                 if (data.success) {
                     if (typeof updateShippingFeeAndTotal === 'function') {
-                        updateShippingFeeAndTotal(window.activeShippingCharge, 499);
+                        updateShippingFeeAndTotal(window.activeShippingCharge, DEFAULT_FREE_SHIPPING_MIN);
                     } else {
                         updateReviewSummaries();
                     }
@@ -1032,7 +1034,7 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     // Run initial check on page load to ensure zero-amount / covered state is synced
-    window.updateShippingFeeAndTotal(window.activeShippingCharge, 499);
+    window.updateShippingFeeAndTotal(window.activeShippingCharge, DEFAULT_FREE_SHIPPING_MIN);
 });
 
 function handleApplyCoupon() {
@@ -1112,7 +1114,7 @@ function handleApplyCoupon() {
             }
 
             if (typeof updateShippingFeeAndTotal === 'function') {
-                updateShippingFeeAndTotal(window.activeShippingCharge, 499);
+                updateShippingFeeAndTotal(window.activeShippingCharge, DEFAULT_FREE_SHIPPING_MIN);
             } else {
                 updateReviewSummaries();
             }
@@ -1200,7 +1202,7 @@ function applyCouponFromModal(code) {
                 }
 
                 if (typeof updateShippingFeeAndTotal === 'function') {
-                    updateShippingFeeAndTotal(window.activeShippingCharge, 499);
+                    updateShippingFeeAndTotal(window.activeShippingCharge, DEFAULT_FREE_SHIPPING_MIN);
                 }
 
                 Swal.fire({
@@ -1264,7 +1266,7 @@ function handleRemoveCoupon() {
             if (summaryGrandTotal) summaryGrandTotal.textContent = `₹${parseFloat(data.grand_total).toFixed(2)}`;
 
             if (typeof updateShippingFeeAndTotal === 'function') {
-                updateShippingFeeAndTotal(window.activeShippingCharge, 499);
+                updateShippingFeeAndTotal(window.activeShippingCharge, DEFAULT_FREE_SHIPPING_MIN);
             } else {
                 updateReviewSummaries();
             }
@@ -2310,7 +2312,7 @@ function checkPincodeServiceability(pincode) {
             }
 
             if (typeof updateShippingFeeAndTotal === 'function') {
-                updateShippingFeeAndTotal(data.delivery_charge || 0, data.free_shipping_min || 499);
+                updateShippingFeeAndTotal(data.delivery_charge || 0, data.free_shipping_min || DEFAULT_FREE_SHIPPING_MIN);
             }
             return true;
         } else {

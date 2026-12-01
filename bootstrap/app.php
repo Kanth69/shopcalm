@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'admin' => \App\Http\Middleware\AdminMiddleware::class,
+            'super.admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
             'order.manager' => \App\Http\Middleware\OrderManagerMiddleware::class,
             'support.agent' => \App\Http\Middleware\SupportMiddleware::class,
             'delivery.partner' => \App\Http\Middleware\DeliveryPartnerMiddleware::class,

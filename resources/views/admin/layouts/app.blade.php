@@ -562,12 +562,14 @@
                                     @endif
                                 </a>
                             </li>
+                            @if($isSuperAdminUser)
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('admin.categories.*') ? 'active' : '' }}" href="{{ route('admin.categories.index') }}">Categories</a>
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('admin.brands.*') ? 'active' : '' }}" href="{{ route('admin.brands.index') }}">Brands</a>
                             </li>
+                            @endif
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('admin.reviews.*') ? 'active' : '' }}" href="{{ route('admin.reviews.index') }}">Product Reviews</a>
                             </li>
@@ -646,9 +648,15 @@
                 <li class="nav-header">Sales &amp; Orders</li>
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('admin.orders.*') ? 'active' : '' }}" href="{{ route('admin.orders.index') }}">
-                        <i class="bi bi-cart-check"></i> Orders Overview
+                        <i class="bi bi-cart-check"></i> {{ $isSuperAdminUser ? 'Orders Overview' : "My Sellers' Orders" }}
                     </a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('admin.replacements.*') ? 'active' : '' }}" href="{{ route('admin.replacements.index') }}">
+                        <i class="bi bi-arrow-repeat"></i> {{ $isSuperAdminUser ? 'Replacements' : "My Sellers' Replacements" }}
+                    </a>
+                </li>
+                @if($isSuperAdminUser)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('admin.refunds.*') ? 'active' : '' }}" href="{{ route('admin.refunds.index') }}">
                         <i class="bi bi-wallet2 text-warning"></i>
@@ -659,7 +667,9 @@
                         @endif
                     </a>
                 </li>
+                @endif
 
+                @if($isSuperAdminUser)
                 <li class="nav-header">Promotions & Marketing</li>
                 <li class="nav-item">
                     <a class="nav-link has-submenu {{ request()->routeIs('admin.offers.*') || request()->routeIs('admin.coupons.*') || request()->routeIs('admin.banners.*') || request()->routeIs('admin.subscribers.*') ? '' : 'collapsed' }}"
@@ -691,6 +701,7 @@
                         </ul>
                     </div>
                 </li>
+                @endif
 
                 @if($isSuperAdminUser)
                 <li class="nav-item">
@@ -734,8 +745,8 @@
                 </li>
                 @endif
 
-                <li class="nav-header">Governance & Control</li>
                 @if($isSuperAdminUser)
+                <li class="nav-header">Governance & Control</li>
                 <li class="nav-item">
                     <a class="nav-link has-submenu {{ request()->routeIs('admin.roles.*') || request()->routeIs('admin.pages.*') ? '' : 'collapsed' }}"
                        data-bs-toggle="collapse" href="#governanceSubmenu" role="button"
@@ -891,8 +902,12 @@
 
             <ul class="navbar-nav ms-auto align-items-center">
                 @php
-                    $navPendingProducts = \App\Models\Product::where('status', 'Pending_Approval')->with('submitter')->latest()->take(5)->get();
-                    $navPendingCount = $globalPendingProductsCount ?? \App\Models\Product::where('status', 'Pending_Approval')->count();
+                    $navPendingQuery = \App\Models\Product::where('status', 'Pending_Approval')->with(['submitter', 'seller']);
+                    if (!$isSuperAdminUser && $adminAuthUser) {
+                        $navPendingQuery->whereHas('seller', fn($sq) => $sq->visibleToAdmin($adminAuthUser));
+                    }
+                    $navPendingProducts = $navPendingQuery->latest()->take(5)->get();
+                    $navPendingCount = $globalPendingProductsCount ?? 0;
                 @endphp
 
                 <!-- Sound Alert Toggle Button -->

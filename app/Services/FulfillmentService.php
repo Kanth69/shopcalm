@@ -181,47 +181,98 @@ class FulfillmentService
     }
 
     /**
-     * Assign Pan-India 3rd-Party Courier & AWB Tracking Number.
+     * Sync all active sub-fulfillments when the parent order status advances.
+     */
+    public function syncFulfillmentsForOrderStatus(Order $order, string $newStatus): void
+    {
+        $fStatus = match($newStatus) {
+            'delivered'        => 'delivered',
+            'out for delivery' => 'out_for_delivery',
+            'shipped'          => 'dispatched',
+            'cancelled'        => 'cancelled',
+            'returned'         => 'returned',
+            default            => null,
+        };
+
+        if (!$fStatus) {
+            return;
+        }
+
+        foreach ($order->fulfillments()->get() as $fulfillment) {
+            if (in_array($fulfillment->status, ['delivered', 'cancelled', 'returned'], true) && $fStatus !== $fulfillment->status) {
+                continue;
+            }
+            $update = ['status' => $fStatus];
+            if ($newStatus === 'out for delivery' && empty($fulfillment->dispatched_at)) {
+                $update['dispatched_at'] = now();
+            }
+            if ($newStatus === 'delivered' && empty($fulfillment->delivered_at)) {
+                $update['delivered_at'] = now();
+            }
+            $fulfillment->update($update);
+        }
+    }
+
+    /**
+     * Assign Pan-India 3rd-Party Courier & AWB Tracking Number (supports specific fulfillment_id or all order parcels).
      */
     public function assignCourierTracking(Order $order, array $data, ?int $staffId = null): OrderFulfillment
     {
         return DB::transaction(function () use ($order, $data, $staffId) {
-            $fulfillment = !empty($data['fulfillment_id'])
-                ? OrderFulfillment::where('order_id', $order->id)->where('id', (int) $data['fulfillment_id'])->first()
-                : $order->fulfillment;
+            $targets = collect();
+            if (!empty($data['fulfillment_id'])) {
+                $targets->push(
+                    OrderFulfillment::where('order_id', $order->id)
+                        ->where('id', (int) $data['fulfillment_id'])
+                        ->firstOrFail()
+                );
+            } else {
+                $targets = $order->fulfillments()->whereNotIn('status', ['delivered', 'cancelled', 'returned'])->get();
+                if ($targets->isEmpty()) {
+                    $targets->push(new OrderFulfillment([
+                        'order_id'         => $order->id,
+                        'sub_order_number' => $order->order_number . '-A',
+                        'subtotal_amount'  => (float) $order->subtotal_amount,
+                    ]));
+                }
+            }
 
-            $fulfillment = $fulfillment ?: new OrderFulfillment(['order_id' => $order->id]);
-
-            $fulfillment->fill([
-                'type'            => 'courier',
-                'status'          => 'dispatched',
-                'carrier_name'    => $data['courier_partner'],
-                'tracking_number' => $data['tracking_number'],
-                'tracking_url'    => $data['tracking_url'] ?? null,
-                'notes'           => $data['notes'] ?? null,
-                'assigned_by'     => $staffId,
-                'assigned_at'     => now(),
-                'dispatched_at'   => now(),
-            ]);
-            $fulfillment->save();
+            $lastUpdated = null;
+            foreach ($targets as $fulfillment) {
+                $fulfillment->fill([
+                    'type'            => 'courier',
+                    'status'          => 'dispatched',
+                    'carrier_name'    => $data['courier_partner'],
+                    'tracking_number' => $data['tracking_number'],
+                    'tracking_url'    => $data['tracking_url'] ?? null,
+                    'notes'           => $data['notes'] ?? null,
+                    'assigned_by'     => $staffId,
+                    'assigned_at'     => now(),
+                    'dispatched_at'   => now(),
+                ]);
+                $fulfillment->save();
+                $lastUpdated = $fulfillment;
+            }
 
             $previousStatus = $order->status;
+            $newOrderStatus = in_array($previousStatus, ['shipped', 'out for delivery', 'delivered'], true) ? $previousStatus : 'shipped';
             $order->update([
-                'status'          => 'shipped',
+                'status'          => $newOrderStatus,
                 'courier_partner' => $data['courier_partner'],
                 'tracking_number' => $data['tracking_number'],
                 'tracking_url'    => $data['tracking_url'] ?? null,
                 'shipped_at'      => $order->shipped_at ?? now(),
             ]);
 
+            $subLabel = $targets->count() === 1 ? ($lastUpdated->sub_order_number ?? $order->order_number) : $order->order_number;
             $order->statusHistories()->create([
                 'previous_status' => $previousStatus,
-                'current_status'  => 'shipped',
+                'current_status'  => $newOrderStatus,
                 'changed_by'      => $staffId,
-                'notes'           => "National Courier Dispatched: {$data['courier_partner']} (AWB: {$data['tracking_number']})",
+                'notes'           => "Courier Dispatched ({$subLabel}): {$data['courier_partner']} (AWB: {$data['tracking_number']})",
             ]);
 
-            return $fulfillment;
+            return $lastUpdated;
         });
     }
 
