@@ -19,7 +19,7 @@
             <div>
                 <h5 class="alert-heading fw-bold text-danger mb-1">Product Action Required</h5>
                 <p class="mb-2 text-dark small">{{ $product->rejection_reason ?? 'Some details or images were rejected during quality review.' }}</p>
-                <div class="badge bg-danger text-white small">Editing and saving this product will automatically re-submit it for Product Manager review.</div>
+                <div class="badge bg-danger text-white small">Editing and saving this product will automatically re-submit it for ShopCalm quality review.</div>
             </div>
         </div>
     @endif

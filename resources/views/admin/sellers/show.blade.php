@@ -25,15 +25,28 @@
                         {{ substr($seller->shop_name, 0, 1) }}
                     </div>
                     <div>
-                        <div class="d-flex align-items-center gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
                             <h3 class="h4 fw-bold text-dark mb-0">{{ $seller->shop_name }}</h3>
                             @if($seller->status === 'approved')
                                 <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
-                                    <i class="bi bi-patch-check-fill me-1"></i> Verified Merchant
+                                    <i class="bi bi-patch-check-fill me-1"></i> Stage 1 Approved
                                 </span>
+                                @if($seller->is_bank_verified)
+                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-2 py-1">
+                                        <i class="bi bi-shield-fill-check me-1"></i> KYC & Bank Verified
+                                    </span>
+                                @elseif($seller->hasCompletedKyc())
+                                    <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-2 py-1">
+                                        Stage 2 KYC Submitted
+                                    </span>
+                                @else
+                                    <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1 text-dark">
+                                        Stage 2 KYC Pending ({{ $seller->kycCompletionPercentage() }}%)
+                                    </span>
+                                @endif
                             @elseif($seller->status === 'pending_approval')
-                                <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1">
-                                    <i class="bi bi-hourglass-split me-1"></i> Pending Verification
+                                <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1 text-dark">
+                                    <i class="bi bi-hourglass-split me-1"></i> Pending Verification Call
                                 </span>
                             @elseif($seller->status === 'rejected')
                                 <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2 py-1">
@@ -44,27 +57,58 @@
                             @endif
                         </div>
                         <p class="text-muted small mb-0 mt-1">
-                            Legal Entity: <strong>{{ $seller->legal_business_name }}</strong> | 
-                            Registered: {{ $seller->created_at->format('d M Y, h:i A') }}
+                            Legal Entity: <strong>{{ $seller->legal_business_name }}</strong> |
+                            Applied: {{ $seller->created_at->format('d M Y, h:i A') }}
                         </p>
                     </div>
                 </div>
 
-                <!-- Call / WhatsApp Contact Button -->
-                <div class="d-flex gap-2">
-                    @php
-                        $phone = preg_replace('/[^0-9]/', '', $seller->pickup_mobile ?? $seller->user->mobile_number);
-                    @endphp
+                @php
+                    $phone = preg_replace('/[^0-9]/', '', $seller->pickup_mobile ?? $seller->user->mobile_number);
+                    $setupUrl = $seller->setup_token ? route('seller.setup', $seller->setup_token) : null;
+                    $waText = $setupUrl
+                        ? "Hello {$seller->shop_name}, welcome to ShopCalm! Your seller account is approved. Click this 1-click link to set your password and complete Pickup Address & Bank setup: {$setupUrl}"
+                        : "Hello {$seller->shop_name}, ShopCalm Merchant Team regarding your seller account.";
+                @endphp
+                <div class="d-flex flex-wrap gap-2">
                     <a href="tel:{{ $phone }}" class="btn btn-outline-dark btn-sm d-flex align-items-center gap-1">
                         <i class="bi bi-telephone-fill text-primary"></i> Call Merchant
                     </a>
-                    <a href="https://wa.me/91{{ $phone }}?text=Hello%20{{ urlencode($seller->shop_name) }}%2C%20ShopCalm%20Merchant%20Team%20regarding%20your%20seller%20account." target="_blank" class="btn btn-success btn-sm d-flex align-items-center gap-1">
-                        <i class="bi bi-whatsapp"></i> WhatsApp
+                    <a href="https://wa.me/91{{ $phone }}?text={{ urlencode($waText) }}" target="_blank" class="btn btn-success btn-sm d-flex align-items-center gap-1">
+                        <i class="bi bi-whatsapp"></i> {{ $setupUrl ? 'Share Setup Link' : 'WhatsApp' }}
                     </a>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- One-Click Setup Link Box -->
+    @if($seller->status === 'approved')
+        <div class="card border-0 shadow-sm mb-4" style="background: #f0fdfa; border-left: 4px solid #0d9488 !important;">
+            <div class="card-body p-3 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                <div class="min-w-0 flex-grow-1">
+                    <strong class="d-block text-dark small mb-1"><i class="bi bi-link-45deg text-success me-1"></i> One-Click Merchant Setup Link (Stage 2 KYC & Password)</strong>
+                    @if($setupUrl)
+                        <div class="input-group input-group-sm">
+                            <input type="text" class="form-control bg-white font-monospace" id="setupLinkInput" value="{{ $setupUrl }}" readonly>
+                            <button type="button" class="btn btn-dark" onclick="copySetupLink()">
+                                <i class="bi bi-clipboard me-1"></i> Copy Link
+                            </button>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 0.72rem;">Share via WhatsApp or Email. Link allows the seller to enter their exact Pickup Address, Bank Account, PAN, and optional GST in 2 minutes.</div>
+                    @else
+                        <span class="text-muted small">{{ $seller->hasCompletedKyc() ? 'Setup already completed by merchant.' : 'No active setup link. Generate one below to share with the seller.' }}</span>
+                    @endif
+                </div>
+                <form action="{{ route('admin.sellers.generate-link', $seller) }}" method="POST" class="flex-shrink-0">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-outline-dark">
+                        <i class="bi bi-arrow-repeat me-1"></i> {{ $setupUrl ? 'Regenerate Link' : 'Generate 1-Click Link' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    @endif
 
     @if($seller->status === 'rejected' && $seller->rejection_reason)
         <div class="alert alert-danger mb-4 d-flex gap-3 align-items-center">
@@ -80,22 +124,23 @@
         <!-- 1. Tax & Legal Identity -->
         <div class="col-md-6">
             <div class="card border-0 shadow-sm h-100">
-                <div class="card-header bg-white py-3 border-bottom">
-                    <h5 class="fw-bold mb-0 text-dark fs-6"><i class="bi bi-shield-check me-2 text-primary"></i> 1. Tax & Business Compliance</h5>
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold mb-0 text-dark fs-6"><i class="bi bi-shield-check me-2 text-primary"></i> 1. Tax & PAN Compliance</h5>
+                    @if(!$seller->has_gst && empty($seller->gstin))
+                        <span class="badge bg-light text-secondary border small">Small Seller (No GST)</span>
+                    @else
+                        <span class="badge bg-info bg-opacity-10 text-info small">GST Registered</span>
+                    @endif
                 </div>
                 <div class="card-body p-3">
                     <ul class="list-group list-group-flush small">
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span class="text-muted">Business Constitution:</span>
-                            <strong class="text-capitalize">{{ str_replace('_', ' ', $seller->business_type) }}</strong>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span class="text-muted">GSTIN:</span>
-                            <strong>{{ $seller->gstin ?? 'Not Provided / Exempt' }}</strong>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">PAN Number:</span>
-                            <strong>{{ $seller->pan_number ?? 'N/A' }}</strong>
+                            <strong class="text-uppercase">{{ $seller->pan_number ?? 'Pending (Stage 2)' }}</strong>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span class="text-muted">GSTIN (Optional):</span>
+                            <strong>{{ $seller->gstin ?: 'Unregistered / Small Seller' }}</strong>
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">GST Certificate File:</span>
@@ -104,7 +149,7 @@
                                     <i class="bi bi-file-earmark-pdf me-1"></i> View Document
                                 </a>
                             @else
-                                <span class="text-muted">Not Uploaded</span>
+                                <span class="text-muted">Optional / Not Uploaded</span>
                             @endif
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
@@ -114,7 +159,7 @@
                                     <i class="bi bi-file-earmark-image me-1"></i> View Copy
                                 </a>
                             @else
-                                <span class="text-muted">Not Uploaded</span>
+                                <span class="text-muted">Optional / Not Uploaded</span>
                             @endif
                         </li>
                     </ul>
@@ -125,38 +170,53 @@
         <!-- 2. Bank & Settlement Information -->
         <div class="col-md-6">
             <div class="card border-0 shadow-sm h-100">
-                <div class="card-header bg-white py-3 border-bottom">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                     <h5 class="fw-bold mb-0 text-dark fs-6"><i class="bi bi-bank me-2 text-primary"></i> 2. Bank & Payout Information</h5>
+                    @if($seller->is_bank_verified)
+                        <span class="badge bg-success bg-opacity-10 text-success small">Verified</span>
+                    @elseif($seller->hasBankDetails())
+                        <span class="badge bg-warning bg-opacity-10 text-dark small">Awaiting Verify Click</span>
+                    @else
+                        <span class="badge bg-secondary bg-opacity-10 text-secondary small">Stage 2 Pending</span>
+                    @endif
                 </div>
                 <div class="card-body p-3">
                     <ul class="list-group list-group-flush small">
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">Account Holder:</span>
-                            <strong>{{ $seller->bank_account_holder_name ?? 'N/A' }}</strong>
+                            <strong>{{ $seller->bank_account_holder_name ?? 'Pending (Stage 2)' }}</strong>
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">Bank Name:</span>
-                            <strong>{{ $seller->bank_name ?? 'N/A' }}</strong>
+                            <strong>{{ $seller->bank_name ?? 'Pending (Stage 2)' }}</strong>
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">Account Number:</span>
-                            <strong>{{ $seller->bank_account_number ?? 'N/A' }}</strong>
+                            <strong>{{ $seller->bank_account_number ?? 'Pending (Stage 2)' }}</strong>
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">IFSC Code:</span>
-                            <strong class="text-uppercase">{{ $seller->bank_ifsc_code ?? 'N/A' }}</strong>
+                            <strong class="text-uppercase">{{ $seller->bank_ifsc_code ?? 'Pending (Stage 2)' }}</strong>
                         </li>
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">Passbook / Cheque Copy:</span>
                             @if($seller->bank_cheque_file)
                                 <a href="{{ asset('storage/' . $seller->bank_cheque_file) }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
-                                    <i class="bi bi-eye me-1"></i> Inspect Passbook
+                                    <i class="bi bi-eye me-1"></i> Inspect Copy
                                 </a>
                             @else
-                                <span class="text-muted">Not Uploaded</span>
+                                <span class="text-muted">Optional / Not Uploaded</span>
                             @endif
                         </li>
                     </ul>
+                    @if($seller->hasCompletedKyc() && !$seller->is_bank_verified)
+                        <form action="{{ route('admin.sellers.verify-kyc', $seller) }}" method="POST" class="mt-3">
+                            @csrf
+                            <button type="submit" class="btn btn-sm btn-success w-100 fw-semibold">
+                                <i class="bi bi-patch-check me-1"></i> 1-Click Verify Bank & PAN KYC
+                            </button>
+                        </form>
+                    @endif
                 </div>
             </div>
         </div>
@@ -164,17 +224,22 @@
         <!-- 3. Pickup Warehouse Address -->
         <div class="col-md-6">
             <div class="card border-0 shadow-sm h-100">
-                <div class="card-header bg-white py-3 border-bottom">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                     <h5 class="fw-bold mb-0 text-dark fs-6"><i class="bi bi-geo-alt me-2 text-primary"></i> 3. Pickup Warehouse Address</h5>
+                    @if($seller->hasPickupAddress())
+                        <span class="badge bg-success bg-opacity-10 text-success small">Ready for Pickup</span>
+                    @else
+                        <span class="badge bg-warning bg-opacity-10 text-dark small">Exact Door No. Pending</span>
+                    @endif
                 </div>
                 <div class="card-body p-3 small">
                     <div class="mb-2">
                         <span class="text-muted d-block">Dispatch Contact Person:</span>
-                        <strong>{{ $seller->pickup_contact_person }} ({{ $seller->pickup_mobile }})</strong>
+                        <strong>{{ $seller->pickup_contact_person ?? $seller->user->name }} ({{ $seller->pickup_mobile ?? $seller->user->mobile_number }})</strong>
                     </div>
                     <div class="mb-2">
-                        <span class="text-muted d-block">Physical Street Address:</span>
-                        <span>{{ $seller->pickup_address_line1 }}</span>
+                        <span class="text-muted d-block">Exact Shop / Door Address:</span>
+                        <span>{{ $seller->pickup_address_line1 ?: 'Pending Stage 2 submission by seller' }}</span>
                         @if($seller->pickup_address_line2)
                             <span class="d-block">{{ $seller->pickup_address_line2 }}</span>
                         @endif
@@ -182,7 +247,7 @@
                     <div class="row g-2">
                         <div class="col-6">
                             <span class="text-muted d-block">City & State:</span>
-                            <strong>{{ $seller->pickup_city }}, {{ $seller->pickup_state }}</strong>
+                            <strong>{{ $seller->pickup_city }}, {{ $seller->pickup_state ?? 'Karnataka' }}</strong>
                         </div>
                         <div class="col-6">
                             <span class="text-muted d-block">Pincode:</span>
@@ -193,7 +258,7 @@
             </div>
         </div>
 
-        <!-- 4. Commercials & Verification Action -->
+        <!-- 4. Commercials & Account Control -->
         <div class="col-md-6">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white py-3 border-bottom">
@@ -207,22 +272,19 @@
 
                     <hr class="my-3">
 
-                    <!-- Actions Based on Current Status -->
                     @if($seller->status === 'pending_approval' || $seller->status === 'rejected')
                         <div class="d-flex flex-column gap-2">
-                            <!-- Approve Form -->
                             <form action="{{ route('admin.sellers.approve', $seller) }}" method="POST">
                                 @csrf
                                 <div class="input-group mb-2">
                                     <span class="input-group-text small bg-light">Commission %</span>
                                     <input type="number" step="0.1" name="custom_commission_percentage" class="form-control" value="{{ $seller->custom_commission_percentage }}" placeholder="e.g. 10.0">
                                     <button type="submit" class="btn btn-success px-3">
-                                        <i class="bi bi-check-lg me-1"></i> Approve Merchant
+                                        <i class="bi bi-check-lg me-1"></i> Approve Stage 1
                                     </button>
                                 </div>
                             </form>
 
-                            <!-- Reject Button -->
                             <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#rejectSellerModal">
                                 <i class="bi bi-x-circle me-1"></i> Reject / Request Update
                             </button>
@@ -257,8 +319,7 @@
                 @csrf
                 <div class="modal-body p-3">
                     <label class="form-label small fw-semibold text-dark">Please specify the exact feedback / reason <span class="text-danger">*</span></label>
-                    <textarea name="rejection_reason" rows="4" class="form-control" placeholder="e.g. Bank passbook photo is blurry. Please re-upload a clear image showing your IFSC code." required></textarea>
-                    <div class="form-text small text-muted">The merchant will see this feedback in their portal and will be prompted to correct it.</div>
+                    <textarea name="rejection_reason" rows="4" class="form-control" placeholder="e.g. Unable to reach phone number or shop category not serviceable yet." required></textarea>
                 </div>
                 <div class="modal-footer bg-light">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
@@ -293,3 +354,17 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    function copySetupLink() {
+        const input = document.getElementById('setupLinkInput');
+        if (input) {
+            input.select();
+            input.setSelectionRange(0, 99999);
+            navigator.clipboard.writeText(input.value);
+            alert('One-Click Setup Link copied to clipboard!');
+        }
+    }
+</script>
+@endpush

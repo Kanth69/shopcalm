@@ -121,13 +121,32 @@ class SellerProductController extends Controller
 
         $mainImagePath = null;
         if ($request->hasFile('main_image')) {
-            $mainImagePath = $request->file('main_image')->store('products/main', 'public');
+            $mainImagePath = $this->imageOptimizer->optimizeAndStore($request->file('main_image'), 'products/main');
         }
 
         // Generate clean SKU if omitted
         $sku = $request->sku;
         if (empty($sku)) {
             $sku = 'SC-' . strtoupper(Str::random(4)) . '-' . mt_rand(1000, 9999);
+        }
+
+        $hasOptions = $request->boolean('has_options');
+        $cleanOptionStocks = null;
+        $totalStock = (int) $request->stock;
+        if ($hasOptions && is_array($request->option_stocks)) {
+            $cleanOptionStocks = [];
+            foreach ($request->option_stocks as $optKey => $optQty) {
+                $qty = max(0, (int) $optQty);
+                if ($qty > 0) {
+                    $cleanOptionStocks[trim((string) $optKey)] = $qty;
+                }
+            }
+            if (!empty($cleanOptionStocks)) {
+                $totalStock = array_sum($cleanOptionStocks);
+            } else {
+                $cleanOptionStocks = null;
+                $hasOptions = false;
+            }
         }
 
         $product = Product::create([
@@ -141,20 +160,20 @@ class SellerProductController extends Controller
             'description'             => $request->description,
             'mrp'                     => (float) $request->mrp,
             'price'                   => (float) $request->price,
-            'cost_price'              => (float) $request->price,
-            'stock'                   => (int) $request->stock,
+            'cost_price'              => null, // 3P seller items use commission % rather than 1P purchase cost
+            'stock'                   => $totalStock,
             'main_image'              => $mainImagePath,
             'weight'                  => (float) ($request->weight ?? 0.5),
-            'status'                  => 'Pending_Approval', // STRICT: Undergoes quality check
+            'status'                  => 'Pending_Approval', // Undergoes Admin quality review
             'is_replaceable'          => $request->boolean('is_replaceable', true),
             'replacement_window_days' => (int) ($request->replacement_window_days ?? 7),
-            'has_options'             => $request->boolean('has_options'),
-            'option_type'             => $request->option_type,
-            'option_stocks'           => $request->option_stocks,
+            'has_options'             => $hasOptions,
+            'option_type'             => $hasOptions ? $request->option_type : null,
+            'option_stocks'           => $cleanOptionStocks,
         ]);
 
         return redirect()->route('seller.products.index')
-            ->with('success', "Product '{$product->name}' submitted for approval! Our Product Manager will review and make it live on the storefront.");
+            ->with('success', "Product '{$product->name}' submitted for review! Our ShopCalm team will verify and make it live shortly.");
     }
 
     /**
@@ -205,6 +224,25 @@ class SellerProductController extends Controller
             'option_stocks'     => ['nullable', 'array'],
         ]);
 
+        $hasOptions = $request->boolean('has_options');
+        $cleanOptionStocks = null;
+        $totalStock = (int) $request->stock;
+        if ($hasOptions && is_array($request->option_stocks)) {
+            $cleanOptionStocks = [];
+            foreach ($request->option_stocks as $optKey => $optQty) {
+                $qty = max(0, (int) $optQty);
+                if ($qty > 0) {
+                    $cleanOptionStocks[trim((string) $optKey)] = $qty;
+                }
+            }
+            if (!empty($cleanOptionStocks)) {
+                $totalStock = array_sum($cleanOptionStocks);
+            } else {
+                $cleanOptionStocks = null;
+                $hasOptions = false;
+            }
+        }
+
         $updateData = [
             'category_id'             => $request->category_id,
             'brand_id'                => $request->brand_id,
@@ -214,17 +252,17 @@ class SellerProductController extends Controller
             'description'             => $request->description,
             'mrp'                     => (float) $request->mrp,
             'price'                   => (float) $request->price,
-            'stock'                   => (int) $request->stock,
+            'stock'                   => $totalStock,
             'weight'                  => (float) ($request->weight ?? $product->weight),
             'is_replaceable'          => $request->boolean('is_replaceable', true),
             'replacement_window_days' => (int) ($request->replacement_window_days ?? 7),
-            'has_options'             => $request->boolean('has_options'),
-            'option_type'             => $request->option_type,
-            'option_stocks'           => $request->option_stocks,
+            'has_options'             => $hasOptions,
+            'option_type'             => $hasOptions ? $request->option_type : null,
+            'option_stocks'           => $cleanOptionStocks,
         ];
 
         if ($request->hasFile('main_image')) {
-            $updateData['main_image'] = $request->file('main_image')->store('products/main', 'public');
+            $updateData['main_image'] = $this->imageOptimizer->optimizeAndStore($request->file('main_image'), 'products/main');
         }
 
         // If product was rejected, re-submitting automatically changes status back to Pending_Approval

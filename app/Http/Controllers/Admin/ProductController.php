@@ -109,6 +109,15 @@ class ProductController extends Controller
     {
         $this->authorize('approve-products');
 
+        // Ensure 3P marketplace seller has entered an exact Pickup Address before products go Live
+        if ($product->seller && !$product->seller->hasPickupAddress()) {
+            return back()->with('toast', [
+                'type'    => 'error',
+                'title'   => 'Seller Pickup Address Missing',
+                'message' => "Cannot publish '{$product->name}' yet because seller '{$product->seller->shop_name}' has not completed their Stage 2 Pickup Address.",
+            ]);
+        }
+
         $updateData = [
             'status'           => 'Active',
             'rejection_reason' => null,

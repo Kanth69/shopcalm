@@ -156,7 +156,7 @@
                                     <tr class="collapse bg-light" id="reason-{{ $prod->id }}">
                                         <td colspan="8" class="p-3 border-bottom">
                                             <div class="alert alert-danger mb-0 py-2 px-3 small border-0">
-                                                <strong class="d-block text-danger"><i class="bi bi-info-circle me-1"></i> Product Manager Feedback:</strong>
+                                                <strong class="d-block text-danger"><i class="bi bi-info-circle me-1"></i> Reviewer Feedback:</strong>
                                                 <p class="mb-2 text-dark mt-1">{{ $prod->rejection_reason }}</p>
                                                 <a href="{{ route('seller.products.edit', $prod) }}" class="btn btn-sm btn-danger py-0 px-2" style="font-size: 0.75rem;">
                                                     <i class="bi bi-pencil-square me-1"></i> Click to Fix & Re-Submit

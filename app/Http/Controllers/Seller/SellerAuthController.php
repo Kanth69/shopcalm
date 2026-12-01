@@ -109,48 +109,20 @@ class SellerAuthController extends Controller
     }
 
     /**
-     * Process seller registration application.
+     * Process Stage 1 quick seller registration application (30-second signup).
      */
     public function register(Request $request): RedirectResponse
     {
         $request->validate([
-            'name'                     => ['required', 'string', 'max:150'],
-            'mobile_number'            => ['required', 'string', 'max:20', 'unique:users,mobile_number'],
-            'email'                    => ['required', 'email', 'max:190', 'unique:users,email'],
-            'password'                 => ['required', 'string', 'min:8', 'confirmed'],
-            'shop_name'                => ['required', 'string', 'max:200'],
-            'legal_business_name'      => ['required', 'string', 'max:200'],
-            'business_type'            => ['required', 'string', 'in:proprietorship,partnership,pvt_ltd,individual'],
-            'category_id'              => ['nullable', 'exists:categories,id'],
-            'gstin'                    => ['nullable', 'string', 'max:20'],
-            'pan_number'               => ['nullable', 'string', 'max:15'],
-            'bank_account_holder_name' => ['required', 'string', 'max:200'],
-            'bank_name'                => ['required', 'string', 'max:150'],
-            'bank_account_number'      => ['required', 'string', 'max:50'],
-            'bank_ifsc_code'           => ['required', 'string', 'max:20'],
-            'pickup_contact_person'    => ['required', 'string', 'max:150'],
-            'pickup_mobile'            => ['required', 'string', 'max:20'],
-            'pickup_address_line1'     => ['required', 'string', 'max:255'],
-            'pickup_city'              => ['required', 'string', 'max:100'],
-            'pickup_state'             => ['required', 'string', 'max:100'],
-            'pickup_pincode'           => ['required', 'string', 'max:10'],
-            'gst_certificate_file'     => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-            'pan_card_file'            => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
-            'bank_cheque_file'         => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'name'           => ['required', 'string', 'max:150'],
+            'mobile_number'  => ['required', 'string', 'max:20', 'unique:users,mobile_number'],
+            'email'          => ['required', 'email', 'max:190', 'unique:users,email'],
+            'password'       => ['required', 'string', 'min:8', 'confirmed'],
+            'shop_name'      => ['required', 'string', 'max:200'],
+            'category_id'    => ['nullable', 'exists:categories,id'],
+            'pickup_city'    => ['required', 'string', 'max:100'],
+            'pickup_pincode' => ['required', 'string', 'max:10'],
         ]);
-
-        // Upload documents
-        $gstPath = $request->hasFile('gst_certificate_file')
-            ? $request->file('gst_certificate_file')->store('seller_docs/gst', 'public')
-            : null;
-
-        $panPath = $request->hasFile('pan_card_file')
-            ? $request->file('pan_card_file')->store('seller_docs/pan', 'public')
-            : null;
-
-        $chequePath = $request->hasFile('bank_cheque_file')
-            ? $request->file('bank_cheque_file')->store('seller_docs/bank', 'public')
-            : null;
 
         // Create User
         $user = User::create([
@@ -163,37 +135,25 @@ class SellerAuthController extends Controller
             'mobile_verified_at' => now(),
         ]);
 
-        // Create Seller Profile
+        // Create Stage 1 Seller Profile (Bank & exact Pickup Address collected in Stage 2 after verification)
         SellerProfile::create([
-            'user_id'                  => $user->id,
-            'legal_business_name'      => $request->legal_business_name,
-            'shop_name'                => $request->shop_name,
-            'business_type'            => $request->business_type,
-            'category_id'              => $request->category_id,
-            'gstin'                    => strtoupper(trim($request->gstin ?? '')),
-            'pan_number'               => strtoupper(trim($request->pan_number ?? '')),
-            'gst_certificate_file'     => $gstPath,
-            'pan_card_file'            => $panPath,
-            'bank_account_holder_name' => $request->bank_account_holder_name,
-            'bank_name'                => $request->bank_name,
-            'bank_account_number'      => $request->bank_account_number,
-            'bank_ifsc_code'           => strtoupper(trim($request->bank_ifsc_code)),
-            'bank_cheque_file'         => $chequePath,
-            'pickup_contact_person'    => $request->pickup_contact_person,
-            'pickup_mobile'            => $request->pickup_mobile,
-            'pickup_address_line1'     => $request->pickup_address_line1,
-            'pickup_address_line2'     => $request->pickup_address_line2,
-            'pickup_city'              => $request->pickup_city,
-            'pickup_state'             => $request->pickup_state,
-            'pickup_pincode'           => $request->pickup_pincode,
-            'status'                   => 'pending_approval',
-            'payout_cycle_days'        => 7,
+            'user_id'               => $user->id,
+            'legal_business_name'   => $request->shop_name,
+            'shop_name'             => $request->shop_name,
+            'business_type'         => 'proprietorship',
+            'category_id'           => $request->category_id,
+            'pickup_contact_person' => $request->name,
+            'pickup_mobile'         => $request->mobile_number,
+            'pickup_city'           => $request->pickup_city,
+            'pickup_state'          => 'Karnataka',
+            'pickup_pincode'        => $request->pickup_pincode,
+            'status'                => 'pending_approval',
+            'payout_cycle_days'     => 7,
         ]);
 
-        // Auto login
         Auth::guard('seller')->login($user);
 
-        return redirect()->route('seller.status')->with('success', 'Your seller registration has been submitted successfully! Our merchant onboarding team will verify your details within 24 hours.');
+        return redirect()->route('seller.status')->with('success', 'Application received! Our ShopCalm merchant team will call you within 24 hours to activate your store.');
     }
 
     /**
@@ -219,7 +179,7 @@ class SellerAuthController extends Controller
     }
 
     /**
-     * Handle re-submission when rejected.
+     * Handle Stage 1 re-submission when rejected.
      */
     public function resubmit(Request $request): RedirectResponse
     {
@@ -231,44 +191,140 @@ class SellerAuthController extends Controller
         }
 
         $request->validate([
+            'shop_name'      => ['required', 'string', 'max:200'],
+            'pickup_city'    => ['required', 'string', 'max:100'],
+            'pickup_pincode' => ['required', 'string', 'max:10'],
+            'about_shop'     => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $profile->update([
+            'shop_name'           => $request->shop_name,
+            'legal_business_name' => $profile->legal_business_name ?: $request->shop_name,
+            'pickup_city'         => $request->pickup_city,
+            'pickup_pincode'      => $request->pickup_pincode,
+            'about_shop'          => $request->about_shop,
+            'status'              => 'pending_approval',
+        ]);
+
+        return redirect()->route('seller.status')->with('success', 'Your updated application has been re-submitted for verification.');
+    }
+
+    /**
+     * Show One-Click Seller Setup Portal (Stage 2 KYC + Password Setup via invite token).
+     */
+    public function showSetupByToken(string $token): View|RedirectResponse
+    {
+        $profile = SellerProfile::where('setup_token', $token)
+            ->where(function ($q) {
+                $q->whereNull('setup_token_expires_at')
+                  ->orWhere('setup_token_expires_at', '>', now());
+            })
+            ->with('user')
+            ->first();
+
+        if (!$profile || !$profile->user) {
+            return redirect()->route('seller.login')->withErrors([
+                'login' => 'This onboarding link is invalid or has expired. Please login or contact merchant support for a fresh link.',
+            ]);
+        }
+
+        $user = $profile->user;
+        return view('seller.auth.setup', compact('profile', 'user', 'token'));
+    }
+
+    /**
+     * Complete One-Click Seller Setup (Password + Stage 2 Pickup, Bank & PAN/Optional GST).
+     */
+    public function completeSetupByToken(Request $request, string $token): RedirectResponse
+    {
+        $profile = SellerProfile::where('setup_token', $token)
+            ->where(function ($q) {
+                $q->whereNull('setup_token_expires_at')
+                  ->orWhere('setup_token_expires_at', '>', now());
+            })
+            ->with('user')
+            ->first();
+
+        if (!$profile || !$profile->user) {
+            return redirect()->route('seller.login')->withErrors([
+                'login' => 'This onboarding link is invalid or has expired.',
+            ]);
+        }
+
+        $hasGst = $request->boolean('has_gst');
+
+        $rules = [
+            'password'                 => ['nullable', 'string', 'min:8', 'confirmed'],
             'shop_name'                => ['required', 'string', 'max:200'],
-            'legal_business_name'      => ['required', 'string', 'max:200'],
+            'legal_business_name'      => ['nullable', 'string', 'max:200'],
+            'pickup_contact_person'    => ['required', 'string', 'max:150'],
+            'pickup_mobile'            => ['required', 'string', 'max:20'],
+            'pickup_address_line1'     => ['required', 'string', 'max:255'],
+            'pickup_address_line2'     => ['nullable', 'string', 'max:255'],
+            'pickup_city'              => ['required', 'string', 'max:100'],
+            'pickup_state'             => ['required', 'string', 'max:100'],
+            'pickup_pincode'           => ['required', 'string', 'max:10'],
             'bank_account_holder_name' => ['required', 'string', 'max:200'],
             'bank_name'                => ['required', 'string', 'max:150'],
             'bank_account_number'      => ['required', 'string', 'max:50'],
             'bank_ifsc_code'           => ['required', 'string', 'max:20'],
-            'pickup_address_line1'     => ['required', 'string', 'max:255'],
-            'pickup_city'              => ['required', 'string', 'max:100'],
-            'pickup_state'             => ['required', 'string', 'max:100'],
-            'pickup_pincode'           => ['required', 'string', 'max:10'],
+            'pan_number'               => ['required', 'string', 'max:15'],
+            'gstin'                    => [$hasGst ? 'required' : 'nullable', 'string', 'max:20'],
             'gst_certificate_file'     => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'pan_card_file'            => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'bank_cheque_file'         => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+        ];
+
+        $request->validate($rules, [
+            'pan_number.required' => 'PAN Number is mandatory for payouts and tax compliance.',
+            'gstin.required'      => 'Please enter your 15-digit GSTIN or turn off the GST toggle if you are a small unregistered seller.',
         ]);
+
+        $user = $profile->user;
+        if ($request->filled('password')) {
+            $user->update(['password' => Hash::make($request->password)]);
+        }
 
         $updateData = [
             'shop_name'                => $request->shop_name,
-            'legal_business_name'      => $request->legal_business_name,
+            'legal_business_name'      => $request->legal_business_name ?: $request->shop_name,
+            'pickup_contact_person'    => $request->pickup_contact_person,
+            'pickup_mobile'            => $request->pickup_mobile,
+            'pickup_address_line1'     => $request->pickup_address_line1,
+            'pickup_address_line2'     => $request->pickup_address_line2,
+            'pickup_city'              => $request->pickup_city,
+            'pickup_state'             => $request->pickup_state,
+            'pickup_pincode'           => $request->pickup_pincode,
             'bank_account_holder_name' => $request->bank_account_holder_name,
             'bank_name'                => $request->bank_name,
             'bank_account_number'      => $request->bank_account_number,
             'bank_ifsc_code'           => strtoupper(trim($request->bank_ifsc_code)),
-            'pickup_address_line1'     => $request->pickup_address_line1,
-            'pickup_city'              => $request->pickup_city,
-            'pickup_state'             => $request->pickup_state,
-            'pickup_pincode'           => $request->pickup_pincode,
-            'status'                   => 'pending_approval', // Reset back to pending approval!
+            'pan_number'               => strtoupper(trim($request->pan_number)),
+            'has_gst'                  => $hasGst,
+            'gstin'                    => $hasGst ? strtoupper(trim($request->gstin ?? '')) : null,
+            'kyc_submitted_at'         => now(),
+            'setup_token'              => null,
+            'setup_token_expires_at'   => null,
         ];
 
         if ($request->hasFile('gst_certificate_file')) {
             $updateData['gst_certificate_file'] = $request->file('gst_certificate_file')->store('seller_docs/gst', 'public');
         }
-
+        if ($request->hasFile('pan_card_file')) {
+            $updateData['pan_card_file'] = $request->file('pan_card_file')->store('seller_docs/pan', 'public');
+        }
         if ($request->hasFile('bank_cheque_file')) {
             $updateData['bank_cheque_file'] = $request->file('bank_cheque_file')->store('seller_docs/bank', 'public');
         }
 
         $profile->update($updateData);
 
-        return redirect()->route('seller.status')->with('success', 'Your updated documents have been submitted for review. Our team will verify them shortly.');
+        Auth::guard('seller')->login($user);
+
+        if ($profile->isApproved()) {
+            return redirect()->route('seller.dashboard')->with('success', 'Your shop setup and bank details are saved! You can now list products and receive payouts.');
+        }
+
+        return redirect()->route('seller.status')->with('success', 'Your shop details have been saved!');
     }
 }

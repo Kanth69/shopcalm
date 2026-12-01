@@ -10,49 +10,42 @@
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #f1f5f9;
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
             color: #0f172a;
-            padding: 30px 15px;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 25px 15px;
         }
         .register-container {
-            max-width: 860px;
-            margin: 0 auto;
+            max-width: 620px;
+            width: 100%;
         }
         .header-card {
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
             color: #fff;
-            padding: 2.5rem;
+            padding: 2rem;
             border-radius: 16px 16px 0 0;
             text-align: center;
         }
         .form-card {
             background: #ffffff;
             border-radius: 0 0 16px 16px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-            padding: 2.5rem;
-        }
-        .section-header {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 1.05rem;
-            font-weight: 700;
-            color: #0d9488;
-            margin-top: 1.5rem;
-            margin-bottom: 1rem;
-            padding-bottom: 0.5rem;
-            border-bottom: 2px solid #f1f5f9;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.08);
+            padding: 2rem;
         }
         .form-label {
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             font-weight: 600;
             color: #334155;
             margin-bottom: 0.35rem;
         }
         .form-control, .form-select {
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             border-radius: 8px;
             border-color: #cbd5e1;
+            padding: 0.55rem 0.75rem;
         }
         .form-control:focus, .form-select:focus {
             border-color: #0d9488;
@@ -62,8 +55,8 @@
             background-color: #0d9488;
             color: #fff;
             font-weight: 700;
-            font-size: 1rem;
-            padding: 12px 28px;
+            font-size: 0.98rem;
+            padding: 12px 24px;
             border-radius: 8px;
             transition: all 0.2s;
         }
@@ -77,17 +70,17 @@
 
 <div class="register-container">
     <div class="header-card">
-        <span class="badge bg-teal bg-opacity-25 px-3 py-1 mb-2 text-uppercase fw-bold" style="background-color: rgba(13, 148, 136, 0.25); color: #2dd4bf;">
-            Merchant Partnership
+        <span class="badge px-3 py-1 mb-2 text-uppercase fw-bold" style="background-color: rgba(13, 148, 136, 0.25); color: #2dd4bf;">
+            30-Second Quick Application
         </span>
-        <h1 class="h3 fw-bold mb-2">Sell on ShopCalm Marketplace</h1>
-        <p class="text-secondary mb-0" style="color: #94a3b8 !important;">Join thousands of manufacturers, brands, and sellers across India. Reach millions of customers with fast payouts.</p>
+        <h1 class="h3 fw-bold mb-1">Sell on ShopCalm Marketplace</h1>
+        <p class="mb-0 small" style="color: #94a3b8;">No GST or Bank details needed right now. Apply in 30 seconds — our team will call to verify and activate your store.</p>
     </div>
 
     <div class="form-card">
         @if ($errors->any())
             <div class="alert alert-danger py-2 px-3 mb-4">
-                <strong class="d-block mb-1">Please correct the following errors:</strong>
+                <strong class="d-block mb-1 small">Please fix the following errors:</strong>
                 <ul class="mb-0 ps-3 small">
                     @foreach ($errors->all() as $error)
                         <li>{{ $error }}</li>
@@ -96,149 +89,75 @@
             </div>
         @endif
 
-        <form action="{{ route('seller.register.post') }}" method="POST" enctype="multipart/form-data">
+        <form action="{{ route('seller.register.post') }}" method="POST">
             @csrf
 
-            <!-- Section 1: Merchant Contact & Login -->
-            <div class="section-header mt-0">
-                <i class="bi bi-person-badge"></i> 1. Contact Person & Login Credentials
-            </div>
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label">Full Name of Contact Person <span class="text-danger">*</span></label>
-                    <input type="text" name="name" class="form-control" value="{{ old('name') }}" placeholder="e.g. Ramesh Sharma" required>
+                    <label class="form-label">Your Full Name <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" value="{{ old('name') }}" placeholder="e.g. Ramesh Sharma" required autofocus>
                 </div>
+
                 <div class="col-md-6">
-                    <label class="form-label">Mobile Number (For Order Alerts & Login) <span class="text-danger">*</span></label>
+                    <label class="form-label">Mobile Number <span class="text-danger">*</span></label>
                     <input type="text" name="mobile_number" class="form-control" value="{{ old('mobile_number') }}" placeholder="e.g. 9876543210" required>
                 </div>
+
                 <div class="col-md-6">
-                    <label class="form-label">Business Email Address <span class="text-danger">*</span></label>
-                    <input type="email" name="email" class="form-control" value="{{ old('email') }}" placeholder="e.g. contact@suratsarees.com" required>
+                    <label class="form-label">Shop / Brand Name <span class="text-danger">*</span></label>
+                    <input type="text" name="shop_name" class="form-control" value="{{ old('shop_name') }}" placeholder="e.g. Sri Balaji Textiles" required>
                 </div>
+
                 <div class="col-md-6">
-                    <label class="form-label">Password <span class="text-danger">*</span></label>
+                    <label class="form-label">Business Email <span class="text-danger">*</span></label>
+                    <input type="email" name="email" class="form-control" value="{{ old('email') }}" placeholder="e.g. shop@domain.com" required>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Primary Category</label>
+                    <select name="category_id" class="form-select">
+                        <option value="">Select Category</option>
+                        @foreach($categories as $category)
+                            <option value="{{ $category->id }}" {{ old('category_id') == $category->id ? 'selected' : '' }}>{{ $category->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">City <span class="text-danger">*</span></label>
+                    <input type="text" name="pickup_city" class="form-control" value="{{ old('pickup_city', 'Bengaluru') }}" placeholder="Bengaluru" required>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Pincode <span class="text-danger">*</span></label>
+                    <input type="text" name="pickup_pincode" class="form-control" value="{{ old('pickup_pincode') }}" placeholder="560053" required>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Create Password <span class="text-danger">*</span></label>
                     <input type="password" name="password" class="form-control" placeholder="Minimum 8 characters" required>
                 </div>
+
                 <div class="col-md-6">
                     <label class="form-label">Confirm Password <span class="text-danger">*</span></label>
                     <input type="password" name="password_confirmation" class="form-control" placeholder="Re-enter password" required>
                 </div>
             </div>
 
-            <!-- Section 2: Storefront & Business Information -->
-            <div class="section-header">
-                <i class="bi bi-shop"></i> 2. Business & Storefront Details
-            </div>
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label">Shop / Display Name (Shown to Customers) <span class="text-danger">*</span></label>
-                    <input type="text" name="shop_name" class="form-control" value="{{ old('shop_name') }}" placeholder="e.g. Sri Balaji Textiles" required>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Legal Registered Business Name <span class="text-danger">*</span></label>
-                    <input type="text" name="legal_business_name" class="form-control" value="{{ old('legal_business_name') }}" placeholder="e.g. Balaji Textiles Private Limited" required>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Business Constitution <span class="text-danger">*</span></label>
-                    <select name="business_type" class="form-select" required>
-                        <option value="proprietorship" {{ old('business_type') == 'proprietorship' ? 'selected' : '' }}>Sole Proprietorship</option>
-                        <option value="partnership" {{ old('business_type') == 'partnership' ? 'selected' : '' }}>Partnership Firm</option>
-                        <option value="pvt_ltd" {{ old('business_type') == 'pvt_ltd' ? 'selected' : '' }}>Private Limited Company</option>
-                        <option value="individual" {{ old('business_type') == 'individual' ? 'selected' : '' }}>Individual / Artisan</option>
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Primary Product Category</label>
-                    <select name="category_id" class="form-select">
-                        <option value="">Select Primary Category</option>
-                        @foreach($categories as $category)
-                            <option value="{{ $category->id }}" {{ old('category_id') == $category->id ? 'selected' : '' }}>{{ $category->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">GSTIN (Optional for small/exempt artisans)</label>
-                    <input type="text" name="gstin" class="form-control" value="{{ old('gstin') }}" placeholder="e.g. 24AAACB1234D1Z5">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">PAN Number</label>
-                    <input type="text" name="pan_number" class="form-control" value="{{ old('pan_number') }}" placeholder="e.g. ABCDE1234F">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">GST Certificate (PDF or Image)</label>
-                    <input type="file" name="gst_certificate_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">PAN Card Copy (PDF or Image)</label>
-                    <input type="file" name="pan_card_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
-                </div>
+            <div class="alert alert-light border mt-4 mb-3 py-2 px-3 small text-muted">
+                <i class="bi bi-shield-check text-success me-1"></i>
+                <strong>2-Step Onboarding:</strong> After our quick verification call, you can add your exact Pickup Address, Bank Account, and optional GST inside the portal.
             </div>
 
-            <!-- Section 3: Bank & Payout Information -->
-            <div class="section-header">
-                <i class="bi bi-bank"></i> 3. Bank Account for Sales Settlements
-            </div>
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label">Account Holder Name (Matches Legal/PAN) <span class="text-danger">*</span></label>
-                    <input type="text" name="bank_account_holder_name" class="form-control" value="{{ old('bank_account_holder_name') }}" placeholder="e.g. Balaji Textiles" required>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Bank Name <span class="text-danger">*</span></label>
-                    <input type="text" name="bank_name" class="form-control" value="{{ old('bank_name') }}" placeholder="e.g. State Bank of India, HDFC" required>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Account Number <span class="text-danger">*</span></label>
-                    <input type="text" name="bank_account_number" class="form-control" value="{{ old('bank_account_number') }}" placeholder="Enter full bank account number" required>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">IFSC Code <span class="text-danger">*</span></label>
-                    <input type="text" name="bank_ifsc_code" class="form-control" value="{{ old('bank_ifsc_code') }}" placeholder="e.g. SBIN0001234" required>
-                </div>
-                <div class="col-md-12">
-                    <label class="form-label">Cancelled Cheque or Bank Passbook Copy</label>
-                    <input type="file" name="bank_cheque_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
-                    <div class="form-text small text-muted">A clear image of your cheque or front page of passbook for payout verification.</div>
-                </div>
-            </div>
+            <button type="submit" class="btn btn-register-submit w-100">
+                Submit Quick Application <i class="bi bi-arrow-right ms-1"></i>
+            </button>
 
-            <!-- Section 4: Pickup Warehouse Address -->
-            <div class="section-header">
-                <i class="bi bi-geo-alt"></i> 4. Parcel Pickup Warehouse Address
-            </div>
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label">Pickup Contact Person <span class="text-danger">*</span></label>
-                    <input type="text" name="pickup_contact_person" class="form-control" value="{{ old('pickup_contact_person') }}" placeholder="Person handing over parcels" required>
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label">Pickup Contact Mobile <span class="text-danger">*</span></label>
-                    <input type="text" name="pickup_mobile" class="form-control" value="{{ old('pickup_mobile') }}" placeholder="e.g. 9876543210" required>
-                </div>
-                <div class="col-md-12">
-                    <label class="form-label">Address Line 1 (Shop/Building/Street) <span class="text-danger">*</span></label>
-                    <input type="text" name="pickup_address_line1" class="form-control" value="{{ old('pickup_address_line1') }}" placeholder="e.g. Plot No 42, Textile Market Ring Road" required>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">City <span class="text-danger">*</span></label>
-                    <input type="text" name="pickup_city" class="form-control" value="{{ old('pickup_city') }}" placeholder="e.g. Surat" required>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">State <span class="text-danger">*</span></label>
-                    <input type="text" name="pickup_state" class="form-control" value="{{ old('pickup_state') }}" placeholder="e.g. Gujarat" required>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label">Pincode (Critical for Courier) <span class="text-danger">*</span></label>
-                    <input type="text" name="pickup_pincode" class="form-control" value="{{ old('pickup_pincode') }}" placeholder="e.g. 395002" required>
-                </div>
-            </div>
-
-            <div class="text-center mt-5 pt-3 border-top">
-                <button type="submit" class="btn btn-register-submit w-100 py-3">
-                    Submit Seller Application for Review <i class="bi bi-arrow-right ms-2"></i>
-                </button>
-                <p class="text-muted small mt-2">By submitting, you agree to ShopCalm Marketplace Merchant Terms & Conditions.</p>
+            <div class="text-center pt-3 mt-3 border-top">
+                <span class="text-muted small">Already registered?</span>
+                <a href="{{ route('seller.login') }}" class="fw-bold text-decoration-none ms-1" style="color: #0d9488;">
+                    Login to Merchant Hub
+                </a>
             </div>
         </form>
     </div>

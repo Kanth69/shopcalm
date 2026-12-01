@@ -5,7 +5,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h2 class="h4 fw-bold text-dark mb-1">Add New Product</h2>
-            <p class="text-muted small mb-0">Fill in product details, pricing, and photos. Submitted products will be reviewed by Product Manager.</p>
+            <p class="text-muted small mb-0">Fill in product details, pricing, and photos. Submitted products undergo a quick ShopCalm quality review.</p>
         </div>
         <a href="{{ route('seller.products.index') }}" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-arrow-left me-1"></i> Back to Products

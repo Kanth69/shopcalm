@@ -64,6 +64,8 @@ $registerStaffRoutes = function () {
         Route::post('sellers/{seller}/reject', [\App\Http\Controllers\Admin\SellerManagementController::class, 'reject'])->name('sellers.reject');
         Route::post('sellers/{seller}/suspend', [\App\Http\Controllers\Admin\SellerManagementController::class, 'suspend'])->name('sellers.suspend');
         Route::post('sellers/{seller}/reactivate', [\App\Http\Controllers\Admin\SellerManagementController::class, 'reactivate'])->name('sellers.reactivate');
+        Route::post('sellers/{seller}/generate-setup-link', [\App\Http\Controllers\Admin\SellerManagementController::class, 'generateSetupLink'])->name('sellers.generate-link');
+        Route::post('sellers/{seller}/verify-kyc', [\App\Http\Controllers\Admin\SellerManagementController::class, 'verifyKyc'])->name('sellers.verify-kyc');
         Route::resource('coupons', CouponController::class);
         Route::resource('offers', \App\Http\Controllers\Admin\OfferController::class)->except(['show']);
         Route::resource('banners', BannerController::class)->except(['show']);
@@ -334,6 +336,8 @@ $registerStaffRoutes = function () {
         Route::post('login', [\App\Http\Controllers\Seller\SellerAuthController::class, 'login'])->name('login.post');
         Route::get('register', [\App\Http\Controllers\Seller\SellerAuthController::class, 'showRegister'])->name('register');
         Route::post('register', [\App\Http\Controllers\Seller\SellerAuthController::class, 'register'])->name('register.post');
+        Route::get('setup/{token}', [\App\Http\Controllers\Seller\SellerAuthController::class, 'showSetupByToken'])->name('setup');
+        Route::post('setup/{token}', [\App\Http\Controllers\Seller\SellerAuthController::class, 'completeSetupByToken'])->name('setup.post');
         Route::post('logout', [\App\Http\Controllers\Seller\SellerAuthController::class, 'logout'])->name('logout');
 
         // Status & Application Verification

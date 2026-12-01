@@ -206,9 +206,11 @@
             </a>
 
             <div class="nav-section">Settings & Account</div>
-            <a href="{{ route('seller.profile') }}" class="nav-link {{ request()->routeIs('seller.profile') ? 'active' : '' }}">
-                <i class="bi bi-shop"></i>
-                <span>Shop Profile</span>
+            <a href="{{ route('seller.profile') }}" class="nav-link {{ request()->routeIs('seller.profile') ? 'active' : '' }} d-flex justify-content-between">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-shop"></i> Shop & Bank KYC</span>
+                @if(auth('seller')->user()?->sellerProfile && !auth('seller')->user()->sellerProfile->hasCompletedKyc())
+                    <span class="badge bg-warning text-dark" style="font-size: 0.65rem;">Setup</span>
+                @endif
             </a>
         </nav>
 

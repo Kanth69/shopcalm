@@ -108,9 +108,16 @@
                                     </td>
                                     <td>
                                         @if($seller->status === 'approved')
-                                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1">
+                                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 d-inline-block mb-1">
                                                 <i class="bi bi-check-circle me-1"></i> Approved
                                             </span>
+                                            @if($seller->is_bank_verified)
+                                                <span class="d-block text-success" style="font-size: 0.7rem;"><i class="bi bi-shield-check me-1"></i>KYC Verified</span>
+                                            @elseif($seller->hasCompletedKyc())
+                                                <span class="d-block text-info" style="font-size: 0.7rem;"><i class="bi bi-clock-history me-1"></i>Verify Bank/PAN</span>
+                                            @else
+                                                <span class="d-block text-warning" style="font-size: 0.7rem;"><i class="bi bi-exclamation-circle me-1"></i>Stage 2 KYC Pending</span>
+                                            @endif
                                         @elseif($seller->status === 'pending_approval')
                                             <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2 py-1">
                                                 <i class="bi bi-hourglass-split me-1"></i> Pending
@@ -179,8 +186,8 @@
                             <input type="text" name="shop_name" class="form-control" placeholder="e.g. Surat Sarees Hub" required>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Legal Business Name <span class="text-danger">*</span></label>
-                            <input type="text" name="legal_business_name" class="form-control" placeholder="e.g. Surat Sarees Private Limited" required>
+                            <label class="form-label small fw-semibold">Legal Business Name <span class="text-muted fw-normal">(Optional)</span></label>
+                            <input type="text" name="legal_business_name" class="form-control" placeholder="Defaults to Shop Name">
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-semibold">Contact Person Name <span class="text-danger">*</span></label>
@@ -205,11 +212,11 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-semibold">Pickup City <span class="text-danger">*</span></label>
-                            <input type="text" name="pickup_city" class="form-control" placeholder="e.g. Surat" required>
+                            <input type="text" name="pickup_city" class="form-control" value="Bengaluru" placeholder="e.g. Bengaluru" required>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-semibold">Pickup Pincode <span class="text-danger">*</span></label>
-                            <input type="text" name="pickup_pincode" class="form-control" placeholder="e.g. 395002" required>
+                            <input type="text" name="pickup_pincode" class="form-control" placeholder="e.g. 560053" required>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-semibold">Custom Commission %</label>

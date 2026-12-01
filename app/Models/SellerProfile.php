@@ -23,6 +23,7 @@ class SellerProfile extends Model
         'logo',
         'banner',
         'about_shop',
+        'has_gst',
         'gstin',
         'pan_number',
         'gst_certificate_file',
@@ -34,6 +35,9 @@ class SellerProfile extends Model
         'bank_ifsc_code',
         'bank_cheque_file',
         'is_bank_verified',
+        'kyc_submitted_at',
+        'setup_token',
+        'setup_token_expires_at',
         'pickup_contact_person',
         'pickup_mobile',
         'pickup_address_line1',
@@ -55,6 +59,7 @@ class SellerProfile extends Model
     ];
 
     protected $casts = [
+        'has_gst'          => 'boolean',
         'is_gst_verified'  => 'boolean',
         'is_bank_verified' => 'boolean',
         'latitude'         => 'decimal:8',
@@ -64,6 +69,8 @@ class SellerProfile extends Model
         'rating'           => 'decimal:2',
         'total_orders_fulfilled' => 'integer',
         'approved_at'      => 'datetime',
+        'kyc_submitted_at' => 'datetime',
+        'setup_token_expires_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -134,5 +141,56 @@ class SellerProfile extends Model
         }
         // Default marketplace commission (10.0%)
         return 10.0;
+    }
+
+    public function hasPickupAddress(): bool
+    {
+        return !empty(trim((string) $this->pickup_address_line1))
+            && !empty(trim((string) $this->pickup_city))
+            && !empty(trim((string) $this->pickup_pincode))
+            && !empty(trim((string) $this->pickup_mobile));
+    }
+
+    public function hasBankDetails(): bool
+    {
+        return !empty(trim((string) $this->bank_account_holder_name))
+            && !empty(trim((string) $this->bank_name))
+            && !empty(trim((string) $this->bank_account_number))
+            && !empty(trim((string) $this->bank_ifsc_code));
+    }
+
+    public function hasPanDetails(): bool
+    {
+        return !empty(trim((string) $this->pan_number));
+    }
+
+    public function hasCompletedKyc(): bool
+    {
+        return $this->hasPickupAddress() && $this->hasBankDetails() && $this->hasPanDetails();
+    }
+
+    public function kycCompletionPercentage(): int
+    {
+        $pct = 25; // Stage 1 approval counts for 25%
+        if ($this->hasPickupAddress()) {
+            $pct += 25;
+        }
+        if ($this->hasBankDetails()) {
+            $pct += 25;
+        }
+        if ($this->hasPanDetails()) {
+            $pct += 25;
+        }
+        return $pct;
+    }
+
+    public function generateSetupToken(int $validDays = 7): string
+    {
+        $token = Str::random(48);
+        $this->update([
+            'setup_token'            => $token,
+            'setup_token_expires_at' => now()->addDays($validDays),
+        ]);
+        return $token;
     }
 }

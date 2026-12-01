@@ -18,6 +18,26 @@
         </div>
     </div>
 
+    @if(!$profile->hasCompletedKyc())
+    <!-- Stage 2 Setup Prompt Banner -->
+    <div class="card border-0 shadow-sm mb-4" style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border-left: 5px solid #f59e0b !important;">
+        <div class="card-body p-3 p-md-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge bg-warning text-dark fw-bold">Step 2 Setup ({{ $profile->kycCompletionPercentage() }}% Done)</span>
+                    <strong class="text-dark">Complete Pickup Address, Bank Account & PAN</strong>
+                </div>
+                <p class="text-muted small mb-0">
+                    Your account is approved! Add your exact shop pickup address (for our riders) and bank details (for weekly payouts) so your products can go live. GST is optional.
+                </p>
+            </div>
+            <a href="{{ route('seller.profile') }}" class="btn btn-warning fw-bold text-dark flex-shrink-0 px-4">
+                Complete Shop Setup <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+    @endif
+
     <!-- Metrics Cards -->
     <div class="row g-3 mb-4">
         <!-- Live Products -->

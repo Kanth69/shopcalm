@@ -77,7 +77,7 @@ class SellerManagementController extends Controller
     }
 
     /**
-     * Direct onboard / invite an outbound seller.
+     * Direct onboard / invite an outbound seller with One-Click Setup Link.
      */
     public function invite(Request $request): RedirectResponse
     {
@@ -86,7 +86,7 @@ class SellerManagementController extends Controller
             'mobile_number'       => ['required', 'string', 'max:20', 'unique:users,mobile_number'],
             'email'               => ['required', 'email', 'max:190', 'unique:users,email'],
             'shop_name'           => ['required', 'string', 'max:200'],
-            'legal_business_name' => ['required', 'string', 'max:200'],
+            'legal_business_name' => ['nullable', 'string', 'max:200'],
             'category_id'         => ['nullable', 'exists:categories,id'],
             'pickup_city'         => ['required', 'string', 'max:100'],
             'pickup_pincode'      => ['required', 'string', 'max:10'],
@@ -109,40 +109,41 @@ class SellerManagementController extends Controller
 
         $profile = SellerProfile::create([
             'user_id'                      => $user->id,
-            'legal_business_name'          => $request->legal_business_name,
+            'legal_business_name'          => $request->legal_business_name ?: $request->shop_name,
             'shop_name'                    => $request->shop_name,
             'category_id'                  => $request->category_id,
             'pickup_contact_person'        => $request->name,
             'pickup_mobile'                => $request->mobile_number,
-            'pickup_address_line1'         => "Shop / Warehouse, {$request->pickup_city}",
             'pickup_city'                  => $request->pickup_city,
-            'pickup_state'                 => 'India',
+            'pickup_state'                 => 'Karnataka',
             'pickup_pincode'               => $request->pickup_pincode,
             'custom_commission_percentage' => $request->custom_commission_percentage,
-            'status'                       => 'approved', // Directly pre-approved!
+            'status'                       => 'approved', // Pre-approved Stage 1
             'approved_by'                  => $adminUser?->id,
             'approved_at'                  => now(),
             'payout_cycle_days'            => 7,
         ]);
 
-        return redirect()->route('admin.sellers.index')->with('toast', [
+        $profile->generateSetupToken(7);
+
+        return redirect()->route('admin.sellers.show', $profile)->with('toast', [
             'type'    => 'success',
             'title'   => 'Seller Onboarded',
-            'message' => "Seller '{$profile->shop_name}' has been directly onboarded. Temporary password: {$password}",
+            'message' => "Seller '{$profile->shop_name}' pre-approved! Share the One-Click Setup Link below via WhatsApp or Email.",
         ]);
     }
 
     /**
-     * Approve seller application.
+     * Approve Stage 1 seller application & generate Stage 2 setup link if KYC is pending.
      */
     public function approve(Request $request, SellerProfile $seller): RedirectResponse
     {
         $adminUser = $this->getAdminUser();
 
         $updateData = [
-            'status'      => 'approved',
-            'approved_by' => $adminUser?->id,
-            'approved_at' => now(),
+            'status'           => 'approved',
+            'approved_by'      => $adminUser?->id,
+            'approved_at'      => now(),
             'rejection_reason' => null,
         ];
 
@@ -152,10 +153,54 @@ class SellerManagementController extends Controller
 
         $seller->update($updateData);
 
+        if (!$seller->hasCompletedKyc() && empty($seller->setup_token)) {
+            $seller->generateSetupToken(7);
+        }
+
         return back()->with('toast', [
             'type'    => 'success',
             'title'   => 'Seller Approved',
-            'message' => "Merchant partner '{$seller->shop_name}' is now approved and can upload live products.",
+            'message' => "Merchant partner '{$seller->shop_name}' is approved! Share their Setup Link if Stage 2 KYC is pending.",
+        ]);
+    }
+
+    /**
+     * Generate a fresh One-Click Setup Link for the seller.
+     */
+    public function generateSetupLink(SellerProfile $seller): RedirectResponse
+    {
+        $seller->generateSetupToken(7);
+
+        return back()->with('toast', [
+            'type'    => 'success',
+            'title'   => 'Setup Link Ready',
+            'message' => "Fresh 7-day One-Click Setup Link generated for '{$seller->shop_name}'.",
+        ]);
+    }
+
+    /**
+     * Verify Stage 2 Bank, PAN & optional GST details.
+     */
+    public function verifyKyc(SellerProfile $seller): RedirectResponse
+    {
+        if (!$seller->hasCompletedKyc()) {
+            return back()->with('toast', [
+                'type'    => 'error',
+                'title'   => 'KYC Incomplete',
+                'message' => 'Seller has not submitted Pickup Address, Bank Account, and PAN details yet.',
+            ]);
+        }
+
+        $seller->update([
+            'is_bank_verified' => true,
+            'is_gst_verified'  => !empty($seller->gstin),
+            'kyc_submitted_at' => $seller->kyc_submitted_at ?? now(),
+        ]);
+
+        return back()->with('toast', [
+            'type'    => 'success',
+            'title'   => 'KYC & Bank Verified',
+            'message' => "Bank and KYC compliance marked as verified for '{$seller->shop_name}'.",
         ]);
     }
 

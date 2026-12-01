@@ -75,27 +75,49 @@ class SellerDashboardController extends Controller
     }
 
     /**
-     * Update seller profile display and pickup settings.
+     * Update seller profile display, pickup address, bank account, and optional GST.
      */
     public function updateProfile(Request $request): RedirectResponse
     {
         $profile = $this->getSellerProfile();
+        $hasGst = $request->boolean('has_gst');
 
-        $request->validate([
+        $rules = [
             'shop_name'             => ['required', 'string', 'max:200'],
+            'legal_business_name'   => ['nullable', 'string', 'max:200'],
             'about_shop'            => ['nullable', 'string', 'max:1000'],
             'pickup_contact_person' => ['required', 'string', 'max:150'],
             'pickup_mobile'         => ['required', 'string', 'max:20'],
             'pickup_address_line1'  => ['required', 'string', 'max:255'],
+            'pickup_address_line2'  => ['nullable', 'string', 'max:255'],
             'pickup_city'           => ['required', 'string', 'max:100'],
             'pickup_state'          => ['required', 'string', 'max:100'],
             'pickup_pincode'        => ['required', 'string', 'max:10'],
+            'pan_number'            => [$profile->is_bank_verified ? 'nullable' : 'required', 'string', 'max:15'],
+            'has_gst'               => ['nullable', 'boolean'],
+            'gstin'                 => [$hasGst ? 'required' : 'nullable', 'string', 'max:20'],
+            'gst_certificate_file'  => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'pan_card_file'         => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'bank_cheque_file'      => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'logo'                  => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
             'banner'                => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:4096'],
+        ];
+
+        if (!$profile->is_bank_verified) {
+            $rules['bank_account_holder_name'] = ['required', 'string', 'max:200'];
+            $rules['bank_name']                = ['required', 'string', 'max:150'];
+            $rules['bank_account_number']      = ['required', 'string', 'max:50'];
+            $rules['bank_ifsc_code']           = ['required', 'string', 'max:20'];
+        }
+
+        $request->validate($rules, [
+            'pan_number.required' => 'PAN Number is required for payouts and legal compliance.',
+            'gstin.required'      => 'Please enter your GSTIN or turn off the GST toggle if you are an unregistered small seller.',
         ]);
 
         $data = [
             'shop_name'             => $request->shop_name,
+            'legal_business_name'   => $request->legal_business_name ?: $request->shop_name,
             'about_shop'            => $request->about_shop,
             'pickup_contact_person' => $request->pickup_contact_person,
             'pickup_mobile'         => $request->pickup_mobile,
@@ -104,18 +126,40 @@ class SellerDashboardController extends Controller
             'pickup_city'           => $request->pickup_city,
             'pickup_state'          => $request->pickup_state,
             'pickup_pincode'        => $request->pickup_pincode,
+            'has_gst'               => $hasGst,
+            'gstin'                 => $hasGst ? strtoupper(trim($request->gstin ?? '')) : null,
         ];
+
+        if (!$profile->is_bank_verified) {
+            $data['bank_account_holder_name'] = $request->bank_account_holder_name;
+            $data['bank_name']                = $request->bank_name;
+            $data['bank_account_number']      = $request->bank_account_number;
+            $data['bank_ifsc_code']           = strtoupper(trim($request->bank_ifsc_code));
+            $data['pan_number']               = strtoupper(trim($request->pan_number));
+        }
 
         if ($request->hasFile('logo')) {
             $data['logo'] = $request->file('logo')->store('seller_media/logos', 'public');
         }
-
         if ($request->hasFile('banner')) {
             $data['banner'] = $request->file('banner')->store('seller_media/banners', 'public');
+        }
+        if ($request->hasFile('gst_certificate_file')) {
+            $data['gst_certificate_file'] = $request->file('gst_certificate_file')->store('seller_docs/gst', 'public');
+        }
+        if ($request->hasFile('pan_card_file')) {
+            $data['pan_card_file'] = $request->file('pan_card_file')->store('seller_docs/pan', 'public');
+        }
+        if ($request->hasFile('bank_cheque_file')) {
+            $data['bank_cheque_file'] = $request->file('bank_cheque_file')->store('seller_docs/bank', 'public');
         }
 
         $profile->update($data);
 
-        return back()->with('success', 'Your seller shop profile has been updated successfully.');
+        if ($profile->fresh()->hasCompletedKyc() && is_null($profile->kyc_submitted_at)) {
+            $profile->update(['kyc_submitted_at' => now()]);
+        }
+
+        return back()->with('success', 'Your shop profile, pickup address, and payout KYC details have been saved!');
     }
 }
