@@ -63,9 +63,6 @@ class EnsureDomainIsolation
                 return redirect('/');
             }
         }
-                return redirect('/');
-            }
-        }
 
         return $next($request);
     }
