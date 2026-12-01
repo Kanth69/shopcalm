@@ -68,7 +68,7 @@ class CheckoutService
                 'status'         => 'cancelled',
                 'payment_status' => 'failed',
             ]);
-        });
+        }, 3);
     }
 
     /**
@@ -292,7 +292,7 @@ class CheckoutService
             $this->cartService->clearSelectedItems();
 
             return $order;
-        });
+        }, 3);
 
         // Fast response: trigger notifications after transaction without blocking user
         $this->dispatchOrderConfirmationNotifications($order);
@@ -561,7 +561,7 @@ class CheckoutService
             ]);
 
             return $order;
-        });
+        }, 3);
 
         Session::forget(['use_wallet', 'applied_coupon']);
         $this->dispatchOrderConfirmationNotifications($order);
@@ -669,7 +669,7 @@ class CheckoutService
             $this->cartService->clearSelectedItems();
 
             return $order;
-        });
+        }, 3);
 
         // Fast response: trigger notifications after transaction without blocking user
         $this->dispatchOrderConfirmationNotifications($order);
@@ -729,7 +729,7 @@ class CheckoutService
             ]);
 
             return $order;
-        });
+        }, 3);
     }
 
     /**
@@ -840,7 +840,7 @@ class CheckoutService
             $this->cartService->clearSelectedItems();
 
             return $order;
-        });
+        }, 3);
 
         // Fast response: trigger notifications after transaction without blocking user
         $this->dispatchOrderConfirmationNotifications($order);

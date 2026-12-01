@@ -534,7 +534,7 @@
                             <input type="hidden" name="buy_now" value="1">
                             <button type="submit" id="buy-now-btn" class="btn w-100 rounded-3 text-white fw-bold py-3 text-uppercase shadow-sm d-flex align-items-center justify-content-center gap-2 pdp-buy-btn" 
                                     style="background: #fb641b; font-size: 0.92rem; letter-spacing: 0.5px; border: none; height: 50px;">
-                                <i class="bi bi-lightning-fill fs-5"></i> <span>Buy Now</span>
+                                <span>Buy Now</span>
                             </button>
                         </form>
                     </div>
@@ -1724,7 +1724,7 @@ function resetBuyNowBtns() {
     const desktopBtn = document.getElementById('buy-now-btn');
     if (desktopBtn) {
         desktopBtn.disabled = false;
-        desktopBtn.innerHTML = '<i class="bi bi-lightning-fill fs-5"></i> <span>Buy Now</span>';
+        desktopBtn.innerHTML = '<span>Buy Now</span>';
     }
 }
 

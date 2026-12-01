@@ -11,6 +11,7 @@ use App\Services\CheckoutService;
 use App\Services\CouponService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Session;
 
 class CheckoutController extends Controller
@@ -346,6 +347,14 @@ class CheckoutController extends Controller
                 return response()->json(['success' => false, 'message' => 'Please log in to place an order.'], 401);
             }
 
+            $checkoutLock = Cache::lock("checkout_lock:user:{$user->id}", 15);
+            if (!$checkoutLock->get()) {
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json(['success' => false, 'message' => 'Your order is already being processed. Please wait a moment.'], 429);
+                }
+                return back()->with('toast', ['type' => 'info', 'title' => 'Please Wait', 'message' => 'Your order is already being processed.']);
+            }
+
             // Auto-retire any stale uncompleted pending order so customer checkout is 100% seamless
             $pendingOrder = $this->checkoutService->getActivePendingOrder($user);
             if ($pendingOrder && $pendingOrder->payment_status !== 'paid') {
@@ -523,6 +532,10 @@ class CheckoutController extends Controller
                 ], 422);
             }
             return back()->with('toast', ['type' => 'error', 'title' => 'Error', 'message' => $e->getMessage()]);
+        } finally {
+            if (isset($checkoutLock)) {
+                $checkoutLock->release();
+            }
         }
     }
 

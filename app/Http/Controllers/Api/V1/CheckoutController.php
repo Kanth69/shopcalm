@@ -14,6 +14,7 @@ use App\Services\RazorpayService;
 use App\Services\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Exception;
 
 class CheckoutController extends BaseApiController
@@ -386,6 +387,11 @@ class CheckoutController extends BaseApiController
             ? $validated['shipping_email']
             : ($user->email ?? 'customer@shopcalm.in');
 
+        $checkoutLock = Cache::lock("checkout_lock:user:{$user->id}", 15);
+        if (!$checkoutLock->get()) {
+            return $this->sendError('Your order is already being processed. Please wait a moment.', [], 429);
+        }
+
         try {
             // Auto-retire any stale uncompleted pending order so checkout is 100% seamless without 422 traps
             $pendingOrder = $this->checkoutService->getActivePendingOrder($user);
@@ -517,6 +523,8 @@ class CheckoutController extends BaseApiController
             return $this->sendError($e->getMessage(), [], $code);
         } catch (Exception $e) {
             return $this->sendError($e->getMessage(), [], 422);
+        } finally {
+            $checkoutLock->release();
         }
     }
 
