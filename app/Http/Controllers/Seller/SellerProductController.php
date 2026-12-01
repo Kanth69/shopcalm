@@ -78,11 +78,15 @@ class SellerProductController extends Controller
     }
 
     /**
-     * Show form to add new product.
+     * Show form to add new product (locked until Stage 2 KYC is filled).
      */
-    public function create(): View
+    public function create(): View|RedirectResponse
     {
         $profile = $this->getSellerProfile();
+        if (!$profile || !$profile->hasCompletedKyc()) {
+            return redirect()->route('seller.profile')->with('warning', 'Please complete your Pickup Address, Bank Account, and PAN details (takes 2 mins) to unlock Product Uploads!');
+        }
+
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
         $brands = Brand::orderBy('name')->get();
 
@@ -90,11 +94,15 @@ class SellerProductController extends Controller
     }
 
     /**
-     * Store new seller product.
+     * Store new seller product (blocked until Stage 2 KYC is filled).
      */
     public function store(Request $request): RedirectResponse
     {
         $profile = $this->getSellerProfile();
+        if (!$profile || !$profile->hasCompletedKyc()) {
+            return redirect()->route('seller.profile')->with('warning', 'Please complete your Pickup Address, Bank Account, and PAN details before adding products.');
+        }
+
         $user = Auth::guard('seller')->user();
 
         $request->validate([

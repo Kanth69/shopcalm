@@ -12,9 +12,15 @@
             <span class="badge bg-light text-dark border px-3 py-2 small">
                 <i class="bi bi-percent text-success me-1"></i> Commission: <strong>{{ $profile->getEffectiveCommissionPercentage() }}%</strong>
             </span>
-            <a href="{{ route('seller.products.create') }}" class="btn btn-primary d-flex align-items-center gap-1" style="background-color: var(--primary); border-color: var(--primary);">
-                <i class="bi bi-plus-circle"></i> Add New Product
-            </a>
+            @if($profile->hasCompletedKyc())
+                <a href="{{ route('seller.products.create') }}" class="btn btn-primary d-flex align-items-center gap-1" style="background-color: var(--primary); border-color: var(--primary);">
+                    <i class="bi bi-plus-circle"></i> Add New Product
+                </a>
+            @else
+                <a href="{{ route('seller.profile') }}" class="btn btn-warning text-dark fw-semibold d-flex align-items-center gap-1">
+                    <i class="bi bi-lock-fill"></i> Unlock Product Upload
+                </a>
+            @endif
         </div>
     </div>
 
@@ -119,7 +125,11 @@
                         <div class="text-center py-5">
                             <i class="bi bi-box2 text-muted fs-1 mb-2 d-block"></i>
                             <h6 class="text-muted mb-2">No products added yet</h6>
-                            <a href="{{ route('seller.products.create') }}" class="btn btn-sm btn-outline-primary">Upload First Product</a>
+                            @if($profile->hasCompletedKyc())
+                                <a href="{{ route('seller.products.create') }}" class="btn btn-sm btn-outline-primary">Upload First Product</a>
+                            @else
+                                <a href="{{ route('seller.profile') }}" class="btn btn-sm btn-outline-warning text-dark fw-semibold"><i class="bi bi-lock-fill me-1"></i> Complete Shop Setup to Upload</a>
+                            @endif
                         </div>
                     @else
                         <div class="table-responsive">

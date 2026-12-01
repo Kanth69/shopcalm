@@ -189,14 +189,21 @@
                 <span>Dashboard</span>
             </a>
 
+            @php
+                $sellerNavProfile = auth('seller')->user()?->sellerProfile;
+                $sellerKycReady = $sellerNavProfile && $sellerNavProfile->hasCompletedKyc();
+            @endphp
+
             <div class="nav-section">Catalog Management</div>
             <a href="{{ route('seller.products.index') }}" class="nav-link {{ request()->routeIs('seller.products.index') ? 'active' : '' }}">
                 <i class="bi bi-box-seam"></i>
                 <span>My Products</span>
             </a>
-            <a href="{{ route('seller.products.create') }}" class="nav-link {{ request()->routeIs('seller.products.create') ? 'active' : '' }}">
-                <i class="bi bi-plus-circle"></i>
-                <span>Add Product</span>
+            <a href="{{ $sellerKycReady ? route('seller.products.create') : route('seller.profile') }}" class="nav-link {{ request()->routeIs('seller.products.create') ? 'active' : '' }} d-flex justify-content-between">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-plus-circle"></i> Add Product</span>
+                @if(!$sellerKycReady)
+                    <i class="bi bi-lock-fill text-warning" title="Complete Shop & Bank KYC to unlock"></i>
+                @endif
             </a>
 
             <div class="nav-section">Fulfillment</div>
@@ -240,12 +247,19 @@
 
             <div class="d-flex align-items-center gap-3">
                 <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2 py-1 small">
-                    <i class="bi bi-patch-check-fill me-1"></i> Verified Merchant
+                    <i class="bi bi-patch-check-fill me-1"></i> {{ $sellerKycReady ? 'Verified Setup' : 'Stage 1 Approved' }}
                 </span>
-                <a href="{{ route('seller.products.create') }}" class="btn btn-sm btn-primary d-flex align-items-center gap-1" style="background-color: var(--primary); border-color: var(--primary);">
-                    <i class="bi bi-plus-lg"></i>
-                    <span class="d-none d-md-inline">Add Product</span>
-                </a>
+                @if($sellerKycReady)
+                    <a href="{{ route('seller.products.create') }}" class="btn btn-sm btn-primary d-flex align-items-center gap-1" style="background-color: var(--primary); border-color: var(--primary);">
+                        <i class="bi bi-plus-lg"></i>
+                        <span class="d-none d-md-inline">Add Product</span>
+                    </a>
+                @else
+                    <a href="{{ route('seller.profile') }}" class="btn btn-sm btn-warning text-dark fw-semibold d-flex align-items-center gap-1">
+                        <i class="bi bi-lock-fill"></i>
+                        <span class="d-none d-md-inline">Complete Setup to Add Products</span>
+                    </a>
+                @endif
             </div>
         </header>
 

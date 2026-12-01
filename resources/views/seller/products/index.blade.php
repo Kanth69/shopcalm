@@ -7,9 +7,15 @@
             <h2 class="h4 fw-bold text-dark mb-1">My Products</h2>
             <p class="text-muted small mb-0">Manage your catalog, stock availability, and review submission status</p>
         </div>
-        <a href="{{ route('seller.products.create') }}" class="btn btn-primary d-flex align-items-center gap-2" style="background-color: var(--primary); border-color: var(--primary);">
-            <i class="bi bi-plus-lg"></i> Add New Product
-        </a>
+        @if($profile->hasCompletedKyc())
+            <a href="{{ route('seller.products.create') }}" class="btn btn-primary d-flex align-items-center gap-2" style="background-color: var(--primary); border-color: var(--primary);">
+                <i class="bi bi-plus-lg"></i> Add New Product
+            </a>
+        @else
+            <a href="{{ route('seller.profile') }}" class="btn btn-warning text-dark fw-semibold d-flex align-items-center gap-2">
+                <i class="bi bi-lock-fill"></i> Complete Setup to Add Products
+            </a>
+        @endif
     </div>
 
     <!-- Filter Tabs -->
@@ -55,9 +61,15 @@
                     <i class="bi bi-box2 text-muted fs-1 mb-2 d-block"></i>
                     <h5 class="text-muted fw-bold mb-1">No products found</h5>
                     <p class="text-muted small">No products match your current filters.</p>
-                    <a href="{{ route('seller.products.create') }}" class="btn btn-sm btn-primary" style="background-color: var(--primary); border-color: var(--primary);">
-                        Add Product Now
-                    </a>
+                    @if($profile->hasCompletedKyc())
+                        <a href="{{ route('seller.products.create') }}" class="btn btn-sm btn-primary" style="background-color: var(--primary); border-color: var(--primary);">
+                            Add Product Now
+                        </a>
+                    @else
+                        <a href="{{ route('seller.profile') }}" class="btn btn-sm btn-warning text-dark fw-semibold">
+                            <i class="bi bi-lock-fill me-1"></i> Complete Shop Setup First
+                        </a>
+                    @endif
                 </div>
             @else
                 <div class="table-responsive">
