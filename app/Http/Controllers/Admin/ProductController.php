@@ -27,14 +27,14 @@ class ProductController extends Controller
     protected function checkSuperAdmin(): void
     {
         $user = $this->getAdminUser();
-        if (!$user || !$user->isSuperAdmin()) {
-            abort(403, 'Unauthorized. Only Super Admin can manage products directly.');
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Unauthorized. Only Admin or Super Admin can manage products directly.');
         }
     }
 
     public function index(Request $request)
     {
-        $query = Product::with(['category', 'brand', 'latestRejectionReason', 'submitter']);
+        $query = Product::with(['category', 'brand', 'seller', 'latestRejectionReason', 'submitter']);
 
         // Search
         if ($request->filled('search')) {
@@ -55,12 +55,15 @@ class ProductController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
-        if ($request->filled('submitted_by')) {
+        if ($request->filled('seller_filter')) {
+            if ($request->seller_filter === 'in_house') {
+                $query->whereNull('seller_id');
+            } else {
+                $query->where('seller_id', (int) $request->seller_filter);
+            }
+        } elseif ($request->filled('submitted_by')) {
             if ($request->submitted_by === 'in_house') {
-                $query->where(function ($q) {
-                    $q->whereNull('submitted_by')
-                      ->orWhereHas('submitter', fn($u) => $u->whereIn('role_id', [\App\Models\User::ROLE_SUPER_ADMIN, \App\Models\User::ROLE_ADMIN]));
-                });
+                $query->whereNull('seller_id');
             } else {
                 $query->where('submitted_by', $request->submitted_by);
             }
@@ -78,7 +81,7 @@ class ProductController extends Controller
         $products = $query->paginate(10)->withQueryString();
         $categories = Category::where('status', 'Active')->orderBy('name')->get();
         $brands = Brand::where('status', 1)->orderBy('name')->get();
-        $vendors = \App\Models\User::where('role_id', \App\Models\User::ROLE_PRODUCT_MANAGER)->orderBy('name')->get();
+        $sellers = \App\Models\SellerProfile::where('status', 'approved')->orderBy('shop_name')->get();
 
         $totalCount = Product::count();
         $activeCount = Product::where('status', 'Active')->count();
@@ -90,7 +93,7 @@ class ProductController extends Controller
             'products', 
             'categories', 
             'brands',
-            'vendors',
+            'sellers',
             'totalCount',
             'activeCount',
             'pendingCount',
@@ -113,6 +116,30 @@ class ProductController extends Controller
         if ($request->filled('price')) {
             $updateData['price'] = (float) $request->price;
         }
+        if (is_null($product->seller_id) && $request->filled('cost_price')) {
+            $updateData['cost_price'] = (float) $request->cost_price;
+        }
+
+        // Prevent 1P In-House products from going Live without a Cost Price
+        if (is_null($product->seller_id)) {
+            $effectiveCost = $updateData['cost_price'] ?? $product->cost_price;
+            $effectivePrice = $updateData['price'] ?? $product->price;
+            if (is_null($effectiveCost) || (float) $effectiveCost <= 0) {
+                return back()->with('toast', [
+                    'type'    => 'error',
+                    'title'   => 'Cost Price Required',
+                    'message' => 'In-House ShopCalm products must have a valid Cost Price before going Live.',
+                ]);
+            }
+            if ((float) $effectivePrice <= (float) $effectiveCost) {
+                return back()->with('toast', [
+                    'type'    => 'error',
+                    'title'   => 'Margin Warning',
+                    'message' => 'Selling Price must be greater than Cost Price for In-House products.',
+                ]);
+            }
+        }
+
         $product->update($updateData);
 
         $product->rejectionReasons()->where('status', 'active')->update(['status' => 'resolved']);
@@ -152,7 +179,7 @@ class ProductController extends Controller
         return back()->with('toast', [
             'type'    => 'info',
             'title'   => 'Product Rejected',
-            'message' => "Product '{$product->name}' has been marked as rejected and sent back to Product Manager.",
+            'message' => "Product '{$product->name}' has been marked as rejected and feedback sent to the seller.",
         ]);
     }
 
@@ -183,9 +210,20 @@ class ProductController extends Controller
         }
 
         $validated['mrp'] = $request->filled('mrp') ? (float)$request->mrp : null;
+        $validated['cost_price'] = $request->filled('cost_price') ? (float)$request->cost_price : null;
+        $validated['price'] = $request->filled('price') ? (float)$request->price : 0;
+
+        if (is_null($validated['cost_price']) || $validated['cost_price'] <= 0) {
+            return back()->withInput()->withErrors(['cost_price' => 'Cost Price is required for ShopCalm In-House products to prevent loss/negative margins.']);
+        }
+        if ($validated['price'] <= $validated['cost_price']) {
+            return back()->withInput()->withErrors(['price' => 'Selling Price must be greater than Cost Price for ShopCalm In-House products.']);
+        }
+
+        $validated['status'] = $validated['status'] ?? 'Active';
         $validated['is_replaceable'] = $request->boolean('is_replaceable');
         $validated['replacement_window_days'] = $validated['is_replaceable'] ? ($request->input('replacement_window_days', 7) ?: 7) : 0;
-        $validated['submitted_by'] = $product->submitted_by ?? $this->getAdminUser()?->id;
+        $validated['submitted_by'] = $this->getAdminUser()?->id;
         $validated['featured'] = $request->has('featured');
         $validated['trending'] = $request->has('trending');
         $validated['has_options'] = $request->boolean('has_options');
@@ -257,6 +295,7 @@ class ProductController extends Controller
         $product->load([
             'category', 
             'brand', 
+            'seller',
             'galleryImages', 
             'reviews.user',
             'stockMovements.createdBy',
@@ -297,6 +336,19 @@ class ProductController extends Controller
         }
 
         $validated['mrp'] = $request->filled('mrp') ? (float)$request->mrp : null;
+        $validated['cost_price'] = $request->filled('cost_price') ? (float)$request->cost_price : null;
+        $validated['price'] = $request->filled('price') ? (float)$request->price : (float)$product->price;
+
+        if (is_null($product->seller_id)) {
+            if (is_null($validated['cost_price']) || $validated['cost_price'] <= 0) {
+                return back()->withInput()->withErrors(['cost_price' => 'Cost Price is required for ShopCalm In-House products to prevent loss/negative margins.']);
+            }
+            if ($validated['price'] <= $validated['cost_price']) {
+                return back()->withInput()->withErrors(['price' => 'Selling Price must be greater than Cost Price for ShopCalm In-House products.']);
+            }
+        }
+
+        $validated['status'] = $validated['status'] ?? $product->status;
         $validated['is_replaceable'] = $request->boolean('is_replaceable');
         $validated['replacement_window_days'] = $validated['is_replaceable'] ? ($request->input('replacement_window_days', 7) ?: 7) : 0;
         $validated['submitted_by'] = $product->submitted_by ?? $this->getAdminUser()?->id;

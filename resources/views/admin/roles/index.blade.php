@@ -23,12 +23,11 @@
     $blockedCount = $admins->where('status', 'Blocked')->count();
     $superAdminCount = $admins->where('role_id', \App\Models\User::ROLE_SUPER_ADMIN)->count();
     $adminCount = $admins->where('role_id', \App\Models\User::ROLE_ADMIN)->count();
-    $productManagerCount = $admins->where('role_id', \App\Models\User::ROLE_PRODUCT_MANAGER)->count();
     $orderManagerCount = $admins->where('role_id', \App\Models\User::ROLE_ORDER_MANAGER)->count();
     $supportCount = $admins->where('role_id', \App\Models\User::ROLE_SUPPORT)->count();
     $deliveryPartnerCount = $admins->where('role_id', \App\Models\User::ROLE_DELIVERY_PARTNER)->count();
     $marketingCount = $admins->where('role_id', \App\Models\User::ROLE_MARKETING)->count();
-    $deptStaffCount = $productManagerCount + $orderManagerCount + $supportCount + $deliveryPartnerCount + $marketingCount;
+    $deptStaffCount = $orderManagerCount + $supportCount + $deliveryPartnerCount + $marketingCount;
 @endphp
 
 <div class="row g-3 mb-4">
@@ -132,9 +131,6 @@
             <button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5 role-filter-btn" data-role="2" onclick="filterByRole('2')">
                 Admin ({{ $adminCount }})
             </button>
-            <button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5 role-filter-btn" data-role="4" onclick="filterByRole('4')">
-                Product Mgr ({{ $productManagerCount }})
-            </button>
             <button type="button" class="btn btn-sm btn-light border rounded-pill px-2.5 role-filter-btn" data-role="5" onclick="filterByRole('5')">
                 Order Mgr ({{ $orderManagerCount }})
             </button>
@@ -181,7 +177,6 @@
                         $avatarBg = match((int)$admin->role_id) {
                             \App\Models\User::ROLE_SUPER_ADMIN => '#ef4444',
                             \App\Models\User::ROLE_ADMIN => '#3b82f6',
-                            \App\Models\User::ROLE_PRODUCT_MANAGER => '#7e22ce',
                             \App\Models\User::ROLE_ORDER_MANAGER => '#b45309',
                             \App\Models\User::ROLE_SUPPORT => '#0f766e',
                             \App\Models\User::ROLE_DELIVERY_PARTNER => '#047857',
@@ -234,10 +229,6 @@
                             @elseif($admin->role_id == \App\Models\User::ROLE_ADMIN)
                                 <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2.5 py-1.5 d-inline-flex align-items-center" style="gap: 0.35rem !important;">
                                     <i class="bi bi-person-badge"></i> Admin
-                                </span>
-                            @elseif($admin->role_id == \App\Models\User::ROLE_PRODUCT_MANAGER)
-                                <span class="badge rounded-pill px-2.5 py-1.5 d-inline-flex align-items-center" style="background-color: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; gap: 0.35rem !important;">
-                                    <i class="bi bi-box-seam"></i> Product Manager
                                 </span>
                             @elseif($admin->role_id == \App\Models\User::ROLE_ORDER_MANAGER)
                                 <span class="badge rounded-pill px-2.5 py-1.5 d-inline-flex align-items-center" style="background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; gap: 0.35rem !important;">

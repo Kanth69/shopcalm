@@ -18,8 +18,8 @@ class CategoryController extends Controller
     private function checkSuperAdmin(): void
     {
         $user = auth('admin')->user() ?? auth()->user();
-        if (!$user || !$user->isSuperAdmin()) {
-            abort(403, 'Unauthorized. Only Super Admin can manage product categories directly in Admin panel.');
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Unauthorized. Only Admin or Super Admin can manage product categories.');
         }
     }
 

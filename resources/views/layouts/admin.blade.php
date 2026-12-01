@@ -79,7 +79,7 @@
     </button>
     <div class="navbar-nav w-100 d-flex flex-row justify-content-end px-3">
         <div class="nav-item text-nowrap d-flex align-items-center">
-            @php $currentStaff = Auth::user() ?? Auth::guard('order_manager')->user() ?? Auth::guard('product_manager')->user(); @endphp
+            @php $currentStaff = Auth::user() ?? Auth::guard('order_manager')->user(); @endphp
             <span class="text-white me-3">{{ $currentStaff->name ?? 'Admin / Staff' }}</span>
             <form method="POST" action="{{ Auth::guard('order_manager')->check() ? route('order-manager.logout') : route('logout') }}" class="m-0">
                 @csrf

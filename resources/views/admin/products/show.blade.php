@@ -57,7 +57,7 @@
             <div>
                 <h5 class="fw-bold mb-1" style="color: #92400e;">This Product is Awaiting Admin Approval</h5>
                 <p class="mb-0 text-muted small">
-                    Submitted by: <strong class="text-dark">{{ $product->submitter->name ?? 'Product Manager' }}</strong> ({{ $product->submitter->email ?? 'Staff' }}) &bull; {{ $product->created_at->format('d M Y, h:i A') }} ({{ $product->created_at->diffForHumans() }})
+                    Submitted by: <strong class="text-dark">{{ $product->seller ? $product->seller->shop_name : ($product->submitter->name ?? 'ShopCalm Staff') }}</strong> ({{ $product->submitter->email ?? 'Merchant' }}) &bull; {{ $product->created_at->format('d M Y, h:i A') }} ({{ $product->created_at->diffForHumans() }})
                 </p>
             </div>
         </div>
@@ -104,47 +104,80 @@
                             </div>
                         </div>
 
-                        <div class="row g-2 mb-3">
-                            <div class="col-6">
-                                <div class="p-2.5 rounded-3 bg-light border text-center">
-                                    <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">Wholesale Cost (CP)</span>
-                                    <span class="fw-bold text-dark fs-6">₹{{ number_format($product->cost_price ?? $product->price, 2) }}</span>
+                        @if($product->seller)
+                            @php
+                                $sellerCommShow = $product->seller->getEffectiveCommissionPercentage();
+                                $estCommShow = round(($product->price * $sellerCommShow) / 100, 2);
+                            @endphp
+                            <div class="alert alert-info border-0 bg-info bg-opacity-10 p-2.5 mb-3 small">
+                                <i class="bi bi-shop me-1 text-primary"></i>
+                                Marketplace Seller: <strong>{{ $product->seller->shop_name }}</strong> ({{ $sellerCommShow }}% Commission)
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <div class="p-2.5 rounded-3 bg-light border text-center">
+                                        <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">M.R.P.</span>
+                                        <span class="fw-bold text-muted fs-6 text-decoration-line-through">₹{{ number_format($product->mrp ?? $product->price, 2) }}</span>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="p-2.5 rounded-3 bg-light border text-center">
+                                        <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">Seller Selling Price</span>
+                                        <span class="fw-bold text-success fs-6">₹{{ number_format($product->price, 2) }}</span>
+                                    </div>
                                 </div>
                             </div>
-                            <div class="col-6">
-                                <div class="p-2.5 rounded-3 bg-light border text-center">
-                                    <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">M.R.P. (Package)</span>
-                                    <span class="fw-bold text-muted fs-6 text-decoration-line-through">₹{{ number_format($product->mrp ?? ($product->price * 1.5), 2) }}</span>
+                            <div class="p-3 rounded-3 border bg-success bg-opacity-10">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="small fw-semibold text-dark" style="font-size: 0.78rem;">ShopCalm Commission ({{ $sellerCommShow }}%):</span>
+                                    <span class="fw-bold text-success fs-6">₹{{ number_format($estCommShow, 2) }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="small fw-semibold text-muted" style="font-size: 0.75rem;">Seller Payout Per Unit:</span>
+                                    <span class="fw-bold text-dark small">₹{{ number_format($product->price - $estCommShow, 2) }}</span>
                                 </div>
                             </div>
-                        </div>
+                        @else
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label fw-bold text-dark small">Cost Price (CP) (₹) <span class="text-danger">*</span></label>
+                                    <input type="number" name="cost_price" step="0.01" min="0.01" class="form-control fw-bold" value="{{ old('cost_price', $product->cost_price) }}" required>
+                                </div>
+                                <div class="col-6">
+                                    <div class="p-2.5 rounded-3 bg-light border text-center h-100 d-flex flex-column justify-content-center">
+                                        <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">M.R.P. (Package)</span>
+                                        <span class="fw-bold text-muted fs-6 text-decoration-line-through">₹{{ number_format($product->mrp ?? ($product->price * 1.5), 2) }}</span>
+                                    </div>
+                                </div>
+                            </div>
 
-                        <div class="mb-3">
-                            <label class="form-label fw-bold text-dark small">ShopCalm Storefront Selling Price (₹) <span class="text-danger">*</span></label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-white fw-bold">₹</span>
-                                <input type="number" name="price" step="0.01" min="0" 
-                                    class="form-control form-control-lg fw-bold text-success border-success" 
-                                    id="show_approve_price_input"
-                                    data-cost="{{ $product->cost_price ?? $product->price }}"
-                                    data-mrp="{{ $product->mrp ?? ($product->price * 1.5) }}"
-                                    value="{{ old('price', $product->price > 0 ? $product->price : ($product->cost_price ?? 0)) }}" 
-                                    required>
+                            <div class="mb-3">
+                                <label class="form-label fw-bold text-dark small">ShopCalm Storefront Selling Price (₹) <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white fw-bold">₹</span>
+                                    <input type="number" name="price" step="0.01" min="0" 
+                                        class="form-control form-control-lg fw-bold text-success border-success" 
+                                        id="show_approve_price_input"
+                                        data-cost="{{ $product->cost_price ?? $product->price }}"
+                                        data-mrp="{{ $product->mrp ?? ($product->price * 1.5) }}"
+                                        value="{{ old('price', $product->price > 0 ? $product->price : ($product->cost_price ?? 0)) }}" 
+                                        required>
+                                </div>
+                                <div class="form-text text-muted" style="font-size: 0.75rem;">This is the active price customers will pay on ShopCalm.</div>
                             </div>
-                            <div class="form-text text-muted" style="font-size: 0.75rem;">This is the active price customers will pay on ShopCalm.</div>
-                        </div>
 
-                        {{-- Live Margin & Discount Preview Box --}}
-                        <div class="p-3 rounded-3 border bg-success bg-opacity-10">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <span class="small fw-semibold text-dark" style="font-size: 0.78rem;">Platform Gross Margin:</span>
-                                <span class="fw-bold text-success fs-6" id="show_margin_amount">--</span>
+                            {{-- Live Margin & Discount Preview Box --}}
+                            <div class="p-3 rounded-3 border bg-success bg-opacity-10">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="small fw-semibold text-dark" style="font-size: 0.78rem;">Platform Gross Margin:</span>
+                                    <span class="fw-bold text-success fs-6" id="show_margin_amount">--</span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="small fw-semibold text-muted" style="font-size: 0.75rem;">Customer Discount vs M.R.P.:</span>
+                                    <span class="fw-bold text-primary small" id="show_discount_rate">--</span>
+                                </div>
                             </div>
-                            <div class="d-flex justify-content-between align-items-center">
-                                <span class="small fw-semibold text-muted" style="font-size: 0.75rem;">Customer Discount vs M.R.P.:</span>
-                                <span class="fw-bold text-primary small" id="show_discount_rate">--</span>
-                            </div>
-                        </div>
+                        @endif
                     </div>
                     <div class="modal-footer bg-light px-4 py-2.5 d-flex justify-content-between">
                         <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-1.5" data-bs-dismiss="modal" style="font-size: 0.82rem;">Cancel</button>
@@ -166,7 +199,7 @@
             <div>
                 <h5 class="fw-bold mb-1 text-danger">Product Rejected</h5>
                 <p class="mb-0 text-dark small">
-                    <strong>Reason:</strong> {{ $product->active_rejection_reason ?? $product->rejection_reason ?? 'Awaiting corrections from Product Manager.' }}
+                    <strong>Reason:</strong> {{ $product->active_rejection_reason ?? $product->rejection_reason ?? 'Awaiting corrections from seller.' }}
                 </p>
             </div>
         </div>

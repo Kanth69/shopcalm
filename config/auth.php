@@ -42,10 +42,6 @@ return [
             'driver' => 'session',
             'provider' => 'admins',
         ],
-        'product_manager' => [
-            'driver' => 'session',
-            'provider' => 'product_managers',
-        ],
         'order_manager' => [
             'driver' => 'session',
             'provider' => 'order_managers',
@@ -95,10 +91,6 @@ return [
             'model'  => env('AUTH_MODEL', User::class),
         ],
         'admins' => [
-            'driver' => 'eloquent',
-            'model'  => env('AUTH_MODEL', User::class),
-        ],
-        'product_managers' => [
             'driver' => 'eloquent',
             'model'  => env('AUTH_MODEL', User::class),
         ],

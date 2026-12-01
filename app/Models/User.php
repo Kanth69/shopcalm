@@ -104,11 +104,6 @@ class User extends Authenticatable
         return in_array((int) $this->role_id, [self::ROLE_SUPER_ADMIN, self::ROLE_ADMIN]);
     }
 
-    public function isProductManager(): bool
-    {
-        return (int) $this->role_id === self::ROLE_PRODUCT_MANAGER;
-    }
-
     public function isOrderManager(): bool
     {
         return (int) $this->role_id === self::ROLE_ORDER_MANAGER;
@@ -139,7 +134,6 @@ class User extends Authenticatable
         return in_array((int) $this->role_id, [
             self::ROLE_SUPER_ADMIN,
             self::ROLE_ADMIN,
-            self::ROLE_PRODUCT_MANAGER,
             self::ROLE_ORDER_MANAGER,
             self::ROLE_SUPPORT,
             self::ROLE_DELIVERY_PARTNER,
@@ -150,11 +144,6 @@ class User extends Authenticatable
     public function canAccessMarketingPortal(): bool
     {
         return in_array((int) $this->role_id, [self::ROLE_SUPER_ADMIN, self::ROLE_MARKETING]);
-    }
-
-    public function canAccessProductManagerPortal(): bool
-    {
-        return in_array((int) $this->role_id, [self::ROLE_SUPER_ADMIN, self::ROLE_PRODUCT_MANAGER]);
     }
 
     public function canAccessOrderManagerPortal(): bool
@@ -180,14 +169,14 @@ class User extends Authenticatable
     public function getRoleNameAttribute(): string
     {
         return match((int) $this->role_id) {
-            self::ROLE_SUPER_ADMIN     => 'Super Admin',
-            self::ROLE_ADMIN           => 'Admin',
-            self::ROLE_PRODUCT_MANAGER => 'Product Manager',
-            self::ROLE_ORDER_MANAGER   => 'Order Manager',
-            self::ROLE_SUPPORT         => 'Customer Support',
+            self::ROLE_SUPER_ADMIN      => 'Super Admin',
+            self::ROLE_ADMIN            => 'Admin',
+            self::ROLE_ORDER_MANAGER    => 'Order Manager',
+            self::ROLE_SUPPORT          => 'Customer Support',
             self::ROLE_DELIVERY_PARTNER => 'Delivery Partner',
-            self::ROLE_MARKETING       => 'Marketing Manager',
-            default                    => 'Customer',
+            self::ROLE_MARKETING        => 'Marketing Manager',
+            self::ROLE_SELLER           => 'Seller',
+            default                     => 'Customer',
         };
     }
 

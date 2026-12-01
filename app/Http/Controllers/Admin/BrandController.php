@@ -19,8 +19,8 @@ class BrandController extends Controller
     private function checkSuperAdmin(): void
     {
         $user = auth('admin')->user() ?? auth()->user();
-        if (!$user || !$user->isSuperAdmin()) {
-            abort(403, 'Unauthorized access. Only Super Admin has master permission to manage brands directly in Admin panel.');
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Unauthorized access. Only Admin or Super Admin can manage brands.');
         }
     }
 

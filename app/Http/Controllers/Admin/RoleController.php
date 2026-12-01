@@ -16,10 +16,10 @@ class RoleController extends Controller
         $admins = User::whereIn('role_id', [
             User::ROLE_SUPER_ADMIN, 
             User::ROLE_ADMIN, 
-            User::ROLE_PRODUCT_MANAGER, 
             User::ROLE_ORDER_MANAGER, 
             User::ROLE_SUPPORT,
             User::ROLE_DELIVERY_PARTNER,
+            User::ROLE_MARKETING,
         ])->where('status', '!=', 'Deleted')->latest()->get();
         return view('admin.roles.index', compact('admins'));
     }
@@ -42,10 +42,10 @@ class RoleController extends Controller
             'role_id' => 'required|in:' . implode(',', [
                 User::ROLE_SUPER_ADMIN, 
                 User::ROLE_ADMIN, 
-                User::ROLE_PRODUCT_MANAGER, 
                 User::ROLE_ORDER_MANAGER, 
                 User::ROLE_SUPPORT,
                 User::ROLE_DELIVERY_PARTNER,
+                User::ROLE_MARKETING,
             ]),
         ]);
 
@@ -80,10 +80,10 @@ class RoleController extends Controller
             'role_id' => 'required|in:' . implode(',', [
                 User::ROLE_SUPER_ADMIN, 
                 User::ROLE_ADMIN, 
-                User::ROLE_PRODUCT_MANAGER, 
                 User::ROLE_ORDER_MANAGER, 
                 User::ROLE_SUPPORT,
                 User::ROLE_DELIVERY_PARTNER,
+                User::ROLE_MARKETING,
             ]),
             'status' => 'nullable|in:Active,Blocked',
             'password' => ['nullable', 'confirmed', Password::min(6)],

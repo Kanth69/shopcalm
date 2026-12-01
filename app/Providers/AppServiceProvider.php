@@ -47,11 +47,6 @@ class AppServiceProvider extends ServiceProvider
             return $user && $user->isAdmin();
         });
 
-        Gate::define('access-product-manager', function (?User $user = null) {
-            $user = $user ?? auth('product_manager')->user() ?? auth('admin')->user() ?? auth()->user();
-            return $user && $user->canAccessProductManagerPortal();
-        });
-
         Gate::define('access-order-manager', function (?User $user = null) {
             $user = $user ?? auth('order_manager')->user() ?? auth('admin')->user() ?? auth()->user();
             return $user && $user->canAccessOrderManagerPortal();
@@ -119,21 +114,6 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $view->with($customerViewShared);
-        });
-
-        // View composer for Product Manager portal alerts & badges
-        View::composer('product-manager.*', function ($view) {
-            $pmPendingApprovals = \App\Models\Product::where('status', 'Pending_Approval')->count();
-            $pmRejectedProducts = \App\Models\Product::where('status', 'Rejected')->count();
-            $pmLowStockCount    = \App\Models\Product::where('stock', '<=', 10)->count();
-            $pmPendingReviews   = \App\Models\ProductReview::where('status', 'Pending')->count();
-
-            $view->with([
-                'pmPendingApprovals' => $pmPendingApprovals,
-                'pmRejectedProducts' => $pmRejectedProducts,
-                'pmLowStockCount'    => $pmLowStockCount,
-                'pmPendingReviews'   => $pmPendingReviews,
-            ]);
         });
     }
 }

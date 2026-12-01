@@ -80,7 +80,7 @@
                         <i class="bi bi-currency-rupee text-primary me-2"></i>2. Pricing, Margin & Replacement Policy
                     </h6>
                     <span class="badge bg-light text-dark border fw-normal px-2.5 py-1" style="font-size:0.75rem;">
-                        <i class="bi bi-shield-lock me-1 text-primary"></i> Super Admin Master Pricing
+                        <i class="bi bi-shield-lock me-1 text-primary"></i> Admin Pricing & Margin
                     </span>
                 </div>
                 <div class="card-body p-4">
@@ -106,12 +106,12 @@
                         </div>
 
                         <div class="col-md-3">
-                            <label class="form-label fw-bold text-dark small">Wholesale Cost Price (CP)</label>
+                            <label class="form-label fw-bold text-dark small">Purchase Cost Price (CP) @if(!$product->seller_id)<span class="text-danger">*</span>@endif</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light text-muted">₹</span>
-                                <input type="number" name="cost_price" id="admin_input_cost" step="0.01" min="0" class="form-control @error('cost_price') is-invalid @enderror" value="{{ old('cost_price', $product->cost_price) }}" placeholder="e.g. 250.00" oninput="calculateAdminMarginPreview()">
+                                <input type="number" name="cost_price" id="admin_input_cost" step="0.01" min="0" class="form-control @error('cost_price') is-invalid @enderror" value="{{ old('cost_price', $product->cost_price) }}" {{ !$product->seller_id ? 'required' : '' }} placeholder="e.g. 250.00" oninput="calculateAdminMarginPreview()">
                             </div>
-                            <div class="form-text text-muted" style="font-size: 0.72rem;">Vendor supply / procurement rate (internal only).</div>
+                            <div class="form-text text-muted" style="font-size: 0.72rem;">{{ $product->seller_id ? 'Marketplace seller item (commission model).' : 'ShopCalm purchase rate (internal only).' }}</div>
                             @error('cost_price') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                         </div>
 
@@ -330,7 +330,7 @@
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
                 <div class="card-header bg-white py-3 border-bottom">
                     <h6 class="mb-0 fw-bold text-dark">
-                        <i class="bi bi-truck text-primary me-2"></i>4. iThink Logistics & GST Tax Settings
+                        <i class="bi bi-truck text-primary me-2"></i>4. Package Dimensions & GST Tax Settings
                     </h6>
                 </div>
                 <div class="card-body p-4">
@@ -370,7 +370,7 @@
 
                         <div class="col-md-6 mt-3">
                             <label class="form-label fw-bold text-dark small">HSN Code (GST Invoice)</label>
-                            <input type="text" name="hsn_code" class="form-control form-control-sm fw-bold" value="{{ old('hsn_code', $product->hsn_code ?? '8518') }}" placeholder="e.g. 8518 / 6109">
+                            <input type="text" name="hsn_code" class="form-control form-control-sm fw-bold" value="{{ old('hsn_code', $product->hsn_code) }}" placeholder="e.g. 6109 / 0801 / 8518">
                             <div class="form-text text-muted" style="font-size: 0.7rem;">Harmonized System Nomenclature code</div>
                         </div>
 

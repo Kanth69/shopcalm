@@ -99,7 +99,10 @@ $registerStaffRoutes = function () {
 
         Route::delete('products/gallery/{id}', [ProductController::class, 'deleteGalleryImage'])->name('products.gallery.destroy');
 
-        Route::get('reviews', fn() => redirect()->route('product-manager.reviews.index'))->name('reviews.index');
+        Route::get('reviews', [\App\Http\Controllers\Admin\ReviewController::class, 'index'])->name('reviews.index');
+        Route::patch('reviews/{review}', [\App\Http\Controllers\Admin\ReviewController::class, 'update'])->name('reviews.update');
+        Route::delete('reviews/{review}', [\App\Http\Controllers\Admin\ReviewController::class, 'destroy'])->name('reviews.destroy');
+        Route::post('reviews/bulk-action', [\App\Http\Controllers\Admin\ReviewController::class, 'bulkAction'])->name('reviews.bulk-action');
 
         // Subscribers Redirect to Support Portal
         Route::get('subscribers', fn() => redirect()->route('support.subscribers.index'))->name('subscribers.index');
@@ -166,57 +169,6 @@ $registerStaffRoutes = function () {
             Route::post('/send', [\App\Http\Controllers\Admin\AppNotificationController::class, 'send'])->name('send');
             Route::post('/{notification}/approve', [\App\Http\Controllers\Admin\AppNotificationController::class, 'approve'])->name('approve');
             Route::post('/{notification}/reject', [\App\Http\Controllers\Admin\AppNotificationController::class, 'reject'])->name('reject');
-        });
-    });
-
-    // Dedicated Product Manager Portal Routes
-    Route::prefix('product-manager')->name('product-manager.')->group(function () {
-        Route::middleware('guest.admin:product_manager')->group(function () {
-            Route::get('login', [\App\Http\Controllers\ProductManager\AuthController::class, 'create'])->name('login');
-            Route::post('login', [\App\Http\Controllers\ProductManager\AuthController::class, 'store']);
-        });
-
-        Route::post('logout', [\App\Http\Controllers\ProductManager\AuthController::class, 'destroy'])->name('logout');
-
-        Route::middleware(['product.manager'])->group(function () {
-            Route::get('/', [\App\Http\Controllers\ProductManager\DashboardController::class, 'index']);
-            Route::get('dashboard', [\App\Http\Controllers\ProductManager\DashboardController::class, 'index'])->name('dashboard');
-
-            // Products
-            Route::get('products/pending', [\App\Http\Controllers\ProductManager\ProductController::class, 'pending'])->name('products.pending');
-            Route::get('products/rejected', [\App\Http\Controllers\ProductManager\ProductController::class, 'rejected'])->name('products.rejected');
-            Route::post('products/{product}/approve', [\App\Http\Controllers\ProductManager\ProductController::class, 'approve'])->name('products.approve');
-            Route::post('products/{product}/reject', [\App\Http\Controllers\ProductManager\ProductController::class, 'reject'])->name('products.reject');
-            Route::post('products/{product}/resubmit', [\App\Http\Controllers\ProductManager\ProductController::class, 'resubmit'])->name('products.resubmit');
-            Route::post('products/{product}/toggle-status', [\App\Http\Controllers\ProductManager\ProductController::class, 'toggleStatus'])->name('products.toggle-status');
-            Route::delete('products/gallery/{id}', [\App\Http\Controllers\ProductManager\ProductController::class, 'deleteGalleryImage'])->name('products.gallery.destroy');
-            Route::resource('products', \App\Http\Controllers\ProductManager\ProductController::class)->except(['destroy']);
-
-            // Categories
-            Route::resource('categories', \App\Http\Controllers\ProductManager\CategoryController::class)->except(['destroy', 'show']);
-
-            // Brands
-            Route::resource('brands', \App\Http\Controllers\ProductManager\BrandController::class)->except(['destroy', 'show']);
-
-            // Inventory / Stock
-            Route::get('stock', [\App\Http\Controllers\ProductManager\StockController::class, 'dashboard'])->name('stock.dashboard');
-            Route::get('stock/form/{product}/{action}', [\App\Http\Controllers\ProductManager\StockController::class, 'stockForm'])->name('stock.form');
-            Route::post('stock/add/{product}', [\App\Http\Controllers\ProductManager\StockController::class, 'addStock'])->name('stock.add');
-            Route::post('stock/reduce/{product}', [\App\Http\Controllers\ProductManager\StockController::class, 'reduceStock'])->name('stock.reduce');
-            Route::post('stock/adjust/{product}', [\App\Http\Controllers\ProductManager\StockController::class, 'adjustStock'])->name('stock.adjust');
-            Route::get('stock/history', [\App\Http\Controllers\ProductManager\StockController::class, 'history'])->name('stock.history');
-
-            // Product Reviews Moderation
-            Route::get('reviews', [\App\Http\Controllers\ProductManager\ReviewController::class, 'index'])->name('reviews.index');
-            Route::patch('reviews/{review}', [\App\Http\Controllers\ProductManager\ReviewController::class, 'update'])->name('reviews.update');
-            Route::delete('reviews/{review}', [\App\Http\Controllers\ProductManager\ReviewController::class, 'destroy'])->name('reviews.destroy');
-            Route::post('reviews/bulk-action', [\App\Http\Controllers\ProductManager\ReviewController::class, 'bulkAction'])->name('reviews.bulk-action');
-
-            // Inventory & Product Reports
-            Route::get('reports', [\App\Http\Controllers\ProductManager\ReportController::class, 'index'])->name('reports.index');
-
-            // Live Alerts Poller Heartbeat (Product rejection alerts)
-            Route::get('live-alerts', [\App\Http\Controllers\StaffNotificationController::class, 'liveOrders'])->name('live-alerts');
         });
     });
 

@@ -24,8 +24,8 @@ class StockManagementController extends Controller
     private function checkSuperAdmin(): void
     {
         $user = Auth::guard('admin')->user() ?? Auth::user();
-        if (!$user || !$user->isSuperAdmin()) {
-            abort(403, 'Unauthorized access. Only Super Admin has permission to manage Stock & Inventory.');
+        if (!$user || !$user->isAdmin()) {
+            abort(403, 'Unauthorized access. Only Admin or Super Admin has permission to manage Stock & Inventory.');
         }
     }
 

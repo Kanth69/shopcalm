@@ -538,18 +538,17 @@
                 @endphp
 
                 <li class="nav-header">Catalog & Approvals</li>
-                @if($isSuperAdminUser)
                 <li class="nav-item">
-                    <a class="nav-link has-submenu {{ request()->routeIs('admin.products.*') || request()->routeIs('admin.categories.*') || request()->routeIs('admin.brands.*') ? '' : 'collapsed' }}"
+                    <a class="nav-link has-submenu {{ request()->routeIs('admin.products.*') || request()->routeIs('admin.categories.*') || request()->routeIs('admin.brands.*') || request()->routeIs('admin.reviews.*') ? '' : 'collapsed' }}"
                        data-bs-toggle="collapse" href="#catalogSubmenu" role="button"
-                       aria-expanded="{{ request()->routeIs('admin.products.*') || request()->routeIs('admin.categories.*') || request()->routeIs('admin.brands.*') ? 'true' : 'false' }}">
+                       aria-expanded="{{ request()->routeIs('admin.products.*') || request()->routeIs('admin.categories.*') || request()->routeIs('admin.brands.*') || request()->routeIs('admin.reviews.*') ? 'true' : 'false' }}">
                         <i class="bi bi-grid"></i>
                         <span class="nav-label">Catalog</span>
                         @if($globalPendingProductsCount > 0)
                             <span class="badge bg-danger rounded-pill nav-badge">{{ $globalPendingProductsCount }}</span>
                         @endif
                     </a>
-                    <div class="collapse {{ request()->routeIs('admin.products.*') || request()->routeIs('admin.categories.*') || request()->routeIs('admin.brands.*') ? 'show' : '' }}" id="catalogSubmenu">
+                    <div class="collapse {{ request()->routeIs('admin.products.*') || request()->routeIs('admin.categories.*') || request()->routeIs('admin.brands.*') || request()->routeIs('admin.reviews.*') ? 'show' : '' }}" id="catalogSubmenu">
                         <ul class="nav flex-column submenu">
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('admin.products.*') ? 'active' : '' }}" href="{{ route('admin.products.index') }}">
@@ -564,6 +563,9 @@
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('admin.brands.*') ? 'active' : '' }}" href="{{ route('admin.brands.index') }}">Brands</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('admin.reviews.*') ? 'active' : '' }}" href="{{ route('admin.reviews.index') }}">Product Reviews</a>
                             </li>
                         </ul>
                     </div>
@@ -592,17 +594,6 @@
                         </ul>
                     </div>
                 </li>
-                @else
-                <li class="nav-item">
-                    <a class="nav-link {{ request()->routeIs('admin.products.*') ? 'active' : '' }}" href="{{ route('admin.products.index') }}">
-                        <i class="bi bi-check2-circle text-primary"></i>
-                        <span>Product Approvals</span>
-                        @if($globalPendingProductsCount > 0)
-                            <span class="badge bg-warning text-dark rounded-pill ms-auto" style="font-size: 0.65rem; padding: 0.2em 0.55em;">{{ $globalPendingProductsCount }} Pending</span>
-                        @endif
-                    </a>
-                </li>
-                @endif
 
                 <li class="nav-header">Marketplace Partners</li>
                 <li class="nav-item">
@@ -743,17 +734,17 @@
                 @if($isSuperAdminUser)
                 <li class="nav-header">All Portals</li>
                 <li class="nav-item">
-                    <a class="nav-link has-submenu {{ request()->routeIs('product-manager.*') || request()->routeIs('order-manager.*') || request()->routeIs('support.*') || request()->routeIs('marketing.*') || request()->routeIs('delivery.*') ? '' : 'collapsed' }}"
+                    <a class="nav-link has-submenu {{ request()->routeIs('order-manager.*') || request()->routeIs('support.*') || request()->routeIs('marketing.*') || request()->routeIs('delivery.*') || request()->routeIs('seller.*') ? '' : 'collapsed' }}"
                        data-bs-toggle="collapse" href="#operationsSubmenu" role="button"
-                       aria-expanded="{{ request()->routeIs('product-manager.*') || request()->routeIs('order-manager.*') || request()->routeIs('support.*') || request()->routeIs('marketing.*') || request()->routeIs('delivery.*') ? 'true' : 'false' }}">
+                       aria-expanded="{{ request()->routeIs('order-manager.*') || request()->routeIs('support.*') || request()->routeIs('marketing.*') || request()->routeIs('delivery.*') || request()->routeIs('seller.*') ? 'true' : 'false' }}">
                         <i class="bi bi-layers"></i>
                         <span class="nav-label">All Portals</span>
                     </a>
-                    <div class="collapse {{ request()->routeIs('product-manager.*') || request()->routeIs('order-manager.*') || request()->routeIs('support.*') || request()->routeIs('marketing.*') || request()->routeIs('delivery.*') ? 'show' : '' }}" id="operationsSubmenu">
+                    <div class="collapse {{ request()->routeIs('order-manager.*') || request()->routeIs('support.*') || request()->routeIs('marketing.*') || request()->routeIs('delivery.*') || request()->routeIs('seller.*') ? 'show' : '' }}" id="operationsSubmenu">
                         <ul class="nav flex-column submenu">
                             <li class="nav-item">
-                                <a class="nav-link d-flex align-items-center justify-content-between" href="{{ route('product-manager.dashboard') }}" target="_blank">
-                                    <span><i class="bi bi-box-seam me-2 text-primary"></i> Product Manager</span>
+                                <a class="nav-link d-flex align-items-center justify-content-between" href="{{ route('seller.login') }}" target="_blank">
+                                    <span><i class="bi bi-shop me-2 text-success"></i> Seller Portal</span>
                                     <i class="bi bi-box-arrow-up-right small text-white-50"></i>
                                 </a>
                             </li>
@@ -914,7 +905,7 @@
                                                     {{ $pendProd->name }}
                                                 </a>
                                                 <div class="text-muted" style="font-size: 0.68rem;">
-                                                    By: {{ $pendProd->submitter->name ?? 'Product Manager' }} &bull; {{ $pendProd->created_at->diffForHumans() }}
+                                                    By: {{ $pendProd->seller ? $pendProd->seller->shop_name : ($pendProd->submitter->name ?? 'ShopCalm') }} &bull; {{ $pendProd->created_at->diffForHumans() }}
                                                 </div>
                                             </div>
                                         </div>

@@ -21,16 +21,6 @@ class AdminMiddleware
 
         $user = Auth::guard('admin')->user();
 
-        // If Product Manager attempts to access Admin Console, logout from admin guard and redirect to PM portal
-        if ($user->isProductManager()) {
-            Auth::guard('admin')->logout();
-            return redirect()->route('product-manager.dashboard')->with('toast', [
-                'type' => 'info',
-                'title' => 'Product Manager Portal',
-                'message' => 'Redirected to your designated Product Manager dashboard.'
-            ]);
-        }
-
         // If Order Manager attempts to access Admin Console, logout from admin guard and redirect to OM portal
         if ($user->isOrderManager()) {
             Auth::guard('admin')->logout();

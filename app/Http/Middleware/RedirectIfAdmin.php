@@ -14,10 +14,6 @@ class RedirectIfAdmin
      */
     public function handle(Request $request, Closure $next, ?string $guard = null): Response
     {
-        if ($guard === 'product_manager' && Auth::guard('product_manager')->check()) {
-            return redirect()->route('product-manager.dashboard');
-        }
-
         if ($guard === 'order_manager' && Auth::guard('order_manager')->check()) {
             return redirect()->route('order-manager.dashboard');
         }

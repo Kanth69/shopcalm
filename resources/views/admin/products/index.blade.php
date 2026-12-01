@@ -8,15 +8,9 @@
 @endsection
 
 @section('actions')
-    @php
-        $currentAdminUser = auth('admin')->user() ?? auth()->user();
-        $isSuperAdmin = $currentAdminUser && $currentAdminUser->isSuperAdmin();
-    @endphp
-    @if($isSuperAdmin)
     <a href="{{ route('admin.products.create') }}" class="btn btn-primary fw-semibold px-3" style="border-radius: 10px; font-size:0.875rem;">
         <i class="bi bi-plus-lg me-1"></i> Add Product
     </a>
-    @endif
 @endsection
 
 @push('styles')
@@ -81,7 +75,7 @@
                     {{ $pendingCount }} {{ Str::plural('Product Submission', $pendingCount) }} Awaiting Your Review & Approval
                 </h6>
                 <p class="mb-0 text-muted small" style="font-size: 0.78rem;">
-                    Product Managers have submitted new or revised products for live catalog publication.
+                    Marketplace sellers have submitted new or revised products for quality review and storefront publication.
                 </p>
             </div>
         </div>
@@ -163,12 +157,12 @@
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <select name="submitted_by" class="form-select" style="border-radius: 10px; border-color: #cbd5e1; font-size: 0.85rem;" onchange="this.form.submit()">
+                    <select name="seller_filter" class="form-select" style="border-radius: 10px; border-color: #cbd5e1; font-size: 0.85rem;" onchange="this.form.submit()">
                         <option value="">All Product Owners</option>
-                        <option value="in_house" {{ request('submitted_by') == 'in_house' ? 'selected' : '' }}>ShopCalm (In-House)</option>
-                        @if(isset($vendors))
-                            @foreach($vendors as $v)
-                                <option value="{{ $v->id }}" {{ request('submitted_by') == $v->id ? 'selected' : '' }}>Vendor: {{ $v->name }}</option>
+                        <option value="in_house" {{ request('seller_filter') == 'in_house' ? 'selected' : '' }}>ShopCalm (In-House 1P)</option>
+                        @if(isset($sellers))
+                            @foreach($sellers as $sel)
+                                <option value="{{ $sel->id }}" {{ request('seller_filter') == $sel->id ? 'selected' : '' }}>Seller: {{ $sel->shop_name }}</option>
                             @endforeach
                         @endif
                     </select>
@@ -247,13 +241,13 @@
                             <div style="font-size:0.72rem; color:#94a3b8;">{{ $product->brand->name ?? '—' }}</div>
                         </td>
                         <td>
-                            @if(!$product->submitted_by || optional($product->submitter)->role_id != \App\Models\User::ROLE_PRODUCT_MANAGER)
-                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
-                                    <i class="bi bi-shield-check me-1"></i> ShopCalm In-House
+                            @if($product->seller)
+                                <span class="badge bg-info bg-opacity-10 text-dark border border-info border-opacity-25 rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
+                                    <i class="bi bi-shop me-1 text-primary"></i> Seller: {{ Str::limit($product->seller->shop_name, 18) }}
                                 </span>
                             @else
-                                <span class="badge bg-info bg-opacity-10 text-dark border border-info border-opacity-25 rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
-                                    <i class="bi bi-person-badge me-1 text-primary"></i> Vendor: {{ Str::limit($product->submitter->name, 18) }}
+                                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
+                                    <i class="bi bi-shield-check me-1"></i> ShopCalm In-House
                                 </span>
                             @endif
                         </td>
@@ -368,47 +362,80 @@
                                                             </div>
                                                         </div>
 
-                                                        <div class="row g-2 mb-3">
-                                                            <div class="col-6">
-                                                                <div class="p-2.5 rounded-3 bg-light border text-center">
-                                                                    <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">Wholesale Cost (CP)</span>
-                                                                    <span class="fw-bold text-dark fs-6">₹{{ number_format($product->cost_price ?? $product->price, 2) }}</span>
-                                                                </div>
-                                                            </div>
-                                                            <div class="col-6">
-                                                                <div class="p-2.5 rounded-3 bg-light border text-center">
-                                                                    <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">M.R.P. (Package)</span>
-                                                                    <span class="fw-bold text-muted fs-6 text-decoration-line-through">₹{{ number_format($product->mrp ?? ($product->price * 1.5), 2) }}</span>
-                                                                </div>
-                                                            </div>
-                                                        </div>
+                                @if($product->seller)
+                                    @php
+                                        $sellerComm = $product->seller->getEffectiveCommissionPercentage();
+                                        $estCommAmt = round(($product->price * $sellerComm) / 100, 2);
+                                    @endphp
+                                    <div class="alert alert-info border-0 bg-info bg-opacity-10 p-2.5 mb-3 small">
+                                        <i class="bi bi-shop me-1 text-primary"></i>
+                                        Marketplace Seller: <strong>{{ $product->seller->shop_name }}</strong> ({{ $sellerComm }}% Commission)
+                                    </div>
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-6">
+                                            <div class="p-2.5 rounded-3 bg-light border text-center">
+                                                <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">M.R.P.</span>
+                                                <span class="fw-bold text-muted fs-6 text-decoration-line-through">₹{{ number_format($product->mrp ?? $product->price, 2) }}</span>
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="p-2.5 rounded-3 bg-light border text-center">
+                                                <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">Seller Price ({{ $sellerComm }}% Comm.)</span>
+                                                <span class="fw-bold text-success fs-6">₹{{ number_format($product->price, 2) }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="p-3 rounded-3 border bg-success bg-opacity-10 mb-2">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="small fw-semibold text-dark" style="font-size: 0.78rem;">ShopCalm Commission ({{ $sellerComm }}%):</span>
+                                            <span class="fw-bold text-success fs-6">₹{{ number_format($estCommAmt, 2) }}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="small fw-semibold text-muted" style="font-size: 0.75rem;">Seller Payout Per Unit:</span>
+                                            <span class="fw-bold text-dark small">₹{{ number_format($product->price - $estCommAmt, 2) }}</span>
+                                        </div>
+                                    </div>
+                                @else
+                                    <div class="row g-2 mb-3">
+                                        <div class="col-6">
+                                            <label class="form-label fw-bold text-dark small">Cost Price (CP) (₹) <span class="text-danger">*</span></label>
+                                            <input type="number" name="cost_price" step="0.01" min="0.01" class="form-control fw-bold" value="{{ old('cost_price', $product->cost_price) }}" required>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="p-2.5 rounded-3 bg-light border text-center h-100 d-flex flex-column justify-content-center">
+                                                <span class="d-block text-muted small fw-semibold" style="font-size: 0.72rem;">M.R.P. (Package)</span>
+                                                <span class="fw-bold text-muted fs-6 text-decoration-line-through">₹{{ number_format($product->mrp ?? ($product->price * 1.5), 2) }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
 
-                                                        <div class="mb-3">
-                                                            <label class="form-label fw-bold text-dark small">ShopCalm Storefront Selling Price (₹) <span class="text-danger">*</span></label>
-                                                            <div class="input-group">
-                                                                <span class="input-group-text bg-white fw-bold">₹</span>
-                                                                <input type="number" name="price" step="0.01" min="0" 
-                                                                    class="form-control form-control-lg fw-bold text-success border-success approve-price-input" 
-                                                                    data-product-id="{{ $product->id }}"
-                                                                    data-cost="{{ $product->cost_price ?? $product->price }}"
-                                                                    data-mrp="{{ $product->mrp ?? ($product->price * 1.5) }}"
-                                                                    value="{{ old('price', $product->price > 0 ? $product->price : ($product->cost_price ?? 0)) }}" 
-                                                                    required>
-                                                            </div>
-                                                            <div class="form-text text-muted" style="font-size: 0.75rem;">This is the active price customers will pay on ShopCalm.</div>
-                                                        </div>
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold text-dark small">ShopCalm Storefront Selling Price (₹) <span class="text-danger">*</span></label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-white fw-bold">₹</span>
+                                            <input type="number" name="price" step="0.01" min="0" 
+                                                class="form-control form-control-lg fw-bold text-success border-success approve-price-input" 
+                                                data-product-id="{{ $product->id }}"
+                                                data-cost="{{ $product->cost_price ?? $product->price }}"
+                                                data-mrp="{{ $product->mrp ?? ($product->price * 1.5) }}"
+                                                value="{{ old('price', $product->price > 0 ? $product->price : ($product->cost_price ?? 0)) }}" 
+                                                required>
+                                        </div>
+                                        <div class="form-text text-muted" style="font-size: 0.75rem;">This is the active price customers will pay on ShopCalm.</div>
+                                    </div>
 
-                                                        {{-- Live Margin & Discount Preview Box --}}
-                                                        <div class="p-3 rounded-3 border bg-success bg-opacity-10" id="margin_preview_{{ $product->id }}">
-                                                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                                                <span class="small fw-semibold text-dark" style="font-size: 0.78rem;">Platform Gross Margin:</span>
-                                                                <span class="fw-bold text-success fs-6" id="margin_amount_{{ $product->id }}">--</span>
-                                                            </div>
-                                                            <div class="d-flex justify-content-between align-items-center">
-                                                                <span class="small fw-semibold text-muted" style="font-size: 0.75rem;">Customer Discount vs M.R.P.:</span>
-                                                                <span class="fw-bold text-primary small" id="discount_rate_{{ $product->id }}">--</span>
-                                                            </div>
-                                                        </div>
+                                    {{-- Live Margin & Discount Preview Box --}}
+                                    <div class="p-3 rounded-3 border bg-success bg-opacity-10" id="margin_preview_{{ $product->id }}">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="small fw-semibold text-dark" style="font-size: 0.78rem;">Platform Gross Margin:</span>
+                                            <span class="fw-bold text-success fs-6" id="margin_amount_{{ $product->id }}">--</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="small fw-semibold text-muted" style="font-size: 0.75rem;">Customer Discount vs M.R.P.:</span>
+                                            <span class="fw-bold text-primary small" id="discount_rate_{{ $product->id }}">--</span>
+                                        </div>
+                                    </div>
+                                @endif
                                                     </div>
                                                     <div class="modal-footer bg-light px-4 py-2.5 d-flex justify-content-between">
                                                         <button type="button" class="btn btn-outline-secondary rounded-pill px-3 py-1.5" data-bs-dismiss="modal" style="font-size: 0.82rem;">Cancel</button>
@@ -425,11 +452,9 @@
                                 <a href="{{ route('admin.products.show', $product) }}" class="action-btn-circle action-btn-view" title="Inspect & Review">
                                     <i class="bi bi-eye-fill"></i>
                                 </a>
-                                @if($isSuperAdmin)
                                 <a href="{{ route('admin.products.edit', $product) }}" class="action-btn-circle action-btn-edit" title="Edit Product">
                                     <i class="bi bi-pencil-fill"></i>
                                 </a>
-                                @endif
                                 <button type="button" class="action-btn-circle action-btn-delete" 
                                     onclick="confirmDelete({{ $product->id }}, '{{ route('admin.products.destroy', $product) }}', this)" title="Delete Product">
                                     <i class="bi bi-trash3-fill"></i>

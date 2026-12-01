@@ -338,27 +338,6 @@
                 });
             }
 
-            // If product rejected by Admin (alert for Product Manager ONLY)
-            if (portal === 'product_manager' && data.has_new_rejected && data.new_rejected_products && data.new_rejected_products.length > 0) {
-                lastKnownRejectedId = data.latest_rejected_id;
-                playOrderChime();
-
-                data.new_rejected_products.forEach(prod => {
-                    if (window.Swal) {
-                        Swal.fire({
-                            toast: true,
-                            position: 'top-end',
-                            icon: 'error',
-                            title: `❌ Product Rejected by Admin!`,
-                            html: `<strong>${prod.name}</strong><br><small class="text-muted d-block my-1">${prod.rejection_reason}</small><a href="${prod.url}" class="btn btn-sm btn-danger rounded-pill px-3 py-1 mt-2 text-white fw-bold shadow-sm" style="font-size: 0.75rem; text-decoration: none;"><i class="bi bi-pencil me-1"></i> Edit & Fix Product &rarr;</a>`,
-                            showConfirmButton: false,
-                            timer: 12000,
-                            timerProgressBar: true
-                        });
-                    }
-                });
-            }
-
             // If new delivery assigned (alert for Delivery Partner ONLY)
             if (portal === 'delivery' && data.has_new_assigned && data.new_assigned_orders && data.new_assigned_orders.length > 0) {
                 lastKnownAssignedId = data.latest_assigned_order_id;

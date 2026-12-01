@@ -78,7 +78,7 @@ class StaffNotificationController extends Controller
                     'id'               => $prod->id,
                     'name'             => $prod->name,
                     'sku'              => $prod->sku,
-                    'submitter'        => $prod->submitter->name ?? 'Product Manager',
+                    'submitter'        => $prod->seller ? $prod->seller->shop_name : ($prod->submitter->name ?? 'ShopCalm'),
                     'created_at_human' => $prod->created_at->diffForHumans(),
                     'image_url'        => $prod->main_image ? asset('storage/' . $prod->main_image) : null,
                     'url'              => route('admin.products.show', $prod),
@@ -86,24 +86,7 @@ class StaffNotificationController extends Controller
             }
         }
 
-        // 3. Real-time rejected product alerts for Product Manager ONLY
         $newRejectedProducts = [];
-        if ($portal === 'product_manager' && $sinceRejectedId > 0 && $maxRejectedId > $sinceRejectedId) {
-            $rawRejected = Product::where('status', 'Rejected')
-                ->where('id', '>', $sinceRejectedId)
-                ->orderBy('id', 'desc')
-                ->take(10)
-                ->get();
-
-            foreach ($rawRejected as $prod) {
-                $newRejectedProducts[] = [
-                    'id'               => $prod->id,
-                    'name'             => $prod->name,
-                    'rejection_reason' => $prod->active_rejection_reason ?? $prod->rejection_reason ?? 'Please revise specifications or media.',
-                    'url'              => route('product-manager.products.edit', $prod),
-                ];
-            }
-        }
 
         // 4. Real-time order assignment alerts for Delivery Partner ONLY
         $maxAssignedOrderId = 0;

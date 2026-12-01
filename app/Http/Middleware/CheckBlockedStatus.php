@@ -24,7 +24,7 @@ class CheckBlockedStatus
         }
 
         // 2. Check Session-based Web Guards
-        $guards = ['admin', 'product_manager', 'order_manager', 'support', 'delivery_partner', 'customer'];
+        $guards = ['admin', 'seller', 'order_manager', 'support', 'delivery_partner', 'marketing', 'customer'];
 
         foreach ($guards as $guard) {
             if (Auth::guard($guard)->check()) {
@@ -38,10 +38,11 @@ class CheckBlockedStatus
 
                     $loginRoute = match ($guard) {
                         'admin' => 'admin.login',
-                        'product_manager' => 'product-manager.login',
+                        'seller' => 'seller.login',
                         'order_manager' => 'order-manager.login',
                         'support' => 'support.login',
                         'delivery_partner' => 'delivery.login',
+                        'marketing' => 'marketing.login',
                         default => 'login',
                     };
 
