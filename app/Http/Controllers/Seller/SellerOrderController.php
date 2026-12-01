@@ -95,6 +95,47 @@ class SellerOrderController extends Controller
     }
 
     /**
+     * Resolve and authorize a seller-owned OrderFulfillment for printouts.
+     */
+    protected function loadOwnedFulfillment(OrderFulfillment $fulfillment): array
+    {
+        $profile = $this->getSellerProfile();
+        if ((int) $fulfillment->seller_id !== (int) $profile->id) {
+            abort(403, 'Unauthorized access to this shipment.');
+        }
+
+        $fulfillment->loadMissing(['order', 'items.product', 'rider']);
+        $order = $fulfillment->order;
+        $sellerItems = $fulfillment->items;
+        if ($sellerItems->isEmpty() && $order) {
+            $sellerItems = $order->items()
+                ->whereHas('product', fn($q) => $q->where('seller_id', $profile->id))
+                ->with('product')
+                ->get();
+        }
+
+        return [$profile, $order, $sellerItems];
+    }
+
+    /**
+     * Printable standalone Packing Slip for Seller sub-shipment.
+     */
+    public function packingSlip(OrderFulfillment $fulfillment): View
+    {
+        [$profile, $order, $sellerItems] = $this->loadOwnedFulfillment($fulfillment);
+        return view('seller.orders.packing-slip', compact('profile', 'order', 'fulfillment', 'sellerItems'));
+    }
+
+    /**
+     * Printable 4x6 Thermal Shipping Label with Sub-Order Barcode for Seller parcel.
+     */
+    public function shippingLabel(OrderFulfillment $fulfillment): View
+    {
+        [$profile, $order, $sellerItems] = $this->loadOwnedFulfillment($fulfillment);
+        return view('seller.orders.shipping-label', compact('profile', 'order', 'fulfillment', 'sellerItems'));
+    }
+
+    /**
      * Mark parcel as Packed & Ready for ShopCalm Rider Pickup.
      */
     public function markReadyForPickup(OrderFulfillment $fulfillment): RedirectResponse

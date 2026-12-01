@@ -365,6 +365,8 @@ $registerStaffRoutes = function () {
             Route::resource('products', \App\Http\Controllers\Seller\SellerProductController::class)->except(['show']);
             Route::resource('orders', \App\Http\Controllers\Seller\SellerOrderController::class)->only(['index', 'show']);
             Route::post('orders/{fulfillment}/ready-pickup', [\App\Http\Controllers\Seller\SellerOrderController::class, 'markReadyForPickup'])->name('orders.ready-pickup');
+            Route::get('orders/{fulfillment}/packing-slip', [\App\Http\Controllers\Seller\SellerOrderController::class, 'packingSlip'])->name('orders.packing-slip');
+            Route::get('orders/{fulfillment}/shipping-label', [\App\Http\Controllers\Seller\SellerOrderController::class, 'shippingLabel'])->name('orders.shipping-label');
             Route::get('replacements', [\App\Http\Controllers\Seller\SellerOrderController::class, 'replacements'])->name('replacements.index');
             Route::get('settlements', [\App\Http\Controllers\Seller\SellerOrderController::class, 'settlements'])->name('settlements.index');
         });

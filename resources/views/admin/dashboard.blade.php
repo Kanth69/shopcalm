@@ -8,6 +8,10 @@
 
 @section('content')
 
+@if(!($is_super_admin ?? true))
+    @include('admin.partials.manager_dashboard')
+@else
+
 {{-- Period Filter --}}
 <div class="d-flex align-items-center justify-content-between mb-4">
     <div>
@@ -308,8 +312,10 @@
     </div>
 </div>
 
+@endif
 @endsection
 
+@if($is_super_admin ?? true)
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
@@ -449,3 +455,4 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 @endpush
+@endif

@@ -3,8 +3,11 @@
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\OrderFulfillment;
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Models\SellerProfile;
+use App\Models\SellerSettlement;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -14,10 +17,16 @@ class AdminDashboardService
 {
     public function getDashboardData(Request $request, bool $statsOnly = false)
     {
+        $adminUser = auth('admin')->user() ?? auth()->user();
+        if ($adminUser && !$adminUser->isSuperAdmin()) {
+            return $this->getManagerDashboardData($adminUser, $statsOnly);
+        }
+
         $period = $request->input('period', 'last_7_days');
         [$startDate, $endDate] = $this->parseDateRange($period, $request);
 
         $data = [];
+        $data['is_super_admin'] = true;
 
         // Stats
         $data['stats'] = $this->getStats($startDate, $endDate);
@@ -38,6 +47,48 @@ class AdminDashboardService
         $data['pendingProducts'] = Product::with(['submitter', 'category'])->where('status', 'Pending_Approval')->latest()->take(6)->get();
 
         return $data;
+    }
+
+    /**
+     * Scoped Dashboard payload for Assigned Account Manager Admins (ROLE_ADMIN).
+     */
+    private function getManagerDashboardData(User $adminUser, bool $statsOnly = false): array
+    {
+        $sellerQuery = SellerProfile::visibleToAdmin($adminUser);
+        $productQuery = Product::whereHas('seller', fn($sq) => $sq->visibleToAdmin($adminUser));
+        $settlementQuery = SellerSettlement::whereHas('seller', fn($sq) => $sq->visibleToAdmin($adminUser));
+        $fulfillmentQuery = OrderFulfillment::whereHas('seller', fn($sq) => $sq->visibleToAdmin($adminUser));
+
+        $stats = [
+            'assigned_sellers'        => (clone $sellerQuery)->count(),
+            'approved_sellers'        => (clone $sellerQuery)->where('status', 'approved')->count(),
+            'kyc_verified_sellers'    => (clone $sellerQuery)->where('is_bank_verified', true)->count(),
+            'kyc_pending_sellers'     => (clone $sellerQuery)->where('status', 'approved')->where('is_bank_verified', false)->count(),
+            'total_products'          => (clone $productQuery)->count(),
+            'active_products'         => (clone $productQuery)->where('status', 'Active')->count(),
+            'pending_products'        => (clone $productQuery)->where('status', 'Pending_Approval')->count(),
+            'rejected_products'       => (clone $productQuery)->where('status', 'Rejected')->count(),
+            'low_stock_products'      => (clone $productQuery)->where('stock', '<=', 5)->count(),
+            'pending_return_window'   => (float) (clone $settlementQuery)->where('status', 'pending_return_window')->sum('net_payable'),
+            'ready_payout_amount'     => (float) (clone $settlementQuery)->where('status', 'ready_for_payout')->sum('net_payable'),
+            'paid_payout_amount'      => (float) (clone $settlementQuery)->where('status', 'paid')->sum('net_payable'),
+            'sub_shipments_total'     => (clone $fulfillmentQuery)->count(),
+            'sub_shipments_to_pack'   => (clone $fulfillmentQuery)->whereIn('seller_status', ['pending_pack', 'ready_for_pickup'])->count(),
+        ];
+
+        if ($statsOnly) {
+            return $stats;
+        }
+
+        return [
+            'is_super_admin'   => false,
+            'manager'          => $adminUser,
+            'stats'            => $stats,
+            'assignedSellers'  => (clone $sellerQuery)->with(['category'])->withCount('products')->latest()->take(10)->get(),
+            'pendingProducts'  => (clone $productQuery)->with(['seller', 'category', 'submitter'])->where('status', 'Pending_Approval')->latest()->take(8)->get(),
+            'lowStockProducts' => (clone $productQuery)->with(['seller'])->where('stock', '<=', 5)->orderBy('stock', 'asc')->take(8)->get(),
+            'recentSubOrders'  => (clone $fulfillmentQuery)->with(['order', 'seller'])->latest()->take(8)->get(),
+        ];
     }
 
     private function parseDateRange(string $period, Request $request): array

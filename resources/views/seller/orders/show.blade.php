@@ -27,9 +27,12 @@
                     <i class="bi bi-check-circle-fill"></i> Picked Up by Rider
                 </span>
             @endif
-            <button onclick="window.print()" class="btn btn-outline-dark btn-sm d-flex align-items-center gap-1">
-                <i class="bi bi-printer"></i> Print Packing Slip
-            </button>
+            <a href="{{ route('seller.orders.packing-slip', $fulfillment) }}" target="_blank" class="btn btn-outline-dark btn-sm d-flex align-items-center gap-1">
+                <i class="bi bi-printer"></i> Packing Slip
+            </a>
+            <a href="{{ route('seller.orders.shipping-label', $fulfillment) }}" target="_blank" class="btn btn-primary btn-sm d-flex align-items-center gap-1 fw-semibold">
+                <i class="bi bi-tag-fill"></i> Label (4x6)
+            </a>
         </div>
     </div>
 
