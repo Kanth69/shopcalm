@@ -73,7 +73,7 @@
                 </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1" onclick="openCheckoutAddressModal()" style="font-size: 0.8rem;">
                     <i class="bi bi-plus-lg"></i>
-                    <span>+ New Address</span>
+                    <span>New Address</span>
                 </button>
             </div>
         </div>

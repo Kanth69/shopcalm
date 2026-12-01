@@ -27,9 +27,10 @@
                     $itemTotal = $unitPrice * $item->quantity;
                     $itemThumb = $item->display_image ?? $item->product?->main_image;
                     $itemImage = $itemThumb ? (str_starts_with($itemThumb, 'http') ? $itemThumb : asset('storage/' . $itemThumb)) : null;
-                    $itemName  = $item->product->name ?? 'Product';
+                    $itemName   = $item->product->name ?? 'Product';
+                    $productUrl = ($item->product && $item->product->slug) ? route('product.show', $item->product->slug) : null;
                 @endphp
-                <div class="d-flex align-items-center gap-2.5 pb-2 border-bottom border-slate-100">
+                <{{ $productUrl ? 'a' : 'div' }} @if($productUrl) href="{{ $productUrl }}" @endif class="d-flex align-items-center gap-2.5 pb-2 border-bottom border-slate-100 text-decoration-none" style="color: inherit;">
                     <div class="rounded-3 border overflow-hidden flex-shrink-0 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px; background: #ffffff;">
                         @if($itemImage)
                             <img src="{{ $itemImage }}" alt="{{ $itemName }}" class="w-100 h-100 object-fit-contain" loading="lazy">
@@ -54,7 +55,7 @@
                             <span class="font-monospace text-dark fw-semibold">₹{{ number_format($itemTotal, 2) }}</span>
                         </div>
                     </div>
-                </div>
+                </{{ $productUrl ? 'a' : 'div' }}>
                 @endforeach
             </div>
         </div>
