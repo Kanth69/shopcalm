@@ -207,6 +207,7 @@ $registerStaffRoutes = function () {
             Route::get('replacements/live-poll', [\App\Http\Controllers\OrderManager\ReplacementController::class, 'livePoll'])->name('replacements.live-poll');
             Route::post('replacements/{replacement}/approve-and-assign', [\App\Http\Controllers\OrderManager\ReplacementController::class, 'approveAndAssign'])->name('replacements.approve-and-assign');
             Route::post('replacements/{replacement}/reject', [\App\Http\Controllers\OrderManager\ReplacementController::class, 'reject'])->name('replacements.reject');
+            Route::post('replacements/{replacement}/complete', [\App\Http\Controllers\OrderManager\ReplacementController::class, 'complete'])->name('replacements.complete');
 
             // Orders Lifecycle Management
             Route::get('orders', [\App\Http\Controllers\OrderManager\OrderController::class, 'index'])->name('orders.index');
@@ -364,6 +365,7 @@ $registerStaffRoutes = function () {
             Route::resource('products', \App\Http\Controllers\Seller\SellerProductController::class)->except(['show']);
             Route::resource('orders', \App\Http\Controllers\Seller\SellerOrderController::class)->only(['index', 'show']);
             Route::post('orders/{fulfillment}/ready-pickup', [\App\Http\Controllers\Seller\SellerOrderController::class, 'markReadyForPickup'])->name('orders.ready-pickup');
+            Route::get('replacements', [\App\Http\Controllers\Seller\SellerOrderController::class, 'replacements'])->name('replacements.index');
             Route::get('settlements', [\App\Http\Controllers\Seller\SellerOrderController::class, 'settlements'])->name('settlements.index');
         });
     });

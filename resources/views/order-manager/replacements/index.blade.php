@@ -158,6 +158,19 @@
                                     @if($rep->orderItem?->selected_option)
                                         <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">{{ $rep->orderItem->selected_option }}</span>
                                     @endif
+                                    @if($rep->product?->seller)
+                                        <div class="mt-1">
+                                            <span class="badge bg-info-subtle text-info" style="font-size: 0.68rem;">
+                                                Seller Pickup/Return: {{ $rep->product->seller->shop_name }}
+                                            </span>
+                                        </div>
+                                    @else
+                                        <div class="mt-1">
+                                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.68rem;">
+                                                ShopCalm 1P Hub
+                                            </span>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         </td>
@@ -220,6 +233,15 @@
                                 <button class="btn btn-outline-info btn-sm" onclick="openAssignModal({{ $rep->id }}, '{{ $rep->replacement_number }}', '{{ $rep->order?->order_number }}', '{{ $rep->rider_id }}', '{{ $rep->pickup_date?->format('Y-m-d') }}')">
                                     <i class="bi bi-pencil me-1"></i>Reschedule
                                 </button>
+                                <form action="{{ route('order-manager.replacements.complete', $rep) }}" method="POST" class="d-inline" onsubmit="return confirm('Mark this replacement exchange as completed?');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-success btn-sm ms-1">Complete</button>
+                                </form>
+                            @elseif($rep->status === 'picked_up')
+                                <form action="{{ route('order-manager.replacements.complete', $rep) }}" method="POST" class="d-inline" onsubmit="return confirm('Confirm fresh replacement piece delivered & complete claim?');">
+                                    @csrf
+                                    <button type="submit" class="btn btn-success btn-sm">Mark Completed</button>
+                                </form>
                             @elseif($rep->status === 'rejected')
                                 <span class="text-secondary small" title="{{ $rep->rejection_reason }}">{{ Str::limit($rep->rejection_reason, 25) }}</span>
                             @else

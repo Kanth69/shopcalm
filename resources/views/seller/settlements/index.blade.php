@@ -88,6 +88,10 @@
                                             <span class="badge bg-success bg-opacity-10 text-success px-2 py-1">Paid</span>
                                         @elseif($settle->status === 'ready_for_payout')
                                             <span class="badge bg-info bg-opacity-10 text-info px-2 py-1">Ready for Payout</span>
+                                        @elseif($settle->status === 'on_hold')
+                                            <span class="badge bg-danger bg-opacity-10 text-danger px-2 py-1">On Hold (Replacement)</span>
+                                        @elseif($settle->status === 'failed')
+                                            <span class="badge bg-secondary bg-opacity-10 text-secondary px-2 py-1">Voided (Cancelled)</span>
                                         @else
                                             <span class="badge bg-warning bg-opacity-10 text-dark px-2 py-1">Return Window</span>
                                         @endif

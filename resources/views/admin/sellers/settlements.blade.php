@@ -123,12 +123,16 @@
                                             <span class="badge bg-success bg-opacity-10 text-success px-2 py-1">Paid (UTR: {{ $settle->payout_reference_id }})</span>
                                         @elseif($settle->status === 'ready_for_payout')
                                             <span class="badge bg-info bg-opacity-10 text-info px-2 py-1">Ready for Payout</span>
+                                        @elseif($settle->status === 'on_hold')
+                                            <span class="badge bg-danger bg-opacity-10 text-danger px-2 py-1">On Hold (Replacement)</span>
+                                        @elseif($settle->status === 'failed')
+                                            <span class="badge bg-secondary bg-opacity-10 text-secondary px-2 py-1">Voided (Cancelled)</span>
                                         @else
                                             <span class="badge bg-warning bg-opacity-10 text-dark px-2 py-1">Return Window</span>
                                         @endif
                                     </td>
                                     <td class="text-end">
-                                        @if($settle->status !== 'paid')
+                                        @if(in_array($settle->status, ['pending_return_window', 'ready_for_payout']))
                                             @if($isSuperAdmin)
                                                 <button type="button" class="btn btn-sm btn-success py-1 px-2" data-bs-toggle="modal" data-bs-target="#payModal-{{ $settle->id }}">
                                                     <i class="bi bi-check2-circle me-1"></i> Mark Paid
@@ -167,6 +171,10 @@
                                                 </div>
                                             </div>
                                             @endif
+                                        @elseif($settle->status === 'on_hold')
+                                            <span class="text-danger small fw-semibold">Blocked (Dispute Open)</span>
+                                        @elseif($settle->status === 'failed')
+                                            <span class="text-muted small">Voided</span>
                                         @else
                                             <span class="text-muted small">{{ $settle->paid_at?->format('d M Y') }}</span>
                                         @endif

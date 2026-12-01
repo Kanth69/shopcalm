@@ -114,6 +114,23 @@ class OrderService
             // 1. Update the order
             $order->update(['status' => $newStatus]);
 
+            // 1.1 Sync sub-fulfillments and void unpaid settlements when an order is cancelled
+            if ($newStatus === 'cancelled') {
+                $order->fulfillments()
+                    ->whereNotIn('status', ['delivered', 'cancelled'])
+                    ->update([
+                        'status'        => 'cancelled',
+                        'seller_status' => 'cancelled',
+                    ]);
+
+                \App\Models\SellerSettlement::where('order_id', $order->id)
+                    ->whereIn('status', ['pending_return_window', 'ready_for_payout', 'on_hold'])
+                    ->update([
+                        'status'       => 'failed',
+                        'payout_notes' => 'Auto-voided on order cancellation.',
+                    ]);
+            }
+
             // 2. Record the history
             $order->statusHistories()->create([
                 'previous_status' => $previousStatus,
@@ -399,6 +416,10 @@ class OrderService
     {
         if ($order->status === 'cancelled') {
             throw new Exception("Order #{$order->order_number} is already cancelled.");
+        }
+
+        if ($order->status === 'delivered') {
+            throw new Exception("Order #{$order->order_number} is already delivered. Per ShopCalm policy, delivered orders cannot be cancelled (use Item Replacement for eligible defective/damaged items).");
         }
 
         return DB::transaction(function () use ($order, $reason, $refundMethod, $adminNotes) {

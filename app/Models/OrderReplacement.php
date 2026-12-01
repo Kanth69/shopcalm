@@ -97,6 +97,78 @@ class OrderReplacement extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
+    public static function booted(): void
+    {
+        static::created(function (self $replacement) {
+            if (in_array($replacement->status, ['requested', 'approved', 'pickup_assigned', 'picked_up'], true)) {
+                $replacement->holdSellerSettlement();
+            }
+        });
+
+        static::updated(function (self $replacement) {
+            if ($replacement->wasChanged('status')) {
+                if (in_array($replacement->status, ['rejected', 'completed', 'cancelled'], true)) {
+                    $replacement->releaseSellerSettlementHold();
+                } elseif (in_array($replacement->status, ['requested', 'approved', 'pickup_assigned', 'picked_up'], true)) {
+                    $replacement->holdSellerSettlement();
+                }
+            }
+        });
+    }
+
+    /**
+     * Put unpaid SellerSettlement for the replaced item on hold until dispute is resolved.
+     */
+    public function holdSellerSettlement(): void
+    {
+        if (!$this->order_item_id) {
+            return;
+        }
+
+        SellerSettlement::where('order_item_id', $this->order_item_id)
+            ->whereIn('status', ['pending_return_window', 'ready_for_payout'])
+            ->update([
+                'status'       => 'on_hold',
+                'payout_notes' => "Held for Replacement #{$this->replacement_number} ({$this->reason_label}).",
+            ]);
+    }
+
+    /**
+     * Release SellerSettlement hold once replacement claim is rejected or exchange completed.
+     */
+    public function releaseSellerSettlementHold(): void
+    {
+        if (!$this->order_item_id) {
+            return;
+        }
+
+        $stillHasOpen = static::where('order_item_id', $this->order_item_id)
+            ->where('id', '!=', $this->id)
+            ->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])
+            ->exists();
+
+        if ($stillHasOpen) {
+            return;
+        }
+
+        $settlements = SellerSettlement::with('seller')
+            ->where('order_item_id', $this->order_item_id)
+            ->where('status', 'on_hold')
+            ->get();
+
+        foreach ($settlements as $settle) {
+            $cycleDays = $settle->seller?->payout_cycle_days ?? 7;
+            $nextStatus = $settle->created_at->addDays($cycleDays)->lte(now())
+                ? 'ready_for_payout'
+                : 'pending_return_window';
+
+            $settle->update([
+                'status'       => $nextStatus,
+                'payout_notes' => "Hold cleared after Replacement #{$this->replacement_number} ({$this->status}).",
+            ]);
+        }
+    }
+
     public static function generateReplacementNumber(): string
     {
         return 'REP-' . strtoupper(substr(uniqid(), -6)) . rand(10, 99);

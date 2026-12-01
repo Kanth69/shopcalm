@@ -18,7 +18,7 @@ class ReplacementController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = OrderReplacement::with(['order', 'orderItem', 'product', 'user', 'rider'])->latest();
+        $query = OrderReplacement::with(['order', 'orderItem.fulfillment', 'product.seller', 'user', 'rider'])->latest();
 
         // Status Filter
         if ($request->filled('status') && $request->status !== 'all') {
@@ -163,5 +163,32 @@ class ReplacementController extends Controller
         }
 
         return redirect()->back()->with('warning', $msg);
+    }
+
+    /**
+     * Mark Replacement Exchange Completed (Fresh unit delivered & reverse piece closed) and clear settlement hold.
+     */
+    public function complete(Request $request, OrderReplacement $replacement): RedirectResponse|JsonResponse
+    {
+        $staffId = Auth::guard('order_manager')->id() ?? Auth::guard('admin')->id() ?? Auth::id();
+
+        $replacement->update([
+            'status'       => 'completed',
+            'picked_up_at' => $replacement->picked_up_at ?: now(),
+            'completed_at' => now(),
+            'reviewed_by'  => $replacement->reviewed_by ?: $staffId,
+        ]);
+
+        $msg = "Replacement #{$replacement->replacement_number} marked completed. Seller settlement hold (if any) cleared.";
+
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $msg,
+                'status'  => 'completed',
+            ]);
+        }
+
+        return redirect()->back()->with('success', $msg);
     }
 }

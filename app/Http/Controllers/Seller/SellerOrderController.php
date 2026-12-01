@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Seller;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderFulfillment;
+use App\Models\OrderReplacement;
 use App\Models\SellerSettlement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -153,6 +154,35 @@ class SellerOrderController extends Controller
             'paidTotal',
             'pendingTotal',
             'commissionTotal'
+        ));
+    }
+
+    /**
+     * View Seller Item Replacement Requests (only for is_replaceable products).
+     */
+    public function replacements(Request $request): View
+    {
+        $profile = $this->getSellerProfile();
+        $sellerId = $profile->id;
+
+        $baseQuery = OrderReplacement::whereHas('product', fn($q) => $q->where('seller_id', $sellerId));
+        $query = (clone $baseQuery)->with(['order', 'orderItem.fulfillment', 'product', 'rider'])->latest();
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        $replacements = $query->paginate(15)->withQueryString();
+        $openCount = (clone $baseQuery)->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])->count();
+        $completedCount = (clone $baseQuery)->where('status', 'completed')->count();
+        $rejectedCount = (clone $baseQuery)->where('status', 'rejected')->count();
+
+        return view('seller.orders.replacements', compact(
+            'profile',
+            'replacements',
+            'openCount',
+            'completedCount',
+            'rejectedCount'
         ));
     }
 }

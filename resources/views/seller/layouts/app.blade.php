@@ -211,6 +211,19 @@
                 <i class="bi bi-bag-check"></i>
                 <span>Shipments & Orders</span>
             </a>
+            <a href="{{ route('seller.replacements.index') }}" class="nav-link {{ request()->routeIs('seller.replacements.*') ? 'active' : '' }} d-flex justify-content-between">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-arrow-repeat"></i> Replacements</span>
+                @php
+                    $sellerOpenReps = $sellerNavProfile
+                        ? \App\Models\OrderReplacement::whereHas('product', fn($q) => $q->where('seller_id', $sellerNavProfile->id))
+                            ->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])
+                            ->count()
+                        : 0;
+                @endphp
+                @if($sellerOpenReps > 0)
+                    <span class="badge bg-warning text-dark" style="font-size: 0.65rem;">{{ $sellerOpenReps }}</span>
+                @endif
+            </a>
             <a href="{{ route('seller.settlements.index') }}" class="nav-link {{ request()->routeIs('seller.settlements.*') ? 'active' : '' }}">
                 <i class="bi bi-wallet2"></i>
                 <span>Payments & Payouts</span>

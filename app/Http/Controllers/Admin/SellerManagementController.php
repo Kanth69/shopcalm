@@ -581,10 +581,31 @@ class SellerManagementController extends Controller
     {
         $this->requireSuperAdmin();
 
-        $pending = SellerSettlement::with('seller')->where('status', 'pending_return_window')->get();
+        $pending = SellerSettlement::with(['seller', 'order'])->where('status', 'pending_return_window')->get();
         $released = 0;
 
         foreach ($pending as $settle) {
+            if ($settle->order && $settle->order->status === 'cancelled') {
+                $settle->update([
+                    'status'       => 'failed',
+                    'payout_notes' => 'Auto-voided: parent order cancelled.',
+                ]);
+                continue;
+            }
+
+            if ($settle->order_item_id) {
+                $hasOpenReplacement = \App\Models\OrderReplacement::where('order_item_id', $settle->order_item_id)
+                    ->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])
+                    ->exists();
+                if ($hasOpenReplacement) {
+                    $settle->update([
+                        'status'       => 'on_hold',
+                        'payout_notes' => 'Placed on hold due to active replacement claim.',
+                    ]);
+                    continue;
+                }
+            }
+
             $cycleDays = $settle->seller?->payout_cycle_days ?? 7;
             if ($settle->created_at->addDays($cycleDays)->lte(now())) {
                 $settle->update(['status' => 'ready_for_payout']);
@@ -605,6 +626,28 @@ class SellerManagementController extends Controller
     public function markSettlementPaid(Request $request, SellerSettlement $settlement): RedirectResponse
     {
         $superAdmin = $this->requireSuperAdmin();
+
+        $settlement->loadMissing('order');
+        if ($settlement->order && $settlement->order->status === 'cancelled') {
+            return back()->with('toast', [
+                'type'    => 'error',
+                'title'   => 'Order Cancelled',
+                'message' => 'Cannot mark payout as Paid for a cancelled order.',
+            ]);
+        }
+
+        if ($settlement->order_item_id) {
+            $openRep = \App\Models\OrderReplacement::where('order_item_id', $settlement->order_item_id)
+                ->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])
+                ->first();
+            if ($openRep || $settlement->status === 'on_hold') {
+                return back()->with('toast', [
+                    'type'    => 'error',
+                    'title'   => 'Payout On Hold',
+                    'message' => 'Cannot pay settlement while a replacement dispute is open for this item.',
+                ]);
+            }
+        }
 
         $request->validate([
             'payout_reference_id' => ['required', 'string', 'max:100'],
