@@ -877,6 +877,25 @@ class CheckoutService
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning("[CheckoutService] WhatsApp order confirmation failed: " . $e->getMessage());
             }
+
+            try {
+                $orderUser = $freshOrder->user;
+                if ($orderUser) {
+                    app(\App\Services\FcmNotificationService::class)->sendToUser(
+                        $orderUser,
+                        'Order Confirmed!',
+                        "Your order #{$freshOrder->order_number} for ₹" . number_format((float) $freshOrder->total_amount, 2) . ' is confirmed.',
+                        [
+                            'screen'       => 'order_detail',
+                            'order_id'     => (string) $freshOrder->id,
+                            'order_number' => (string) $freshOrder->order_number,
+                            'type'         => 'order_confirmed',
+                        ]
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("[CheckoutService] FCM order confirmation failed: " . $e->getMessage());
+            }
         })->afterResponse();
     }
 }
