@@ -206,10 +206,14 @@
                 @endif
             </a>
 
-            <div class="nav-section">Fulfillment</div>
+            <div class="nav-section">Fulfillment & Payouts</div>
             <a href="{{ route('seller.orders.index') }}" class="nav-link {{ request()->routeIs('seller.orders.*') ? 'active' : '' }}">
                 <i class="bi bi-bag-check"></i>
-                <span>Orders</span>
+                <span>Shipments & Orders</span>
+            </a>
+            <a href="{{ route('seller.settlements.index') }}" class="nav-link {{ request()->routeIs('seller.settlements.*') ? 'active' : '' }}">
+                <i class="bi bi-wallet2"></i>
+                <span>Payments & Payouts</span>
             </a>
 
             <div class="nav-section">Settings & Account</div>

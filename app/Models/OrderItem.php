@@ -12,6 +12,7 @@ class OrderItem extends Model
 
     protected $fillable = [
         'order_id',
+        'fulfillment_id',
         'product_id',
         'product_name',
         'original_price',
@@ -36,6 +37,11 @@ class OrderItem extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function fulfillment(): BelongsTo
+    {
+        return $this->belongsTo(OrderFulfillment::class, 'fulfillment_id');
     }
 
     public function product(): BelongsTo
@@ -65,8 +71,8 @@ class OrderItem extends Model
 
     public function getProfitMarginAttribute(): float
     {
-        return $this->total_price > 0 
-            ? round(($this->profit / $this->total_price) * 100, 1) 
+        return $this->total_price > 0
+            ? round(($this->profit / $this->total_price) * 100, 1)
             : 0.0;
     }
 }

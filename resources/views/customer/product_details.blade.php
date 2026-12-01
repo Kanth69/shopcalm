@@ -382,6 +382,10 @@
                         {{ $product->category->name }}
                     </a>
                 @endif
+                <span class="text-muted small">•</span>
+                <span class="badge bg-light text-dark border rounded-pill px-2.5 py-0.5 fw-semibold" style="font-size: 0.74rem;">
+                    Sold by: {{ $product->seller?->shop_name ?? 'ShopCalm Retail' }}
+                </span>
             </div>
 
             {{-- Title --}}

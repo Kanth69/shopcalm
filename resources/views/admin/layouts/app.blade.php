@@ -597,7 +597,7 @@
 
                 <li class="nav-header">Marketplace Partners</li>
                 <li class="nav-item">
-                    <a class="nav-link {{ request()->routeIs('admin.sellers.*') ? 'active' : '' }}" href="{{ route('admin.sellers.index') }}">
+                    <a class="nav-link {{ (request()->routeIs('admin.sellers.index') || request()->routeIs('admin.sellers.show')) ? 'active' : '' }}" href="{{ route('admin.sellers.index') }}">
                         <i class="bi bi-shop" style="color: #2dd4bf;"></i>
                         <span class="nav-label">Merchant Sellers</span>
                         @php
@@ -605,6 +605,18 @@
                         @endphp
                         @if($globalPendingSellersCount > 0)
                             <span class="badge bg-warning text-dark rounded-pill ms-auto" style="font-size: 0.65rem; padding: 0.2em 0.55em;">{{ $globalPendingSellersCount }} New</span>
+                        @endif
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('admin.sellers.settlements*') ? 'active' : '' }}" href="{{ route('admin.sellers.settlements') }}">
+                        <i class="bi bi-wallet2" style="color: #fbbf24;"></i>
+                        <span class="nav-label">Seller Payouts</span>
+                        @php
+                            $globalReadyPayoutsCount = \App\Models\SellerSettlement::where('status', 'ready_for_payout')->count();
+                        @endphp
+                        @if($globalReadyPayoutsCount > 0)
+                            <span class="badge bg-info text-dark rounded-pill ms-auto" style="font-size: 0.65rem; padding: 0.2em 0.55em;">{{ $globalReadyPayoutsCount }} Ready</span>
                         @endif
                     </a>
                 </li>

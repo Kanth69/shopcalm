@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\OrderFulfillment;
+use App\Models\SellerSettlement;
 use Illuminate\Support\Facades\DB;
 
 class FulfillmentService
@@ -25,29 +26,92 @@ class FulfillmentService
     }
 
     /**
-     * Create initial fulfillment record when an order is created.
+     * Create seller-wise split fulfillments (sub-shipments) when an order is created.
+     * Multi-seller cart items automatically split into independent parcels while maintaining 1 parent Order.
      */
     public function createInitialFulfillment(Order $order): OrderFulfillment
     {
         $zoneType = $this->detectZone($order->shipping_zip ?? '', $order->shipping_city ?? '');
+        $items = $order->items()->with('product')->get();
 
-        return OrderFulfillment::updateOrCreate(
-            ['order_id' => $order->id],
-            [
-                'type'         => $zoneType,
-                'status'       => 'pending',
-                'delivery_otp' => null,
-            ]
-        );
+        $isCollectible = in_array(strtolower((string) $order->payment_method), ['cod', 'cash', 'doorstep_upi'])
+            && strtolower((string) $order->payment_status) !== 'paid'
+            && (float) $order->total_amount > 0;
+
+        if ($items->isEmpty()) {
+            return OrderFulfillment::updateOrCreate(
+                ['order_id' => $order->id, 'seller_id' => null],
+                [
+                    'sub_order_number'   => $order->order_number . '-A',
+                    'type'               => $zoneType,
+                    'status'             => 'pending',
+                    'seller_status'      => 'pending_pack',
+                    'subtotal_amount'    => (float) $order->subtotal_amount,
+                    'collectible_amount' => $isCollectible ? (float) $order->total_amount : 0.00,
+                    'delivery_otp'       => null,
+                ]
+            );
+        }
+
+        // Group items by seller_id (null = ShopCalm 1P In-House)
+        $groups = $items->groupBy(fn($item) => $item->product?->seller_id ? (string) $item->product->seller_id : 'inhouse');
+        $grandItemsTotal = max(0.01, (float) $items->sum('total_price'));
+        $remainingCollectible = $isCollectible ? (float) $order->total_amount : 0.00;
+
+        $groupKeys = $groups->keys()->values();
+        $totalGroups = $groupKeys->count();
+        $firstFulfillment = null;
+
+        foreach ($groupKeys as $idx => $groupKey) {
+            $groupItems = $groups->get($groupKey);
+            $sellerId = $groupKey === 'inhouse' ? null : (int) $groupKey;
+            $subtotalAmount = round((float) $groupItems->sum('total_price'), 2);
+
+            if (!$isCollectible) {
+                $parcelCollectible = 0.00;
+            } elseif ($idx === $totalGroups - 1) {
+                $parcelCollectible = max(0.00, round($remainingCollectible, 2));
+            } else {
+                $share = round(((float) $order->total_amount) * ($subtotalAmount / $grandItemsTotal), 2);
+                $parcelCollectible = min($remainingCollectible, $share);
+                $remainingCollectible = round($remainingCollectible - $parcelCollectible, 2);
+            }
+
+            $suffix = $idx < 26 ? chr(65 + $idx) : ('S' . ($idx + 1));
+            $subOrderNumber = $order->order_number . '-' . $suffix;
+
+            $fulfillment = OrderFulfillment::updateOrCreate(
+                ['order_id' => $order->id, 'seller_id' => $sellerId],
+                [
+                    'sub_order_number'   => $subOrderNumber,
+                    'type'               => $zoneType,
+                    'status'             => 'pending',
+                    'seller_status'      => 'pending_pack',
+                    'subtotal_amount'    => $subtotalAmount,
+                    'collectible_amount' => $parcelCollectible,
+                    'delivery_otp'       => null,
+                ]
+            );
+
+            foreach ($groupItems as $orderItem) {
+                $orderItem->update(['fulfillment_id' => $fulfillment->id]);
+            }
+
+            if (is_null($firstFulfillment)) {
+                $firstFulfillment = $fulfillment;
+            }
+        }
+
+        return $firstFulfillment;
     }
 
     /**
-     * Assign Bengaluru Local Delivery Rider / Executive.
+     * Assign a Bengaluru Local Rider to a specific sub-fulfillment parcel.
      */
-    public function assignLocalRider(Order $order, array $data, ?int $staffId = null): OrderFulfillment
+    public function assignLocalRiderToFulfillment(OrderFulfillment $fulfillment, array $data, ?int $staffId = null): OrderFulfillment
     {
-        return DB::transaction(function () use ($order, $data, $staffId) {
-            $fulfillment = $order->fulfillment ?: new OrderFulfillment(['order_id' => $order->id]);
+        return DB::transaction(function () use ($fulfillment, $data, $staffId) {
+            $order = $fulfillment->order;
 
             $fulfillment->fill([
                 'type'          => 'local_fleet',
@@ -64,22 +128,56 @@ class FulfillmentService
             ]);
             $fulfillment->save();
 
-            // Advance Order status to 'shipped' (Manifested) awaiting physical bag-scan dispatch by the rider
             $previousStatus = $order->status;
-            $newStatus = in_array($previousStatus, ['shipped', 'out for delivery']) ? $previousStatus : 'shipped';
-            $order->update([
-                'status' => $newStatus,
-            ]);
+            $newStatus = in_array($previousStatus, ['shipped', 'out for delivery', 'delivered']) ? $previousStatus : 'shipped';
+            $order->update(['status' => $newStatus]);
+
+            $subLabel = $fulfillment->sub_order_number ?? $order->order_number;
+            $sourceLabel = $fulfillment->seller ? "Seller Pickup: {$fulfillment->seller->shop_name}" : 'ShopCalm Hub';
 
             $order->statusHistories()->create([
                 'previous_status' => $previousStatus,
                 'current_status'  => $newStatus,
                 'changed_by'      => $staffId,
-                'notes'           => "Bengaluru Local Delivery: Assigned to {$data['rider_name']} ({$data['rider_phone']}). Marked as Shipped. Awaiting hub bag scan to dispatch. Slot: " . ($data['delivery_slot'] ?? 'Express'),
+                'notes'           => "Shipment {$subLabel} ({$sourceLabel}) assigned to {$data['rider_name']} ({$data['rider_phone']}). Slot: " . ($data['delivery_slot'] ?? 'Express'),
             ]);
 
             return $fulfillment;
         });
+    }
+
+    /**
+     * Assign Bengaluru Local Delivery Rider / Executive (supports specific fulfillment_id or all order parcels).
+     */
+    public function assignLocalRider(Order $order, array $data, ?int $staffId = null): OrderFulfillment
+    {
+        if (!empty($data['fulfillment_id'])) {
+            $fulfillment = OrderFulfillment::where('order_id', $order->id)
+                ->where('id', (int) $data['fulfillment_id'])
+                ->firstOrFail();
+
+            return $this->assignLocalRiderToFulfillment($fulfillment, $data, $staffId);
+        }
+
+        $fulfillments = $order->fulfillments()->get();
+        if ($fulfillments->isEmpty()) {
+            $fulfillment = new OrderFulfillment([
+                'order_id'           => $order->id,
+                'sub_order_number'   => $order->order_number . '-A',
+                'subtotal_amount'    => (float) $order->subtotal_amount,
+                'collectible_amount' => in_array(strtolower((string) $order->payment_method), ['cod', 'cash', 'doorstep_upi']) ? (float) $order->total_amount : 0.00,
+            ]);
+            return $this->assignLocalRiderToFulfillment($fulfillment, $data, $staffId);
+        }
+
+        $lastAssigned = null;
+        foreach ($fulfillments as $fulfillment) {
+            if (!in_array($fulfillment->status, ['delivered', 'returned'])) {
+                $lastAssigned = $this->assignLocalRiderToFulfillment($fulfillment, $data, $staffId);
+            }
+        }
+
+        return $lastAssigned ?? $fulfillments->first();
     }
 
     /**
@@ -88,7 +186,11 @@ class FulfillmentService
     public function assignCourierTracking(Order $order, array $data, ?int $staffId = null): OrderFulfillment
     {
         return DB::transaction(function () use ($order, $data, $staffId) {
-            $fulfillment = $order->fulfillment ?: new OrderFulfillment(['order_id' => $order->id]);
+            $fulfillment = !empty($data['fulfillment_id'])
+                ? OrderFulfillment::where('order_id', $order->id)->where('id', (int) $data['fulfillment_id'])->first()
+                : $order->fulfillment;
+
+            $fulfillment = $fulfillment ?: new OrderFulfillment(['order_id' => $order->id]);
 
             $fulfillment->fill([
                 'type'            => 'courier',
@@ -103,7 +205,6 @@ class FulfillmentService
             ]);
             $fulfillment->save();
 
-            // Sync legacy columns on order as well
             $previousStatus = $order->status;
             $order->update([
                 'status'          => 'shipped',
@@ -125,11 +226,10 @@ class FulfillmentService
     }
 
     /**
-     * 1-Click Smart Auto-Assign Local Fleet Orders to Active Delivery Partners.
+     * 1-Click Smart Auto-Assign Unassigned Local Fleet Parcels (Sub-Shipments) across Active Riders.
      */
     public function autoAssignLocalFleetOrders(?int $staffId = null): array
     {
-        // 1. Fetch active delivery partners
         $riders = \App\Models\User::where('role_id', \App\Models\User::ROLE_DELIVERY_PARTNER)
             ->where('status', 'active')
             ->get();
@@ -142,18 +242,19 @@ class FulfillmentService
             ];
         }
 
-        // 2. Fetch unassigned local fleet orders
-        $unassignedOrders = Order::whereHas('fulfillment', function ($q) {
-                $q->where('type', 'local_fleet')->whereNull('rider_id');
+        $unassignedFulfillments = OrderFulfillment::with(['order', 'seller'])
+            ->where('type', 'local_fleet')
+            ->whereNull('rider_id')
+            ->whereHas('order', function ($q) {
+                $q->whereIn('status', ['confirmed', 'processing', 'packed', 'pending', 'shipped']);
             })
-            ->whereIn('status', ['confirmed', 'processing', 'packed', 'pending'])
             ->get();
 
-        if ($unassignedOrders->isEmpty()) {
+        if ($unassignedFulfillments->isEmpty()) {
             return [
                 'count'   => 0,
                 'status'  => 'info',
-                'message' => 'No pending local fleet orders waiting for auto-assignment.',
+                'message' => 'No pending local fleet parcels waiting for auto-assignment.',
             ];
         }
 
@@ -161,7 +262,7 @@ class FulfillmentService
         $riderIndex = 0;
         $totalRiders = $riders->count();
 
-        foreach ($unassignedOrders as $order) {
+        foreach ($unassignedFulfillments as $fulfillment) {
             $rider = $riders[$riderIndex % $totalRiders];
 
             $data = [
@@ -172,7 +273,7 @@ class FulfillmentService
                 'notes'         => 'Auto-assigned by Logistics Hub Dispatch Engine',
             ];
 
-            $this->assignLocalRider($order, $data, $staffId);
+            $this->assignLocalRiderToFulfillment($fulfillment, $data, $staffId);
             $assignedCount++;
             $riderIndex++;
         }
@@ -180,7 +281,54 @@ class FulfillmentService
         return [
             'count'   => $assignedCount,
             'status'  => 'success',
-            'message' => "Successfully auto-assigned {$assignedCount} local fleet parcels across {$totalRiders} active riders!",
+            'message' => "Successfully auto-assigned {$assignedCount} local fleet parcel(s) across {$totalRiders} active riders!",
         ];
+    }
+
+    /**
+     * Record SellerSettlement entries automatically when a Seller sub-fulfillment is delivered.
+     */
+    public function recordSellerSettlementForFulfillment(OrderFulfillment $fulfillment): void
+    {
+        if (is_null($fulfillment->seller_id)) {
+            return;
+        }
+
+        $fulfillment->loadMissing(['seller', 'items', 'order']);
+        $seller = $fulfillment->seller;
+        if (!$seller) {
+            return;
+        }
+
+        $commPct = $seller->getEffectiveCommissionPercentage();
+        $items = $fulfillment->items()->get();
+        if ($items->isEmpty() && $fulfillment->order) {
+            $items = $fulfillment->order->items()->whereHas('product', fn($q) => $q->where('seller_id', $seller->id))->get();
+        }
+
+        foreach ($items as $item) {
+            $gross = round((float) $item->total_price, 2);
+            $commAmount = round(($gross * $commPct) / 100, 2);
+            $netPayable = round(max(0, $gross - $commAmount), 2);
+
+            SellerSettlement::firstOrCreate(
+                [
+                    'order_id'      => $fulfillment->order_id,
+                    'order_item_id' => $item->id,
+                ],
+                [
+                    'seller_id'             => $seller->id,
+                    'gross_amount'          => $gross,
+                    'commission_percentage' => $commPct,
+                    'commission_amount'     => $commAmount,
+                    'gateway_fee'           => 0.00,
+                    'shipping_fee'          => 0.00,
+                    'net_payable'           => $netPayable,
+                    'status'                => 'pending_return_window',
+                ]
+            );
+        }
+
+        $seller->increment('total_orders_fulfilled');
     }
 }

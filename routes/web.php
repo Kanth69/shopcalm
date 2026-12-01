@@ -58,6 +58,9 @@ $registerStaffRoutes = function () {
 
         // Seller Partner Management
         Route::get('sellers', [\App\Http\Controllers\Admin\SellerManagementController::class, 'index'])->name('sellers.index');
+        Route::get('sellers/settlements', [\App\Http\Controllers\Admin\SellerManagementController::class, 'settlements'])->name('sellers.settlements');
+        Route::post('sellers/settlements/release-ready', [\App\Http\Controllers\Admin\SellerManagementController::class, 'releaseReturnWindowSettlements'])->name('sellers.settlements.release-ready');
+        Route::post('sellers/settlements/{settlement}/mark-paid', [\App\Http\Controllers\Admin\SellerManagementController::class, 'markSettlementPaid'])->name('sellers.settlements.mark-paid');
         Route::get('sellers/{seller}', [\App\Http\Controllers\Admin\SellerManagementController::class, 'show'])->name('sellers.show');
         Route::post('sellers/invite', [\App\Http\Controllers\Admin\SellerManagementController::class, 'invite'])->name('sellers.invite');
         Route::post('sellers/{seller}/approve', [\App\Http\Controllers\Admin\SellerManagementController::class, 'approve'])->name('sellers.approve');
@@ -355,6 +358,8 @@ $registerStaffRoutes = function () {
 
             Route::resource('products', \App\Http\Controllers\Seller\SellerProductController::class)->except(['show']);
             Route::resource('orders', \App\Http\Controllers\Seller\SellerOrderController::class)->only(['index', 'show']);
+            Route::post('orders/{fulfillment}/ready-pickup', [\App\Http\Controllers\Seller\SellerOrderController::class, 'markReadyForPickup'])->name('orders.ready-pickup');
+            Route::get('settlements', [\App\Http\Controllers\Seller\SellerOrderController::class, 'settlements'])->name('settlements.index');
         });
     });
 

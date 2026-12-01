@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Order;
+use App\Models\OrderFulfillment;
 use App\Models\OrderReplacement;
 use App\Models\User;
 use App\Models\CashSettlement;
 use App\Models\Payment;
+use App\Services\FulfillmentService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
@@ -63,20 +65,42 @@ class RiderController extends BaseApiController
     }
 
     /**
-     * Get Rider Run-Sheet Manifest & Active Tasks.
+     * Resolve the specific OrderFulfillment assigned to the rider for a given Order.
+     */
+    protected function resolveRiderFulfillment(Order $order, User $rider, ?int $fulfillmentId = null): ?OrderFulfillment
+    {
+        if ($fulfillmentId) {
+            $match = $order->fulfillments()->where('id', $fulfillmentId)->first();
+            if ($match) {
+                return $match;
+            }
+        }
+
+        return $order->fulfillments()
+            ->where('rider_id', $rider->id)
+            ->orderByRaw("CASE WHEN seller_status = 'delivered' THEN 1 ELSE 0 END ASC")
+            ->first()
+            ?? $order->fulfillment;
+    }
+
+    /**
+     * Get Rider Run-Sheet Manifest & Active Tasks (Multi-Vendor Sub-Shipment Aware).
      */
     public function dashboard(Request $request): JsonResponse
     {
         $rider = $request->user();
 
-        // Active orders assigned to this rider
-        $activeOrders = Order::with(['items.product', 'fulfillment'])
-            ->whereHas('fulfillment', fn($q) => $q->where('rider_id', $rider->id))
-            ->whereIn('status', ['packed', 'shipped', 'out for delivery', 'processing'])
+        // Active sub-shipments assigned to this rider
+        $activeFulfillments = OrderFulfillment::with(['order.items.product', 'items.product', 'seller'])
+            ->where('rider_id', $rider->id)
+            ->whereNotIn('status', ['delivered', 'cancelled', 'returned'])
+            ->whereNotIn('seller_status', ['delivered', 'cancelled', 'returned'])
+            ->whereHas('order', fn($q) => $q->whereIn('status', ['confirmed', 'packed', 'shipped', 'out for delivery', 'processing']))
             ->latest('updated_at')
             ->get();
 
-        $formattedOrders = $activeOrders->map(function ($order, $index) {
+        $formattedOrders = $activeFulfillments->map(function ($fulfillment, $index) {
+            $order = $fulfillment->order;
             $isPaid = ($order->payment_status === 'paid' || $order->payment_method === 'wallet' || ($order->total_amount <= 0 && $order->wallet_amount_used > 0));
             $isCod = ($order->payment_method === 'cod' && !$isPaid && $order->total_amount > 0);
             $isDoorstepUpi = ($order->payment_method === 'doorstep_upi');
@@ -105,11 +129,26 @@ class RiderController extends BaseApiController
             }
 
             $landmark = $order->shipping_landmark ?? ($order->address?->landmark ?? '');
+            $subItems = $fulfillment->items->isNotEmpty() ? $fulfillment->items : $order->items;
+            $collectible = $isCod
+                ? (float) ($fulfillment->collectible_amount > 0 ? $fulfillment->collectible_amount : $order->total_amount)
+                : 0.0;
+            $displayAmount = $collectible > 0
+                ? $collectible
+                : (float) ($fulfillment->subtotal_amount > 0 ? $fulfillment->subtotal_amount : $order->total_amount);
+            $pickupSource = $fulfillment->pickup_source;
 
             return [
                 'id'                   => $order->id,
+                'fulfillment_id'       => $fulfillment->id,
                 'stop_number'          => $index + 1,
-                'order_number'         => $order->order_number,
+                'order_number'         => $fulfillment->sub_order_number ?? $order->order_number,
+                'parent_order_number'  => $order->order_number,
+                'sub_order_number'     => $fulfillment->sub_order_number ?? $order->order_number,
+                'seller_status'        => $fulfillment->seller_status ?? 'pending',
+                'pickup_source'        => $pickupSource,
+                'needs_seller_pickup'  => !empty($pickupSource['is_seller']) && empty($fulfillment->picked_up_at),
+                'picked_up_at'         => $fulfillment->picked_up_at?->toIso8601String(),
                 'customer_name'        => $order->shipping_name,
                 'customer_phone'       => $order->shipping_phone,
                 'shipping_address'     => $order->shipping_address,
@@ -126,15 +165,16 @@ class RiderController extends BaseApiController
                 'is_cod'               => $isCod,
                 'payment_method'       => $order->payment_method ?? 'prepaid',
                 'is_doorstep_upi'      => $isDoorstepUpi,
-                'total_amount'         => (float) $order->total_amount,
-                'formatted_amount'     => '₹' . number_format($order->total_amount, 2),
-                'status'               => $order->status,
-                'is_bag_loaded'        => !empty($order->fulfillment?->dispatched_at),
-                'has_issue'            => (bool) ($order->fulfillment?->hasActiveDeliveryIssue()),
-                'issue_reason'         => $order->fulfillment?->delivery_issue,
-                'items_count'          => $order->items->sum('quantity'),
-                'items_preview'        => $order->items->first()?->product_name ?? 'Parcel Package',
-                'items'                => $order->items->map(function ($item) {
+                'collectible_amount'   => $collectible,
+                'total_amount'         => $displayAmount,
+                'formatted_amount'     => '₹' . number_format($displayAmount, 2),
+                'status'               => $fulfillment->status === 'out_for_delivery' ? 'out for delivery' : ($fulfillment->status ?: $order->status),
+                'is_bag_loaded'        => !empty($fulfillment->dispatched_at),
+                'has_issue'            => (bool) ($fulfillment->hasActiveDeliveryIssue()),
+                'issue_reason'         => $fulfillment->delivery_issue,
+                'items_count'          => $subItems->sum('quantity'),
+                'items_preview'        => $subItems->first()?->product_name ?? 'Parcel Package',
+                'items'                => $subItems->map(function ($item) {
                     $img = $item->display_image ?? $item->product?->main_image;
                     return [
                         'name'            => $item->product_name,
@@ -143,7 +183,7 @@ class RiderController extends BaseApiController
                         'sku'             => $item->product?->sku ?? 'N/A',
                         'image_url'       => $img ? asset('storage/' . $img) : null,
                     ];
-                }),
+                })->values(),
             ];
         });
 
@@ -154,17 +194,21 @@ class RiderController extends BaseApiController
         $onHoldOrders = $formattedOrders->filter(fn($o) => $o['has_issue'])->values();
 
         // Delivered today count
-        $deliveredTodayCount = Order::whereHas('fulfillment', fn($q) => $q->where('rider_id', $rider->id)->whereDate('delivered_at', today()))
+        $deliveredTodayCount = OrderFulfillment::where('rider_id', $rider->id)
+            ->whereDate('delivered_at', today())
             ->where('status', 'delivered')
             ->count();
 
-        // COD cash in pocket pending deposit
-        $cashInHandPending = Order::whereHas('fulfillment', fn($q) => $q->where('rider_id', $rider->id)->whereNull('cod_deposited_at'))
+        // COD cash in pocket pending deposit (uses split collectible_amount if set)
+        $cashInHandPending = (float) OrderFulfillment::with('order')
+            ->where('rider_id', $rider->id)
+            ->whereNull('cod_deposited_at')
             ->where('status', 'delivered')
-            ->whereIn('payment_method', ['cod', 'cash'])
-            ->sum('total_amount');
+            ->whereHas('order', fn($q) => $q->whereIn('payment_method', ['cod', 'cash']))
+            ->get()
+            ->sum(fn($f) => (float) ($f->collectible_amount > 0 ? $f->collectible_amount : ($f->order?->total_amount ?? 0)));
 
-        $totalToday = $deliveredTodayCount + $activeOrders->count();
+        $totalToday = $deliveredTodayCount + $activeFulfillments->count();
         $progressPercent = $totalToday > 0 ? round(($deliveredTodayCount / $totalToday) * 100) : 0;
 
         return $this->sendResponse([
@@ -188,18 +232,19 @@ class RiderController extends BaseApiController
     }
 
     /**
-     * Get Single Order Details for Doorstep Delivery.
+     * Get Single Order Details for Doorstep Delivery / Seller Pickup.
      */
     public function show(Request $request, Order $order): JsonResponse
     {
         $rider = $request->user();
-        $assignedRiderId = $order->rider_id ?? $order->fulfillment?->rider_id;
+        $fulfillment = $this->resolveRiderFulfillment($order, $rider, $request->integer('fulfillment_id') ?: null);
+        $assignedRiderId = $fulfillment?->rider_id ?? $order->rider_id;
 
-        if ($assignedRiderId && $assignedRiderId !== $rider->id && !$rider->isSuperAdmin()) {
+        if ($assignedRiderId && (int)$assignedRiderId !== (int)$rider->id && !$rider->isSuperAdmin()) {
             return $this->sendError('Unauthorized. This delivery is not assigned to you.', [], 403);
         }
 
-        $order->load(['items.product', 'fulfillment']);
+        $order->load(['items.product', 'fulfillment', 'fulfillments.seller', 'fulfillments.items.product']);
 
         $isPaid = ($order->payment_status === 'paid' || $order->payment_method === 'wallet' || ($order->total_amount <= 0 && $order->wallet_amount_used > 0));
         $isCod = ($order->payment_method === 'cod' && !$isPaid && $order->total_amount > 0);
@@ -225,10 +270,31 @@ class RiderController extends BaseApiController
         }
 
         $landmark = $order->shipping_landmark ?? ($order->address?->landmark ?? '');
+        $subItems = ($fulfillment && $fulfillment->items->isNotEmpty()) ? $fulfillment->items : $order->items;
+        $collectible = $isCod
+            ? (float) ($fulfillment && $fulfillment->collectible_amount > 0 ? $fulfillment->collectible_amount : $order->total_amount)
+            : 0.0;
+        $displayAmount = $collectible > 0
+            ? $collectible
+            : (float) ($fulfillment && $fulfillment->subtotal_amount > 0 ? $fulfillment->subtotal_amount : $order->total_amount);
+        $pickupSource = $fulfillment?->pickup_source ?? [
+            'is_seller' => false,
+            'name' => 'ShopCalm Bengaluru Hub',
+            'address' => 'Bengaluru Fulfillment Center',
+            'pincode' => null,
+            'phone' => null,
+        ];
 
         return $this->sendResponse([
             'id'                  => $order->id,
-            'order_number'        => $order->order_number,
+            'fulfillment_id'      => $fulfillment?->id,
+            'order_number'        => $fulfillment?->sub_order_number ?? $order->order_number,
+            'parent_order_number' => $order->order_number,
+            'sub_order_number'    => $fulfillment?->sub_order_number ?? $order->order_number,
+            'seller_status'       => $fulfillment?->seller_status ?? 'pending',
+            'pickup_source'       => $pickupSource,
+            'needs_seller_pickup' => !empty($pickupSource['is_seller']) && empty($fulfillment?->picked_up_at),
+            'picked_up_at'        => $fulfillment?->picked_up_at?->toIso8601String(),
             'customer_name'       => $order->shipping_name,
             'customer_phone'      => $order->shipping_phone,
             'shipping_address'    => $order->shipping_address,
@@ -244,17 +310,18 @@ class RiderController extends BaseApiController
             'is_cod'              => $isCod,
             'payment_method'      => $order->payment_method ?? 'prepaid',
             'is_doorstep_upi'     => $isDoorstepUpi,
-            'total_amount'        => (float) $order->total_amount,
-            'formatted_amount'    => '₹' . number_format($order->total_amount, 2),
-            'status'              => $order->status,
-            'is_bag_loaded'       => !empty($order->fulfillment?->dispatched_at),
-            'has_issue'           => (bool) ($order->fulfillment?->hasActiveDeliveryIssue()),
-            'issue_reason'        => $order->fulfillment?->delivery_issue,
+            'collectible_amount'  => $collectible,
+            'total_amount'        => $displayAmount,
+            'formatted_amount'    => '₹' . number_format($displayAmount, 2),
+            'status'              => $fulfillment?->status === 'out_for_delivery' ? 'out for delivery' : ($fulfillment?->status ?: $order->status),
+            'is_bag_loaded'       => !empty($fulfillment?->dispatched_at),
+            'has_issue'           => (bool) ($fulfillment?->hasActiveDeliveryIssue()),
+            'issue_reason'        => $fulfillment?->delivery_issue,
             'delivery_otp'        => null,
             'upi_intent'          => $qrData['upi_intent'],
             'upi_qr_url'          => $qrData['qr_url'],
             'is_dynamic_qr'       => $qrData['is_dynamic'],
-            'items'               => $order->items->map(function ($item) {
+            'items'               => $subItems->map(function ($item) {
                 $img = $item->display_image ?? $item->product?->main_image;
                 return [
                     'name'            => $item->product_name,
@@ -263,8 +330,60 @@ class RiderController extends BaseApiController
                     'sku'             => $item->product?->sku ?? 'N/A',
                     'image_url'       => $img ? asset('storage/' . $img) : null,
                 ];
-            }),
+            })->values(),
         ], 'Order details loaded.');
+    }
+
+    /**
+     * Confirm Pickup from Seller Shop (First-Mile Pickup by Bengaluru Rider).
+     */
+    public function confirmSellerPickup(Request $request, Order $order): JsonResponse
+    {
+        $rider = $request->user();
+        $fulfillment = $this->resolveRiderFulfillment($order, $rider, $request->integer('fulfillment_id') ?: null);
+
+        if (!$fulfillment) {
+            return $this->sendError('Shipment record not found for pickup.', [], 404);
+        }
+
+        if ($fulfillment->rider_id && (int)$fulfillment->rider_id !== (int)$rider->id && !$rider->isSuperAdmin()) {
+            return $this->sendError('Unauthorized. This pickup is not assigned to you.', [], 403);
+        }
+
+        if ($fulfillment->picked_up_at) {
+            return $this->sendResponse([
+                'fulfillment_id'   => $fulfillment->id,
+                'sub_order_number' => $fulfillment->sub_order_number ?? $order->order_number,
+                'picked_up_at'     => $fulfillment->picked_up_at->toIso8601String(),
+                'already_picked'   => true,
+            ], 'Parcel already marked as picked up from seller.');
+        }
+
+        DB::transaction(function () use ($fulfillment, $order, $rider) {
+            $fulfillment->update([
+                'seller_status' => 'picked_up',
+                'picked_up_at'  => now(),
+                'status'        => 'out_for_delivery',
+                'dispatched_at' => $fulfillment->dispatched_at ?: now(),
+            ]);
+
+            $order->syncStatusFromFulfillments();
+
+            $pickupName = $fulfillment->pickup_source['name'] ?? 'Seller Shop';
+            $order->statusHistories()->create([
+                'previous_status' => $order->status,
+                'current_status'  => 'out for delivery',
+                'changed_by'      => $rider->id,
+                'notes'           => "Rider {$rider->name} picked up sub-order " . ($fulfillment->sub_order_number ?? $order->order_number) . " from {$pickupName}.",
+            ]);
+        });
+
+        return $this->sendResponse([
+            'fulfillment_id'   => $fulfillment->id,
+            'sub_order_number' => $fulfillment->sub_order_number ?? $order->order_number,
+            'seller_status'    => 'picked_up',
+            'picked_up_at'     => $fulfillment->fresh()->picked_up_at?->toIso8601String(),
+        ], 'Parcel picked up from seller. Proceed to customer delivery.');
     }
 
     /**
@@ -286,25 +405,28 @@ class RiderController extends BaseApiController
     public function completeDelivery(Request $request, Order $order): JsonResponse
     {
         $rider = $request->user();
-        $assignedRiderId = $order->rider_id ?? $order->fulfillment?->rider_id;
+        $fulfillment = $this->resolveRiderFulfillment($order, $rider, $request->integer('fulfillment_id') ?: null);
+        $assignedRiderId = $fulfillment?->rider_id ?? $order->rider_id;
 
-        if ($assignedRiderId && $assignedRiderId !== $rider->id && !$rider->isSuperAdmin()) {
+        if ($assignedRiderId && (int)$assignedRiderId !== (int)$rider->id && !$rider->isSuperAdmin()) {
             return $this->sendError('Unauthorized.', [], 403);
         }
 
-        // Idempotent delivery check: If already delivered (e.g. from prior network retry), return success cleanly
-        if ($order->status === 'delivered') {
+        // Idempotent delivery check
+        if (($fulfillment && $fulfillment->status === 'delivered') || (!$fulfillment && $order->status === 'delivered')) {
             return $this->sendResponse([
-                'order_number' => $order->order_number,
-                'status'       => 'delivered',
-                'already_synced' => true,
-            ], 'Order is already marked as delivered.');
+                'order_number'     => $order->order_number,
+                'sub_order_number' => $fulfillment?->sub_order_number ?? $order->order_number,
+                'status'           => 'delivered',
+                'already_synced'   => true,
+            ], 'Shipment is already marked as delivered.');
         }
 
         $isPrepaid = in_array($order->payment_method, ['online', 'wallet', 'prepaid']) || empty($order->payment_method);
 
         // Zero delivery OTP required (Amazon-standard fast frictionless doorstep handover)
         $request->validate([
+            'fulfillment_id'      => ['nullable', 'integer'],
             'notes'               => ['nullable', 'string', 'max:255'],
             'latitude'            => ['nullable', 'numeric'],
             'longitude'           => ['nullable', 'numeric'],
@@ -315,21 +437,18 @@ class RiderController extends BaseApiController
         $deliveredAt = $clientTime ? \Carbon\Carbon::parse($clientTime) : now();
         $isOfflineSync = !empty($clientTime);
 
-        DB::transaction(function () use ($order, $rider, $request, $isPrepaid, $deliveredAt, $isOfflineSync) {
+        DB::transaction(function () use ($order, $fulfillment, $rider, $request, $isPrepaid, $deliveredAt, $isOfflineSync) {
             $previousStatus = $order->status;
-
-            $updateData = [
-                'status'         => 'delivered',
-                'payment_status' => 'paid',
-            ];
 
             // Amazon Self-Correcting Loop: If rider provides real hardware GPS at doorstep,
             // refine order rooftop coordinates and update customer saved address permanently!
             $riderLat = $request->input('latitude');
             $riderLng = $request->input('longitude');
             if ($riderLat && $riderLng && $riderLat != 0.0 && $riderLng != 0.0) {
-                $updateData['shipping_latitude'] = (float) $riderLat;
-                $updateData['shipping_longitude'] = (float) $riderLng;
+                $order->update([
+                    'shipping_latitude'  => (float) $riderLat,
+                    'shipping_longitude' => (float) $riderLng,
+                ]);
 
                 if ($order->user_id) {
                     try {
@@ -345,15 +464,15 @@ class RiderController extends BaseApiController
                 }
             }
 
-            $order->update($updateData);
-
-            if ($order->fulfillment) {
+            if ($fulfillment) {
                 $fulfillData = [
                     'status'                     => 'delivered',
+                    'seller_status'              => 'delivered',
+                    'picked_up_at'               => $fulfillment->picked_up_at ?: $deliveredAt,
                     'delivered_at'               => $deliveredAt,
-                    'delivery_issue_resolved_at' => $order->fulfillment->delivery_issue ? $deliveredAt : null,
-                    'delivery_issue_resolution'  => $order->fulfillment->delivery_issue 
-                        ? ($isPrepaid ? 'Delivered upon customer handover' : 'Delivered with Cash Collection') 
+                    'delivery_issue_resolved_at' => $fulfillment->delivery_issue ? $deliveredAt : null,
+                    'delivery_issue_resolution'  => $fulfillment->delivery_issue
+                        ? ($isPrepaid ? 'Delivered upon customer handover' : 'Delivered with Cash Collection')
                         : null,
                     'notes'                      => $request->notes ?: "Delivered by {$rider->name}",
                 ];
@@ -363,20 +482,31 @@ class RiderController extends BaseApiController
                 }
 
                 // Failsafe: If morning bag scan was bypassed, ensure dispatched_at is recorded
-                if (empty($order->fulfillment->dispatched_at)) {
+                if (empty($fulfillment->dispatched_at)) {
                     $fulfillData['dispatched_at'] = $deliveredAt;
                     $fulfillData['notes'] = trim(($fulfillData['notes'] ?? '') . " | [AUTO_DISPATCHED_AT_DOORSTEP]");
                 }
 
-                $order->fulfillment->update($fulfillData);
+                $fulfillment->update($fulfillData);
+                $order->syncStatusFromFulfillments();
+                app(FulfillmentService::class)->recordSellerSettlementForFulfillment($fulfillment->fresh());
+            } else {
+                $order->update([
+                    'status'         => 'delivered',
+                    'payment_status' => 'paid',
+                ]);
             }
 
+            $collectedAmount = (float) ($fulfillment && $fulfillment->collectible_amount > 0 ? $fulfillment->collectible_amount : $order->total_amount);
+
             // If order was Cash on Delivery, record cash collection payment
-            if (in_array($order->payment_method, ['cod', 'cash'])) {
+            if (in_array($order->payment_method, ['cod', 'cash']) && $collectedAmount > 0) {
+                $ref = 'COD_' . ($fulfillment?->sub_order_number ?? $order->order_number);
                 Payment::updateOrCreate(
-                    ['order_id' => $order->id, 'gateway' => 'cash'],
+                    ['order_id' => $order->id, 'bank_reference' => $ref],
                     [
-                        'amount'                 => (float) $order->total_amount,
+                        'gateway'                => 'cash',
+                        'amount'                 => $collectedAmount,
                         'currency'               => 'INR',
                         'status'                 => 'SUCCESS',
                         'payment_method_group'   => 'cash',
@@ -385,47 +515,51 @@ class RiderController extends BaseApiController
                             'collected_by' => $rider->name,
                             'collected_at' => $deliveredAt->toIso8601String(),
                             'offline_sync' => $isOfflineSync,
+                            'sub_order'    => $fulfillment?->sub_order_number,
                         ],
-                        'bank_reference'         => 'COD_' . $order->order_number,
                         'payment_time'           => $deliveredAt,
-                        'gateway_message'        => "Cash on Delivery ₹" . number_format($order->total_amount, 2) . " collected in pocket by {$rider->name}" . ($isOfflineSync ? " (Offline Basement Sync)" : ""),
+                        'gateway_message'        => "Cash on Delivery ₹" . number_format($collectedAmount, 2) . " collected in pocket by {$rider->name}" . ($isOfflineSync ? " (Offline Basement Sync)" : ""),
                     ]
                 );
             }
 
+            $subTag = $fulfillment?->sub_order_number ? " ({$fulfillment->sub_order_number})" : '';
             $historyNote = in_array($order->payment_method, ['cod', 'cash'])
-                ? "Doorstep delivery completed by {$rider->name}. Cash of ₹" . number_format($order->total_amount, 2) . " collected in pocket."
+                ? "Doorstep delivery{$subTag} completed by {$rider->name}. Cash of ₹" . number_format($collectedAmount, 2) . " collected in pocket."
                 : ($order->payment_method === 'doorstep_upi'
-                    ? "Doorstep delivery completed by {$rider->name}. Paid via Doorstep UPI."
-                    : "Doorstep delivery completed by {$rider->name} with customer OTP.");
+                    ? "Doorstep delivery{$subTag} completed by {$rider->name}. Paid via Doorstep UPI."
+                    : "Doorstep delivery{$subTag} completed by {$rider->name}.");
 
             if ($isOfflineSync) {
                 $historyNote .= " [Handover at {$deliveredAt->format('h:i A')}, Synced from Basement Offline Queue]";
             }
 
+            $freshStatus = $order->fresh()->status;
             $order->statusHistories()->create([
                 'previous_status' => $previousStatus,
-                'current_status'  => 'delivered',
+                'current_status'  => $freshStatus,
                 'changed_by'      => $rider->id,
                 'notes'           => $historyNote,
                 'created_at'      => $deliveredAt,
             ]);
 
-            // Referral Cashback Milestone Rewards
-            app(\App\Services\WalletService::class)->rewardReferrerOnDeliveredOrder($order);
+            if ($freshStatus === 'delivered') {
+                // Referral Cashback Milestone Rewards
+                app(\App\Services\WalletService::class)->rewardReferrerOnDeliveredOrder($order);
 
-            // FCM Push Notification to Customer App
-            try {
-                app(\App\Services\FcmNotificationService::class)->sendOrderNotification($order, 'delivered');
-            } catch (\Throwable $e) {
-                Log::warning("[FCM] Delivered push notification error: " . $e->getMessage());
-            }
+                // FCM Push Notification to Customer App
+                try {
+                    app(\App\Services\FcmNotificationService::class)->sendOrderNotification($order, 'delivered');
+                } catch (\Throwable $e) {
+                    Log::warning("[FCM] Delivered push notification error: " . $e->getMessage());
+                }
 
-            // Customer WhatsApp Delivery Confirmation & Cash Receipt (Channel 2: Updates)
-            try {
-                app(\App\Services\WhatsAppService::class)->sendOrderDelivered($order);
-            } catch (\Throwable $e) {
-                Log::warning("[WhatsApp] Delivered receipt notification error: " . $e->getMessage());
+                // Customer WhatsApp Delivery Confirmation & Cash Receipt (Channel 2: Updates)
+                try {
+                    app(\App\Services\WhatsAppService::class)->sendOrderDelivered($order);
+                } catch (\Throwable $e) {
+                    Log::warning("[WhatsApp] Delivered receipt notification error: " . $e->getMessage());
+                }
             }
         });
 
@@ -442,9 +576,10 @@ class RiderController extends BaseApiController
     public function completeContactless(Request $request, Order $order): JsonResponse
     {
         $rider = $request->user();
-        $assignedRiderId = $order->rider_id ?? $order->fulfillment?->rider_id;
+        $fulfillment = $this->resolveRiderFulfillment($order, $rider, $request->integer('fulfillment_id') ?: null);
+        $assignedRiderId = $fulfillment?->rider_id ?? $order->rider_id;
 
-        if ($assignedRiderId && $assignedRiderId !== $rider->id && !$rider->isSuperAdmin()) {
+        if ($assignedRiderId && (int)$assignedRiderId !== (int)$rider->id && !$rider->isSuperAdmin()) {
             return $this->sendError('Unauthorized.', [], 403);
         }
 
@@ -455,11 +590,12 @@ class RiderController extends BaseApiController
         }
 
         $request->validate([
-            'photo'      => ['required', 'image', 'max:10240'],
-            'drop_type'  => ['required', 'string', 'in:security_guard,doorstep,neighbor'],
-            'drop_notes' => ['nullable', 'string', 'max:255'],
-            'rider_lat'  => ['nullable', 'numeric'],
-            'rider_lng'  => ['nullable', 'numeric'],
+            'fulfillment_id' => ['nullable', 'integer'],
+            'photo'          => ['required', 'image', 'max:10240'],
+            'drop_type'      => ['required', 'string', 'in:security_guard,doorstep,neighbor'],
+            'drop_notes'     => ['nullable', 'string', 'max:255'],
+            'rider_lat'      => ['nullable', 'numeric'],
+            'rider_lng'      => ['nullable', 'numeric'],
         ]);
 
         $dropTypeLabels = [
@@ -478,60 +614,69 @@ class RiderController extends BaseApiController
             75
         );
 
-        DB::transaction(function () use ($order, $rider, $request, $dropLabel, $photoPath) {
+        DB::transaction(function () use ($order, $fulfillment, $rider, $request, $dropLabel, $photoPath) {
             $previousStatus = $order->status;
 
-            $order->update([
-                'status'         => 'delivered',
-                'payment_status' => 'paid',
-            ]);
-
             $fulfillmentNote = trim(
-                ($order->fulfillment?->notes ?? '') .
+                ($fulfillment?->notes ?? '') .
                 " | [POD_PHOTO:{$photoPath}][DROP_TYPE:{$request->input('drop_type')}]" .
                 ($request->filled('drop_notes') ? " ({$request->input('drop_notes')})" : "")
             );
 
-            if ($order->fulfillment) {
-                $order->fulfillment->update([
+            if ($fulfillment) {
+                $fulfillment->update([
                     'status'                     => 'delivered',
+                    'seller_status'              => 'delivered',
+                    'picked_up_at'               => $fulfillment->picked_up_at ?: now(),
                     'delivered_at'               => now(),
-                    'delivery_issue_resolved_at' => $order->fulfillment->delivery_issue ? now() : null,
+                    'delivery_issue_resolved_at' => $fulfillment->delivery_issue ? now() : null,
                     'delivery_issue_resolution'  => 'Delivered via Contactless Photo POD',
                     'notes'                      => $fulfillmentNote,
                 ]);
+                $order->syncStatusFromFulfillments();
+                app(FulfillmentService::class)->recordSellerSettlementForFulfillment($fulfillment->fresh());
+            } else {
+                $order->update([
+                    'status'         => 'delivered',
+                    'payment_status' => 'paid',
+                ]);
             }
 
+            $freshStatus = $order->fresh()->status;
+            $subTag = $fulfillment?->sub_order_number ? " ({$fulfillment->sub_order_number})" : '';
             $order->statusHistories()->create([
                 'previous_status' => $previousStatus,
-                'current_status'  => 'delivered',
+                'current_status'  => $freshStatus,
                 'changed_by'      => $rider->id,
-                'notes'           => "Contactless delivery completed by {$rider->name}. Left at: {$dropLabel}. Photo proof recorded.",
+                'notes'           => "Contactless delivery{$subTag} completed by {$rider->name}. Left at: {$dropLabel}. Photo proof recorded.",
             ]);
 
-            // Referral Cashback Milestone Rewards
-            app(\App\Services\WalletService::class)->rewardReferrerOnDeliveredOrder($order);
+            if ($freshStatus === 'delivered') {
+                // Referral Cashback Milestone Rewards
+                app(\App\Services\WalletService::class)->rewardReferrerOnDeliveredOrder($order);
 
-            // FCM Push Notification to Customer App
-            try {
-                app(\App\Services\FcmNotificationService::class)->sendOrderNotification($order, 'delivered');
-            } catch (\Throwable $e) {
-                Log::warning("[FCM] Delivered push notification error: " . $e->getMessage());
-            }
+                // FCM Push Notification to Customer App
+                try {
+                    app(\App\Services\FcmNotificationService::class)->sendOrderNotification($order, 'delivered');
+                } catch (\Throwable $e) {
+                    Log::warning("[FCM] Delivered push notification error: " . $e->getMessage());
+                }
 
-            // Customer WhatsApp Delivery Confirmation & Cash Receipt (Channel 2: Updates)
-            try {
-                app(\App\Services\WhatsAppService::class)->sendOrderDelivered($order);
-            } catch (\Throwable $e) {
-                Log::warning("[WhatsApp] Delivered receipt notification error: " . $e->getMessage());
+                // Customer WhatsApp Delivery Confirmation & Cash Receipt (Channel 2: Updates)
+                try {
+                    app(\App\Services\WhatsAppService::class)->sendOrderDelivered($order);
+                } catch (\Throwable $e) {
+                    Log::warning("[WhatsApp] Delivered receipt notification error: " . $e->getMessage());
+                }
             }
         });
 
         return $this->sendResponse([
-            'order_number' => $order->order_number,
-            'status'       => 'delivered',
-            'photo_url'    => asset('storage/' . $photoPath),
-            'drop_label'   => $dropLabel,
+            'order_number'     => $order->order_number,
+            'sub_order_number' => $fulfillment?->sub_order_number ?? $order->order_number,
+            'status'           => 'delivered',
+            'photo_url'        => asset('storage/' . $photoPath),
+            'drop_label'       => $dropLabel,
         ], "Contactless delivery completed! Photo proof saved.");
     }
 
@@ -1019,30 +1164,40 @@ class RiderController extends BaseApiController
 
         $orderNumbers = $request->input('order_numbers');
 
-        $orders = Order::with('fulfillment')
-            ->whereHas('fulfillment', fn($q) => $q->where('rider_id', $rider->id))
-            ->whereIn('order_number', $orderNumbers)
+        $fulfillments = OrderFulfillment::with('order')
+            ->where('rider_id', $rider->id)
+            ->where(function ($q) use ($orderNumbers) {
+                $q->whereIn('sub_order_number', $orderNumbers)
+                  ->orWhereHas('order', fn($oq) => $oq->whereIn('order_number', $orderNumbers));
+            })
             ->get();
 
         $verifiedCount = 0;
         $whatsAppService = app(\App\Services\WhatsAppService::class);
+        $verifiedNumbers = [];
 
-        foreach ($orders as $order) {
-            if ($order->fulfillment) {
-                $order->fulfillment->update([
-                    'status'        => 'out_for_delivery',
-                    'dispatched_at' => $order->fulfillment->dispatched_at ?: now(),
-                    'notes'         => trim(($order->fulfillment->notes ?? '') . " | [BAG_VERIFIED]"),
-                ]);
+        foreach ($fulfillments as $fulfillment) {
+            $order = $fulfillment->order;
+            if (!$order) {
+                continue;
             }
-            if (in_array($order->status, ['packed', 'shipped', 'processing'])) {
-                $previousStatus = $order->status;
-                $order->update(['status' => 'out for delivery']);
+
+            $fulfillment->update([
+                'status'        => 'out_for_delivery',
+                'seller_status' => $fulfillment->seller_status === 'delivered' ? 'delivered' : 'out_for_delivery',
+                'picked_up_at'  => $fulfillment->picked_up_at ?: now(),
+                'dispatched_at' => $fulfillment->dispatched_at ?: now(),
+                'notes'         => trim(($fulfillment->notes ?? '') . " | [BAG_VERIFIED]"),
+            ]);
+
+            $previousStatus = $order->status;
+            $order->syncStatusFromFulfillments();
+            if ($order->fresh()->status !== $previousStatus) {
                 $order->statusHistories()->create([
                     'previous_status' => $previousStatus,
-                    'current_status'  => 'out for delivery',
+                    'current_status'  => $order->fresh()->status,
                     'changed_by'      => $rider->id,
-                    'notes'           => "Delivery partner {$rider->name} scanned tote bag. Dispatched from hub.",
+                    'notes'           => "Delivery partner {$rider->name} scanned bag (" . ($fulfillment->sub_order_number ?? $order->order_number) . "). Dispatched.",
                 ]);
             }
 
@@ -1053,12 +1208,13 @@ class RiderController extends BaseApiController
                 \Illuminate\Support\Facades\Log::warning("[RiderController verifyBagLoad] WhatsApp Out for Delivery notification failed for #{$order->order_number}: " . $e->getMessage());
             }
 
+            $verifiedNumbers[] = $fulfillment->sub_order_number ?? $order->order_number;
             $verifiedCount++;
         }
 
         return $this->sendResponse([
             'verified_count'  => $verifiedCount,
-            'verified_orders' => $orders->pluck('order_number'),
+            'verified_orders' => $verifiedNumbers,
         ], "{$verifiedCount} parcel(s) successfully verified and loaded in bag.");
     }
 

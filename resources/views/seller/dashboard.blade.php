@@ -111,6 +111,26 @@
         </div>
     </div>
 
+    <!-- Payouts Quick Summary Strip -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-3 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+            <div class="d-flex flex-wrap gap-4 align-items-center">
+                <div>
+                    <span class="text-muted small d-block">Pending Settlement Balance</span>
+                    <strong class="fs-5 text-warning">&#8377;{{ number_format($pendingPayout, 2) }}</strong>
+                </div>
+                <div class="vr d-none d-sm-block"></div>
+                <div>
+                    <span class="text-muted small d-block">Total Paid to Your Bank</span>
+                    <strong class="fs-5 text-success">&#8377;{{ number_format($totalPaidOut, 2) }}</strong>
+                </div>
+            </div>
+            <a href="{{ route('seller.settlements.index') }}" class="btn btn-sm btn-outline-primary">
+                View Commission &amp; Payouts <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+
     <!-- Recent Products & Recent Orders Split Grid -->
     <div class="row g-4">
         <!-- Recent Products -->
@@ -227,8 +247,8 @@
                                     @foreach($recentOrderItems as $item)
                                         <tr>
                                             <td>
-                                                <a href="{{ route('seller.orders.show', $item->order_id) }}" class="fw-bold text-primary text-decoration-none">
-                                                    {{ $item->order->order_number ?? '#' . $item->order_id }}
+                                                <a href="{{ route('seller.orders.show', $item->fulfillment_id ?? $item->order_id) }}" class="fw-bold text-primary text-decoration-none">
+                                                    {{ $item->fulfillment->sub_order_number ?? ($item->order->order_number ?? '#' . $item->order_id) }}
                                                 </a>
                                                 <span class="d-block text-muted" style="font-size: 0.72rem;">{{ $item->created_at->format('d M, h:i A') }}</span>
                                             </td>

@@ -475,9 +475,10 @@ class ShopController extends Controller
     public function productDetails(Product $product, OfferService $offerService)
     {
         $product->load([
-            'category', 
-            'brand', 
-            'galleryImages', 
+            'category',
+            'brand',
+            'seller',
+            'galleryImages',
         ]);
         $product->loadAvg(['reviews as avg_rating' => fn($q) => $q->where('status', 'Approved')], 'rating');
 

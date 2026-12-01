@@ -13,8 +13,13 @@ class OrderFulfillment extends Model
 
     protected $fillable = [
         'order_id',
+        'seller_id',
+        'sub_order_number',
         'type',
         'status',
+        'seller_status',
+        'subtotal_amount',
+        'collectible_amount',
         'rider_id',
         'rider_name',
         'rider_phone',
@@ -32,6 +37,8 @@ class OrderFulfillment extends Model
         'tracking_url',
         'shipping_label_url',
         'assigned_at',
+        'packed_at',
+        'picked_up_at',
         'dispatched_at',
         'delivered_at',
         'returned_at',
@@ -41,7 +48,11 @@ class OrderFulfillment extends Model
     ];
 
     protected $casts = [
+        'subtotal_amount'            => 'decimal:2',
+        'collectible_amount'         => 'decimal:2',
         'assigned_at'                => 'datetime',
+        'packed_at'                  => 'datetime',
+        'picked_up_at'               => 'datetime',
         'dispatched_at'              => 'datetime',
         'delivered_at'               => 'datetime',
         'returned_at'                => 'datetime',
@@ -53,6 +64,41 @@ class OrderFulfillment extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(SellerProfile::class, 'seller_id');
+    }
+
+    public function items(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(OrderItem::class, 'fulfillment_id');
+    }
+
+    public function getPickupSourceAttribute(): array
+    {
+        if ($this->seller) {
+            return [
+                'is_seller' => true,
+                'name'      => $this->seller->shop_name,
+                'address'   => trim(($this->seller->pickup_address_line1 ?? '') . ' ' . ($this->seller->pickup_address_line2 ?? '')),
+                'city'      => $this->seller->pickup_city ?? 'Bengaluru',
+                'pincode'   => $this->seller->pickup_pincode ?? '',
+                'phone'     => $this->seller->pickup_mobile ?? $this->seller->user?->mobile_number ?? '',
+                'contact'   => $this->seller->pickup_contact_person ?? $this->seller->shop_name,
+            ];
+        }
+
+        return [
+            'is_seller' => false,
+            'name'      => 'ShopCalm Bengaluru Hub',
+            'address'   => 'Central Warehouse Dispatch',
+            'city'      => 'Bengaluru',
+            'pincode'   => '560001',
+            'phone'     => '',
+            'contact'   => 'Hub Dispatch',
+        ];
     }
 
     public function rider(): BelongsTo

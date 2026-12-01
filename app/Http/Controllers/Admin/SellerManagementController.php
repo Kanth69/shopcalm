@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\SellerProfile;
+use App\Models\SellerSettlement;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -269,6 +270,89 @@ class SellerManagementController extends Controller
             'type'    => 'success',
             'title'   => 'Seller Re-Activated',
             'message' => "Merchant partner '{$seller->shop_name}' is now restored and active.",
+        ]);
+    }
+
+    /**
+     * View Seller Commission & Weekly Payouts Queue.
+     */
+    public function settlements(Request $request): View
+    {
+        $query = SellerSettlement::with(['seller', 'order', 'orderItem', 'processedBy']);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('seller_id')) {
+            $query->where('seller_id', (int) $request->seller_id);
+        }
+
+        $settlements = $query->latest()->paginate(20)->withQueryString();
+        $sellers = SellerProfile::where('status', 'approved')->orderBy('shop_name')->get();
+
+        $totalCommission = SellerSettlement::sum('commission_amount');
+        $readyPayoutTotal = SellerSettlement::where('status', 'ready_for_payout')->sum('net_payable');
+        $returnWindowTotal = SellerSettlement::where('status', 'pending_return_window')->sum('net_payable');
+        $paidOutTotal = SellerSettlement::where('status', 'paid')->sum('net_payable');
+
+        return view('admin.sellers.settlements', compact(
+            'settlements',
+            'sellers',
+            'totalCommission',
+            'readyPayoutTotal',
+            'returnWindowTotal',
+            'paidOutTotal'
+        ));
+    }
+
+    /**
+     * Move eligible settlements past replacement window into Ready for Payout.
+     */
+    public function releaseReturnWindowSettlements(): RedirectResponse
+    {
+        $pending = SellerSettlement::with('seller')->where('status', 'pending_return_window')->get();
+        $released = 0;
+
+        foreach ($pending as $settle) {
+            $cycleDays = $settle->seller?->payout_cycle_days ?? 7;
+            if ($settle->created_at->addDays($cycleDays)->lte(now())) {
+                $settle->update(['status' => 'ready_for_payout']);
+                $released++;
+            }
+        }
+
+        return back()->with('toast', [
+            'type'    => 'success',
+            'title'   => 'Settlements Released',
+            'message' => "{$released} settlement(s) cleared the return window and are Ready for Payout.",
+        ]);
+    }
+
+    /**
+     * Mark a SellerSettlement as Paid with Bank UTR Number.
+     */
+    public function markSettlementPaid(Request $request, SellerSettlement $settlement): RedirectResponse
+    {
+        $request->validate([
+            'payout_reference_id' => ['required', 'string', 'max:100'],
+            'payout_notes'        => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $adminUser = $this->getAdminUser();
+
+        $settlement->update([
+            'status'              => 'paid',
+            'payout_reference_id' => trim($request->payout_reference_id),
+            'payout_notes'        => $request->payout_notes,
+            'processed_by'        => $adminUser?->id,
+            'paid_at'             => now(),
+        ]);
+
+        return back()->with('toast', [
+            'type'    => 'success',
+            'title'   => 'Payout Recorded',
+            'message' => "Settlement for '{$settlement->seller->shop_name}' marked Paid (UTR: {$request->payout_reference_id}).",
         ]);
     }
 }

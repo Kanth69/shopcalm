@@ -167,13 +167,30 @@
     $payment = $order->primaryPayment ?? $order->latestPayment;
     $isPaid = in_array(strtolower($order->payment_status ?? ''), ['paid', 'success']) || $order->payment_method === 'wallet' || ($order->total_amount <= 0 && $order->wallet_amount_used > 0);
     
-    // Seller Info from Admin Settings (Karnataka registered: Code 29)
-    $sellerCompanyName = \App\Models\Setting::get('invoice_company_name', \App\Models\Setting::get('company_name', 'ShopCalm Retail Pvt. Ltd.'));
-    $sellerAddress = \App\Models\Setting::get('address', 'Bengaluru, Karnataka - 560001');
-    $sellerGstin = \App\Models\Setting::get('invoice_gstin', \App\Models\Setting::get('gstin', '29AABCU9603R1ZM'));
-    $sellerCin = \App\Models\Setting::get('invoice_cin', \App\Models\Setting::get('cin', 'U52100KA2024PTC184920'));
-    $sellerEmail = \App\Models\Setting::get('contact_email', 'support@shopcalm.in');
-    $sellerPhone = \App\Models\Setting::get('contact_phone', '+91 99999 99999');
+    // Seller Info from Admin Settings OR single 3P Seller Profile
+    $order->loadMissing(['items.product.seller', 'fulfillments.seller']);
+    $distinctSellerIds = $order->items->map(fn($i) => $i->product?->seller_id ?? 0)->unique()->values();
+    $singleSeller = ($distinctSellerIds->count() === 1 && (int)$distinctSellerIds->first() > 0)
+        ? $order->items->first()?->product?->seller
+        : null;
+
+    $isBillOfSupply = false;
+    if ($singleSeller) {
+        $sellerCompanyName = $singleSeller->legal_business_name ?: $singleSeller->shop_name;
+        $sellerAddress = trim(collect([$singleSeller->pickup_address_line1, $singleSeller->pickup_address_line2, $singleSeller->pickup_city, $singleSeller->pickup_state, $singleSeller->pickup_pincode])->filter()->implode(', '));
+        $sellerGstin = $singleSeller->gstin ?: null;
+        $isBillOfSupply = empty($sellerGstin);
+        $sellerCin = $singleSeller->pan_number ? ('PAN: ' . $singleSeller->pan_number) : 'Verified Merchant';
+        $sellerEmail = $singleSeller->user?->email ?: \App\Models\Setting::get('contact_email', 'support@shopcalm.in');
+        $sellerPhone = $singleSeller->pickup_mobile ?: \App\Models\Setting::get('contact_phone', '+91 99999 99999');
+    } else {
+        $sellerCompanyName = \App\Models\Setting::get('invoice_company_name', \App\Models\Setting::get('company_name', 'ShopCalm Retail Pvt. Ltd.'));
+        $sellerAddress = \App\Models\Setting::get('address', 'Bengaluru, Karnataka - 560001');
+        $sellerGstin = \App\Models\Setting::get('invoice_gstin', \App\Models\Setting::get('gstin', '29AABCU9603R1ZM'));
+        $sellerCin = \App\Models\Setting::get('invoice_cin', \App\Models\Setting::get('cin', 'U52100KA2024PTC184920'));
+        $sellerEmail = \App\Models\Setting::get('contact_email', 'support@shopcalm.in');
+        $sellerPhone = \App\Models\Setting::get('contact_phone', '+91 99999 99999');
+    }
     $storeName = \App\Models\Setting::get('store_name', 'ShopCalm');
 
     // State Code Map
@@ -290,13 +307,18 @@
                 </div>
                 <div class="text-secondary small mt-1" style="line-height: 1.55; font-size: 0.78rem;">
                     {{ $sellerAddress }}<br>
-                    <strong>GSTIN:</strong> {{ $sellerGstin }} &bull; <strong>CIN:</strong> {{ $sellerCin }}<br>
+                    @if(!empty($sellerGstin))
+                        <strong>GSTIN:</strong> {{ $sellerGstin }} &bull;
+                    @else
+                        <span class="badge bg-light text-dark border">Unregistered / Non-GST Seller</span> &bull;
+                    @endif
+                    <strong>Reg:</strong> {{ $sellerCin }}<br>
                     <strong>State:</strong> Karnataka (Code: 29) &bull; <strong>Email:</strong> {{ $sellerEmail }}
                 </div>
             </div>
             <div class="text-start text-md-end print-text-end w-100 w-md-auto border-top border-md-0 pt-2 pt-md-0">
                 <div class="d-inline-block px-3 py-1 bg-light border rounded-pill small fw-bold text-uppercase text-secondary mb-2" style="font-size: 0.7rem; letter-spacing: 0.05em;">
-                    Tax Invoice (Original for Recipient)
+                    {{ $isBillOfSupply ? 'Bill of Supply (Original for Recipient)' : 'Tax Invoice (Original for Recipient)' }}
                 </div>
                 <h5 class="fw-bolder text-primary mb-1 font-mono" style="color: #4f46e5 !important;">INV-{{ $order->order_number }}</h5>
                 <div class="text-secondary small" style="font-size: 0.78rem; line-height: 1.5;">
@@ -475,6 +497,10 @@
                                 </div>
                                 <div class="text-muted small" style="font-size: 0.72rem;">
                                     SKU: <span class="font-mono">{{ $sku }}</span>
+                                    &bull; Sold by: <strong>{{ $item->product?->seller?->shop_name ?? 'ShopCalm Retail' }}</strong>
+                                    @if($item->product?->seller?->gstin)
+                                        (GSTIN: <span class="font-mono">{{ $item->product->seller->gstin }}</span>)
+                                    @endif
                                     @if($item->offer_discount > 0)
                                         &bull; <span class="text-success fw-semibold">Saved ₹{{ number_format($item->offer_discount * $item->quantity, 2) }}</span>
                                     @endif

@@ -133,6 +133,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/orders/{order}/payment-status', [\App\Http\Controllers\Api\V1\RiderController::class, 'paymentStatus']);
             Route::post('/orders/{order}/complete', [\App\Http\Controllers\Api\V1\RiderController::class, 'completeDelivery']);
             Route::post('/orders/{order}/deliver', [\App\Http\Controllers\Api\V1\RiderController::class, 'completeDelivery']);
+            Route::post('/orders/{order}/seller-pickup', [\App\Http\Controllers\Api\V1\RiderController::class, 'confirmSellerPickup']);
+            Route::post('/orders/{order}/pickup-seller', [\App\Http\Controllers\Api\V1\RiderController::class, 'confirmSellerPickup']);
             Route::post('/orders/{order}/complete-contactless', [\App\Http\Controllers\Api\V1\RiderController::class, 'completeContactless']);
             Route::post('/orders/{order}/confirm-upi', [\App\Http\Controllers\Api\V1\RiderController::class, 'confirmDoorstepUpi']);
             Route::post('/orders/{order}/doorstep-upi', [\App\Http\Controllers\Api\V1\RiderController::class, 'confirmDoorstepUpi']);

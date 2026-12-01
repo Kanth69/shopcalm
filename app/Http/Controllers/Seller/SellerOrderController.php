@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Seller;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Models\OrderItem;
+use App\Models\OrderFulfillment;
+use App\Models\SellerSettlement;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -18,56 +20,139 @@ class SellerOrderController extends Controller
     }
 
     /**
-     * Display orders containing seller's products.
+     * Display seller-specific split shipments (sub-orders).
      */
     public function index(Request $request): View
     {
         $profile = $this->getSellerProfile();
         $sellerId = $profile->id;
 
-        $query = Order::whereHas('items.product', fn($q) => $q->where('seller_id', $sellerId))
-            ->with(['items' => fn($q) => $q->whereHas('product', fn($pq) => $pq->where('seller_id', $sellerId)), 'customerAddress']);
+        $query = OrderFulfillment::where('seller_id', $sellerId)
+            ->with(['order', 'items.product']);
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        if ($request->filled('seller_status')) {
+            $query->where('seller_status', $request->seller_status);
         }
 
         if ($request->filled('search')) {
             $search = trim($request->search);
             $query->where(function ($q) use ($search) {
-                $q->where('order_number', 'like', "%{$search}%")
-                  ->orWhere('shipping_name', 'like', "%{$search}%")
-                  ->orWhere('shipping_phone', 'like', "%{$search}%");
+                $q->where('sub_order_number', 'like', "%{$search}%")
+                  ->orWhereHas('order', function ($oq) use ($search) {
+                      $oq->where('order_number', 'like', "%{$search}%")
+                         ->orWhere('shipping_name', 'like', "%{$search}%")
+                         ->orWhere('shipping_city', 'like', "%{$search}%");
+                  });
             });
         }
 
-        $orders = $query->latest()->paginate(15)->withQueryString();
+        $fulfillments = $query->latest()->paginate(15)->withQueryString();
 
-        return view('seller.orders.index', compact('orders', 'profile'));
+        $pendingPackCount = OrderFulfillment::where('seller_id', $sellerId)->where('seller_status', 'pending_pack')->count();
+        $readyPickupCount = OrderFulfillment::where('seller_id', $sellerId)->where('seller_status', 'ready_for_pickup')->count();
+        $pickedUpCount = OrderFulfillment::where('seller_id', $sellerId)->where('seller_status', 'picked_up')->count();
+
+        return view('seller.orders.index', compact(
+            'fulfillments',
+            'profile',
+            'pendingPackCount',
+            'readyPickupCount',
+            'pickedUpCount'
+        ));
     }
 
     /**
-     * Display seller-specific order details.
+     * Display seller-specific sub-order & packing slip details.
      */
-    public function show(Order $order): View
+    public function show(string $orderOrFulfillment): View
     {
         $profile = $this->getSellerProfile();
         $sellerId = $profile->id;
 
-        // Verify order contains at least one item from this seller
-        $hasItems = $order->items()->whereHas('product', fn($q) => $q->where('seller_id', $sellerId))->exists();
-        if (!$hasItems) {
-            abort(403, 'Unauthorized access to this order.');
+        // Resolve by fulfillment ID, sub_order_number, parent order ID, or parent order_number
+        $fulfillment = OrderFulfillment::where('seller_id', $sellerId)
+            ->where(function ($q) use ($orderOrFulfillment) {
+                $q->where('id', is_numeric($orderOrFulfillment) ? (int) $orderOrFulfillment : -1)
+                  ->orWhere('sub_order_number', $orderOrFulfillment)
+                  ->orWhere('order_id', is_numeric($orderOrFulfillment) ? (int) $orderOrFulfillment : -1)
+                  ->orWhereHas('order', fn($oq) => $oq->where('order_number', $orderOrFulfillment));
+            })
+            ->with(['order', 'items.product', 'rider'])
+            ->first();
+
+        if (!$fulfillment) {
+            abort(403, 'Unauthorized access or no shipment found for your store.');
         }
 
-        // Only load items belonging to THIS seller
-        $sellerItems = $order->items()
-            ->whereHas('product', fn($q) => $q->where('seller_id', $sellerId))
-            ->with('product')
-            ->get();
+        $order = $fulfillment->order;
+        $sellerItems = $fulfillment->items;
+        if ($sellerItems->isEmpty() && $order) {
+            $sellerItems = $order->items()->whereHas('product', fn($q) => $q->where('seller_id', $sellerId))->with('product')->get();
+        }
 
-        $order->load(['customerAddress']);
+        return view('seller.orders.show', compact('order', 'fulfillment', 'sellerItems', 'profile'));
+    }
 
-        return view('seller.orders.show', compact('order', 'sellerItems', 'profile'));
+    /**
+     * Mark parcel as Packed & Ready for ShopCalm Rider Pickup.
+     */
+    public function markReadyForPickup(OrderFulfillment $fulfillment): RedirectResponse
+    {
+        $profile = $this->getSellerProfile();
+        if ($fulfillment->seller_id !== $profile->id) {
+            abort(403, 'Unauthorized access to this shipment.');
+        }
+
+        if ($fulfillment->seller_status !== 'pending_pack') {
+            return back()->with('info', 'This parcel is already marked as ready for pickup or dispatched.');
+        }
+
+        $fulfillment->update([
+            'seller_status' => 'ready_for_pickup',
+            'packed_at'     => now(),
+        ]);
+
+        if ($fulfillment->order) {
+            $fulfillment->order->statusHistories()->create([
+                'previous_status' => $fulfillment->order->status,
+                'current_status'  => $fulfillment->order->status,
+                'changed_by'      => Auth::guard('seller')->id(),
+                'notes'           => "Shipment {$fulfillment->sub_order_number} packed by seller '{$profile->shop_name}' and marked Ready for Bengaluru Rider Pickup.",
+            ]);
+        }
+
+        return back()->with('success', "Shipment {$fulfillment->sub_order_number} is marked Ready for Pickup! Our Bengaluru Rider will collect it from your shop.");
+    }
+
+    /**
+     * View Seller Commission & Payout Settlements Ledger.
+     */
+    public function settlements(Request $request): View
+    {
+        $profile = $this->getSellerProfile();
+        $sellerId = $profile->id;
+
+        $query = SellerSettlement::where('seller_id', $sellerId)
+            ->with(['order', 'orderItem']);
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        $settlements = $query->latest()->paginate(20)->withQueryString();
+
+        $totalEarned = SellerSettlement::where('seller_id', $sellerId)->sum('net_payable');
+        $paidTotal = SellerSettlement::where('seller_id', $sellerId)->where('status', 'paid')->sum('net_payable');
+        $pendingTotal = SellerSettlement::where('seller_id', $sellerId)->whereIn('status', ['pending_return_window', 'ready_for_payout'])->sum('net_payable');
+        $commissionTotal = SellerSettlement::where('seller_id', $sellerId)->sum('commission_amount');
+
+        return view('seller.settlements.index', compact(
+            'profile',
+            'settlements',
+            'totalEarned',
+            'paidTotal',
+            'pendingTotal',
+            'commissionTotal'
+        ));
     }
 }

@@ -119,6 +119,40 @@ class Order extends Model
         return $this->hasOne(OrderFulfillment::class);
     }
 
+    public function fulfillments(): HasMany
+    {
+        return $this->hasMany(OrderFulfillment::class);
+    }
+
+    /**
+     * Sync parent order status from its seller-wise sub-fulfillments.
+     */
+    public function syncStatusFromFulfillments(): void
+    {
+        $fulfillments = $this->fulfillments()->get();
+        if ($fulfillments->isEmpty()) {
+            return;
+        }
+
+        $statuses = $fulfillments->pluck('status')->toArray();
+        $activeCount = count(array_filter($statuses, fn($s) => $s !== 'failed' && $s !== 'returned'));
+
+        if ($activeCount > 0 && collect($statuses)->every(fn($s) => in_array($s, ['delivered', 'returned']))) {
+            $deliveredCount = collect($statuses)->filter(fn($s) => $s === 'delivered')->count();
+            if ($deliveredCount > 0 && $this->status !== 'delivered') {
+                $this->update([
+                    'status'         => 'delivered',
+                    'payment_status' => 'paid',
+                    'delivered_at'   => $this->delivered_at ?? now(),
+                ]);
+            }
+        } elseif (collect($statuses)->contains('out_for_delivery') && !in_array($this->status, ['delivered', 'out for delivery'])) {
+            $this->update(['status' => 'out for delivery']);
+        } elseif (collect($statuses)->contains(fn($s) => in_array($s, ['assigned', 'dispatched', 'in_transit'])) && in_array($this->status, ['pending', 'confirmed', 'processing', 'packed'])) {
+            $this->update(['status' => 'shipped']);
+        }
+    }
+
     public function feedback(): HasOne
     {
         return $this->hasOne(OrderFeedback::class);

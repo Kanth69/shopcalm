@@ -30,7 +30,7 @@ class OrderController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = Order::with(['user', 'items.product', 'fulfillment']);
+        $query = Order::with(['user', 'items.product', 'fulfillment', 'fulfillments.seller']);
 
         // 1. Search Query
         if ($request->filled('search')) {
@@ -42,9 +42,10 @@ class OrderController extends Controller
                   ->orWhere('shipping_email', 'like', "%{$search}%")
                   ->orWhere('shipping_city', 'like', "%{$search}%")
                   ->orWhere('tracking_number', 'like', "%{$search}%")
-                  ->orWhereHas('fulfillment', function ($fq) use ($search) {
+                  ->orWhereHas('fulfillments', function ($fq) use ($search) {
                       $fq->where('rider_name', 'like', "%{$search}%")
                          ->orWhere('rider_phone', 'like', "%{$search}%")
+                         ->orWhere('sub_order_number', 'like', "%{$search}%")
                          ->orWhere('tracking_number', 'like', "%{$search}%")
                          ->orWhere('carrier_name', 'like', "%{$search}%");
                   })
@@ -160,11 +161,16 @@ class OrderController extends Controller
         $order->load([
             'user',
             'rider',
-            'items.product',
+            'items.product.seller',
+            'items.fulfillment',
             'statusHistories.user',
             'coupon',
             'fulfillment.assignedBy',
             'fulfillment.rider',
+            'fulfillments.seller',
+            'fulfillments.items',
+            'fulfillments.rider',
+            'fulfillments.assignedBy',
         ]);
 
         $deliveryPartners = User::deliveryPartners()
@@ -304,11 +310,12 @@ class OrderController extends Controller
     public function assignRider(Request $request, Order $order): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $request->validate([
-            'rider_id'      => ['nullable', 'exists:users,id'],
-            'rider_name'    => ['required', 'string', 'max:100'],
-            'rider_phone'   => ['required', 'string', 'max:20'],
-            'delivery_slot' => ['nullable', 'string', 'max:100'],
-            'notes'         => ['nullable', 'string', 'max:500'],
+            'fulfillment_id' => ['nullable', 'integer'],
+            'rider_id'       => ['nullable', 'exists:users,id'],
+            'rider_name'     => ['required', 'string', 'max:100'],
+            'rider_phone'    => ['required', 'string', 'max:20'],
+            'delivery_slot'  => ['nullable', 'string', 'max:100'],
+            'notes'          => ['nullable', 'string', 'max:500'],
         ]);
 
         $data = $request->all();

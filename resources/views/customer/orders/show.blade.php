@@ -60,9 +60,19 @@
                                         </div>
                                         <div>
                                             <h6 class="mb-0 fw-bold">{{ $item->product_name }}</h6>
-                                            @if($item->selected_option)
-                                                <span class="badge bg-light text-secondary border rounded-pill px-2 py-0.5 mt-1" style="font-size: 0.7rem;">{{ $item->selected_option }}</span>
-                                            @endif
+                                            <div class="d-flex flex-wrap gap-1 mt-1">
+                                                @if($item->selected_option)
+                                                    <span class="badge bg-light text-secondary border rounded-pill px-2 py-0.5" style="font-size: 0.7rem;">{{ $item->selected_option }}</span>
+                                                @endif
+                                                <span class="badge bg-light text-dark border rounded-pill px-2 py-0.5" style="font-size: 0.7rem;">
+                                                    Sold by: {{ $item->product?->seller?->shop_name ?? 'ShopCalm Retail' }}
+                                                </span>
+                                                @if($item->fulfillment?->sub_order_number)
+                                                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-2 py-0.5" style="font-size: 0.7rem;">
+                                                        Shipment: {{ $item->fulfillment->sub_order_number }}
+                                                    </span>
+                                                @endif
+                                            </div>
                                         </div>
                                     </div>
                                 </td>

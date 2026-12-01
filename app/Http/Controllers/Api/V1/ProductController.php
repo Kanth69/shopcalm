@@ -165,7 +165,7 @@ class ProductController extends BaseApiController
         $filterProductTypes = $filterTypesQuery->distinct()->pluck('product_type');
 
         // 9. Execute Pagination
-        $products = $query->with(['category:id,name,slug', 'brand:id,name,slug'])->paginate(12)->appends($request->query());
+        $products = $query->with(['category:id,name,slug', 'brand:id,name,slug', 'seller:id,shop_name,pickup_city'])->paginate(12)->appends($request->query());
 
         // Apply active OfferService discounts and transform for frontend
         $this->offerService->applyOfferDiscountsToProducts($products->getCollection());
@@ -198,7 +198,15 @@ class ProductController extends BaseApiController
             $product->replacement_window_days = $window;
             $product->replacement_policy_badge = $isReplaceable ? "{$window} Days Replacement Only" : "Non-Returnable & Non-Replaceable";
 
-            $product->average_rating = $product->averageRating();
+            $product->seller_id = $product->seller_id;
+            $product->seller_name = $product->seller?->shop_name ?? 'ShopCalm Retail';
+            $product->seller_city = $product->seller?->pickup_city ?? 'Bengaluru';
+
+            $product->seller_id = $product->seller_id;
+        $product->seller_name = $product->seller?->shop_name ?? 'ShopCalm Retail';
+        $product->seller_city = $product->seller?->pickup_city ?? 'Bengaluru';
+
+        $product->average_rating = $product->averageRating();
             return $product;
         });
 
@@ -224,7 +232,7 @@ class ProductController extends BaseApiController
      */
     public function show($slug)
     {
-        $product = Product::with(['category', 'brand', 'galleryImages', 'reviews' => function($q) {
+        $product = Product::with(['category', 'brand', 'seller', 'galleryImages', 'reviews' => function($q) {
             $q->with('user')->where('status', 'Approved')->latest();
         }])->where(function($q) use ($slug) {
             $q->where('slug', $slug)->orWhere('id', $slug);
@@ -285,6 +293,10 @@ class ProductController extends BaseApiController
         $product->policy_description = $isReplaceable 
             ? "Free replacement within {$window} days in case of verified manufacturing defect or damage." 
             : "This item is strictly non-returnable and non-replaceable. 0% Returns policy.";
+
+        $product->seller_id = $product->seller_id;
+        $product->seller_name = $product->seller?->shop_name ?? 'ShopCalm Retail';
+        $product->seller_city = $product->seller?->pickup_city ?? 'Bengaluru';
 
         $product->average_rating = $product->averageRating();
         $product->total_reviews = $product->reviews->count();

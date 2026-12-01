@@ -134,7 +134,7 @@ class AccountController extends BaseApiController
             return $this->sendError('Unauthorized access to this order.', [], 403);
         }
 
-        $order->load(['items.product.brand', 'items.product.category', 'fulfillment', 'cancellation.cancelledBy', 'coupon', 'primaryPayment']);
+        $order->load(['items.product.brand', 'items.product.category', 'items.product.seller', 'items.fulfillment', 'fulfillment', 'fulfillments.seller', 'cancellation.cancelledBy', 'coupon', 'primaryPayment']);
 
         $cancellation = $order->cancellation;
         $cancellationData = null;
@@ -276,6 +276,8 @@ class AccountController extends BaseApiController
                     'sku'                      => $sku,
                     'brand_name'               => $item->product?->brand?->name,
                     'category_name'            => $item->product?->category?->name,
+                    'seller_name'              => $item->product?->seller?->shop_name ?? 'ShopCalm Retail',
+                    'sub_order_number'         => $item->fulfillment?->sub_order_number,
                     'product_image'            => $imgPath ? (str_starts_with($imgPath, 'http') ? $imgPath : asset('storage/' . $imgPath)) : null,
                     'selected_option'          => $item->selected_option,
                     'quantity'                 => $qty,
