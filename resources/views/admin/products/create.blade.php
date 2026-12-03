@@ -611,8 +611,12 @@
         const sw = document.getElementById('has_options_switch');
         const sec = document.getElementById('options_matrix_section');
         if (sw && sec) {
-            sec.style.display = sw.checked ? 'block' : 'none';
-            if (sw.checked && document.querySelectorAll('#options_rows tr').length === 0) {
+            const enabled = sw.checked;
+            sec.style.display = enabled ? 'block' : 'none';
+            sec.querySelectorAll('input, select, textarea').forEach(el => {
+                el.disabled = !enabled;
+            });
+            if (enabled && document.querySelectorAll('#options_rows tr').length === 0) {
                 applyPresetOptions();
             }
         }
@@ -952,8 +956,9 @@
 
     document.addEventListener('DOMContentLoaded', function() {
         const categorySelect = document.getElementById('category_id');
-        categorySelect.addEventListener('change', updateAdminBrands);
+        if (categorySelect) categorySelect.addEventListener('change', updateAdminBrands);
         syncAdminOwnerPricingMode();
+        toggleOptionMatrix();
     });
 
     function updateAdminBrands() {
