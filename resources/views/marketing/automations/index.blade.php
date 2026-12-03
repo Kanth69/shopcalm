@@ -303,13 +303,13 @@
 
 <!-- ── 4. MODERN PLAYBOOK CONFIGURATION MODAL ── -->
 <div class="modal fade" id="editAutomationModal" tabindex="-1" aria-labelledby="editAutomationModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <form id="editAutomationForm" class="modal-content border-0 shadow-xl rounded-4 overflow-hidden" method="POST" action="">
             @csrf
             @method('PUT')
 
             <!-- Modal Header -->
-            <div class="modal-header border-bottom px-4 py-3.5 bg-white">
+            <div class="modal-header border-bottom px-4 py-3 bg-white">
                 <div class="d-flex align-items-center gap-3">
                     <div style="width: 36px; height: 36px; border-radius: 10px; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 1.1rem;">
                         <i class="bi bi-sliders"></i>
@@ -322,84 +322,88 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
-            <!-- Modal Body (Scrollable & Contained) -->
+            <!-- Modal Body (2-Column: Form Left + Always-Visible Live Preview Right) -->
             <div class="modal-body p-4">
-                
-                <!-- Status & Timing Row -->
-                <div class="p-3.5 bg-light rounded-3 border mb-4">
-                    <div class="row g-3 align-items-center">
-                        <div class="col-md-6 d-flex align-items-center justify-content-between">
-                            <div>
-                                <label class="form-label fw-bold text-dark mb-0" style="font-size: 0.88rem;">Playbook Status</label>
-                                <div class="text-muted small" style="font-size: 0.76rem;">Toggle trigger active or paused</div>
+                <div class="row g-4 align-items-start">
+                    <div class="col-lg-7">
+                        <!-- Status & Timing Row -->
+                        <div class="p-3 bg-light rounded-3 border mb-4">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-md-6 d-flex align-items-center justify-content-between">
+                                    <div>
+                                        <label class="form-label fw-bold text-dark mb-0" style="font-size: 0.88rem;">Playbook Status</label>
+                                        <div class="text-muted small" style="font-size: 0.76rem;">Toggle trigger active or paused</div>
+                                    </div>
+                                    <div class="form-check form-switch fs-4 mb-0">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="modalIsActive" name="is_active" value="1">
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.85rem;">Trigger Delay</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="number" class="form-control" id="modalDelayMinutes" name="delay_minutes" min="0" max="10080" placeholder="0">
+                                        <span class="input-group-text bg-white text-muted">minutes (0 = Instant)</span>
+                                    </div>
+                                </div>
                             </div>
-                            <div class="form-check form-switch fs-4 mb-0">
-                                <input class="form-check-input" type="checkbox" role="switch" id="modalIsActive" name="is_active" value="1">
+                        </div>
+
+                        <!-- Dynamic Placeholders Legend -->
+                        <div class="mb-3">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <label class="form-label small fw-bold text-muted text-uppercase mb-0" style="font-size: 0.7rem; letter-spacing: 0.05em;">
+                                    Click to insert dynamic placeholder:
+                                </label>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2" id="dynamicTagsContainer">
+                                <!-- Populated via JS -->
                             </div>
                         </div>
 
-                        <div class="col-md-6">
-                            <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.85rem;">Trigger Delay</label>
-                            <div class="input-group input-group-sm">
-                                <input type="number" class="form-control" id="modalDelayMinutes" name="delay_minutes" min="0" max="10080" placeholder="0">
-                                <span class="input-group-text bg-white text-muted">minutes (0 = Instant)</span>
+                        <!-- Message Editor -->
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-dark mb-1">Notification Title</label>
+                            <input type="text" class="form-control" id="modalTitle" name="title" placeholder="Type notification headline..." required onkeyup="updateLivePreview()">
+                        </div>
+                        <div class="mb-1">
+                            <label class="form-label small fw-bold text-dark mb-1">Notification Message</label>
+                            <textarea class="form-control" id="modalBody" name="body" rows="3" placeholder="Type your custom notification message..." required onkeyup="updateLivePreview()"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-5">
+                        <!-- Live Mobile Lockscreen Preview Box -->
+                        <div class="p-3 bg-dark rounded-4 text-white shadow-sm">
+                            <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-secondary">
+                                <div class="small text-uppercase text-secondary fw-semibold d-flex align-items-center gap-2" style="font-size: 0.68rem; letter-spacing: 0.08em;">
+                                    <i class="bi bi-phone"></i> Live Device Lock-Screen Preview
+                                </div>
+                            </div>
+
+                            <div class="p-3 rounded-3" style="background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(8px);">
+                                <div class="d-flex align-items-center gap-2 mb-2">
+                                    <div style="width: 22px; height: 22px; border-radius: 6px; background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                        <img src="{{ asset('images/logo-icon.png') }}" alt="ShopCalm" style="width: 100%; height: 100%; object-fit: contain; padding: 1px;">
+                                    </div>
+                                    <span style="font-size: 0.78rem; font-weight: 700; color: #fff; letter-spacing: 0.02em;">ShopCalm</span>
+                                    <span style="font-size: 0.68rem; color: rgba(255, 255, 255, 0.6); margin-left: auto;">now</span>
+                                </div>
+                                <div id="previewTitle" style="font-size: 0.85rem; font-weight: 700; color: #fff; line-height: 1.3; margin-bottom: 4px;">
+                                    Notification Title
+                                </div>
+                                <div id="previewBody" style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.9); line-height: 1.4;">
+                                    Message body preview will appear here...
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
-
-                <!-- Dynamic Placeholders Legend -->
-                <div class="mb-3">
-                    <div class="d-flex align-items-center justify-content-between mb-1.5">
-                        <label class="form-label small fw-bold text-muted text-uppercase mb-0" style="font-size: 0.7rem; letter-spacing: 0.05em;">
-                            Click to insert dynamic placeholder:
-                        </label>
-                    </div>
-                    <div class="d-flex flex-wrap gap-1.5" id="dynamicTagsContainer">
-                        <!-- Populated via JS -->
-                    </div>
-                </div>
-
-                <!-- Single Unified Message Editor (No Multi-tabs, Clean & Direct) -->
-                <div class="mb-3">
-                    <label class="form-label small fw-bold text-dark mb-1">Notification Title</label>
-                    <input type="text" class="form-control" id="modalTitle" name="title" placeholder="Type notification headline..." required onkeyup="updateLivePreview()">
-                </div>
-                <div class="mb-4">
-                    <label class="form-label small fw-bold text-dark mb-1">Notification Message</label>
-                    <textarea class="form-control" id="modalBody" name="body" rows="3" placeholder="Type your custom notification message..." required onkeyup="updateLivePreview()"></textarea>
-                </div>
-
-                <!-- Live Mobile Lockscreen Preview Box -->
-                <div class="mt-4 p-3.5 bg-dark rounded-4 text-white shadow-sm">
-                    <div class="d-flex align-items-center justify-content-between mb-2.5 pb-2 border-bottom border-secondary">
-                        <div class="small text-uppercase text-secondary fw-semibold d-flex align-items-center gap-1.5" style="font-size: 0.68rem; letter-spacing: 0.08em;">
-                            <i class="bi bi-phone"></i> Live Device Lock-Screen Preview
-                        </div>
-                    </div>
-
-                    <div class="p-3 rounded-3" style="background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(8px);">
-                        <div class="d-flex align-items-center gap-2 mb-1.5">
-                            <div style="width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #ec4899, #db2777); display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 800; color: #fff;">
-                                S
-                            </div>
-                            <span style="font-size: 0.78rem; font-weight: 700; color: #fff; letter-spacing: 0.02em;">ShopCalm</span>
-                            <span style="font-size: 0.68rem; color: rgba(255, 255, 255, 0.6); margin-left: auto;">now</span>
-                        </div>
-                        <div id="previewTitle" style="font-size: 0.85rem; font-weight: 700; color: #fff; line-height: 1.3; margin-bottom: 3px;">
-                            Notification Title
-                        </div>
-                        <div id="previewBody" style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.9); line-height: 1.4;">
-                            Message body preview will appear here...
-                        </div>
-                    </div>
-                </div>
-
             </div>
 
             <!-- Modal Footer -->
             <div class="modal-footer border-top px-4 py-3 bg-light">
-                <button type="button" class="btn btn-outline-secondary px-3.5 py-2 rounded-pill fw-medium" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-outline-secondary px-4 py-2 rounded-pill fw-medium" data-bs-dismiss="modal">Cancel</button>
                 <button type="submit" class="btn btn-primary px-4 py-2 rounded-pill fw-semibold shadow-sm">
                     <i class="bi bi-check2-circle me-1"></i> Save Configuration
                 </button>
