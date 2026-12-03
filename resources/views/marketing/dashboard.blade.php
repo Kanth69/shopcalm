@@ -104,15 +104,54 @@
 </div>
 
 <!-- ======================================================== -->
-<!-- 3. PERFORMANCE BREAKDOWN: CAMPAIGN TYPES & REGIONS      -->
+<!-- 2B. VISUAL ANALYTICS CHARTS (7-DAY TREND & TYPE MIX)     -->
+<!-- ======================================================== -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
+            <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-graph-up-arrow text-primary fs-5"></i>
+                    <h6 class="mb-0 fw-bold text-dark">7-Day Push Delivery Trend</h6>
+                </div>
+                <span class="text-muted small" style="font-size: 11px;">Phones Reached vs Broadcasts</span>
+            </div>
+            <div class="card-body p-4">
+                <div style="height: 230px;">
+                    <canvas id="pushTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
+            <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-pie-chart-fill text-primary fs-5"></i>
+                    <h6 class="mb-0 fw-bold text-dark">Campaign Mix</h6>
+                </div>
+                <span class="text-muted small" style="font-size: 11px;">By Type</span>
+            </div>
+            <div class="card-body p-4 d-flex align-items-center justify-content-center">
+                <div style="height: 230px; width: 100%;">
+                    <canvas id="campaignMixChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ======================================================== -->
+<!-- 3. PERFORMANCE BREAKDOWN: CAMPAIGN TYPES & LANGUAGES     -->
 <!-- ======================================================== -->
 <div class="row g-4 mb-4">
     <!-- Campaign Types Performance -->
-    <div class="col-lg-7">
+    <div class="col-lg-6">
         <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
-            <div class="card-header bg-white py-3.5 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-pie-chart-fill text-primary fs-5"></i>
+                    <i class="bi bi-bar-chart-fill text-primary fs-5"></i>
                     <h6 class="mb-0 fw-bold text-dark">Campaign Performance by Type</h6>
                 </div>
                 <span class="text-muted small" style="font-size: 11px;">Breakdown across presets</span>
@@ -120,12 +159,13 @@
             <div class="card-body p-4">
                 @php
                     $presetNames = [
-                        'seasonal' => ['🌸 Festive & Seasonal', 'bg-danger'],
-                        'flash_sale' => ['⚡ Flash Sale', 'bg-warning text-dark'],
-                        'birthday' => ['🎂 Birthday Special', 'bg-info text-dark'],
-                        'dormant' => ['👋 Win-Back Dormant', 'bg-dark'],
-                        'wallet_expiry' => ['💰 Wallet Expiry', 'bg-success'],
-                        'custom' => ['🎯 Custom Campaign', 'bg-secondary'],
+                        'seasonal'      => ['Festive & Seasonal', 'bg-danger'],
+                        'flash_sale'    => ['Flash Sale', 'bg-warning text-dark'],
+                        'new_arrivals'  => ['New Arrivals', 'bg-primary'],
+                        'birthday'      => ['Birthday Special', 'bg-info text-dark'],
+                        'dormant'       => ['Win-Back Dormant', 'bg-dark'],
+                        'wallet_expiry' => ['Wallet Expiry', 'bg-success'],
+                        'custom'        => ['Custom Campaign', 'bg-secondary'],
                     ];
                 @endphp
 
@@ -133,29 +173,29 @@
                     <table class="table align-middle mb-0">
                         <thead class="table-light text-muted small text-uppercase">
                             <tr>
-                                <th style="font-size: 0.72rem;" class="ps-3 py-2.5">Campaign Preset</th>
-                                <th class="text-center py-2.5" style="font-size: 0.72rem;">Broadcasts</th>
-                                <th class="text-center py-2.5" style="font-size: 0.72rem;">Phones Reached</th>
-                                <th class="text-end pe-3 py-2.5" style="font-size: 0.72rem;">Status</th>
+                                <th style="font-size: 0.72rem;" class="ps-3 py-2">Campaign Preset</th>
+                                <th class="text-center py-2" style="font-size: 0.72rem;">Broadcasts</th>
+                                <th class="text-center py-2" style="font-size: 0.72rem;">Phones Reached</th>
+                                <th class="text-end pe-3 py-2" style="font-size: 0.72rem;">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($typeStats as $stat)
                                 @php
-                                    $info = $presetNames[$stat->campaign_type] ?? ['📢 ' . ucfirst(str_replace('_', ' ', $stat->campaign_type)), 'bg-light text-dark border'];
+                                    $info = $presetNames[$stat->campaign_type] ?? [ucfirst(str_replace('_', ' ', $stat->campaign_type)), 'bg-light text-dark border'];
                                 @endphp
                                 <tr>
                                     <td class="py-3 ps-3">
                                         <span class="fw-semibold text-dark small">{{ $info[0] }}</span>
                                     </td>
                                     <td class="text-center py-3">
-                                        <span class="badge bg-light text-dark border rounded-pill px-2.5 py-1 font-monospace">{{ $stat->count }}</span>
+                                        <span class="badge bg-light text-dark border rounded-pill px-3 py-1 font-monospace">{{ $stat->count }}</span>
                                     </td>
                                     <td class="text-center py-3">
                                         <span class="fw-bold text-dark small">{{ number_format($stat->total_delivered ?? 0) }}</span>
                                     </td>
                                     <td class="text-end pe-3 py-3">
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small px-2.5 py-1">Active</span>
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small px-3 py-1">Active</span>
                                     </td>
                                 </tr>
                             @empty
@@ -173,55 +213,50 @@
     </div>
 
     <!-- Language & Regional Audience Reach -->
-    <div class="col-lg-5">
+    <div class="col-lg-6">
         <div class="card border-0 shadow-sm rounded-4 h-100 bg-white">
-            <div class="card-header bg-white py-3.5 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div class="d-flex align-items-center gap-2">
                     <i class="bi bi-translate text-success fs-5"></i>
-                    <h6 class="mb-0 fw-bold text-dark">Language &amp; Regional Reach</h6>
+                    <h6 class="mb-0 fw-bold text-dark">Language Reach &amp; Localized Templates</h6>
                 </div>
-                <span class="text-muted small" style="font-size: 11px;">Pincode Mapped</span>
+                <span class="text-muted small" style="font-size: 11px;">Profile + Pincode Matched</span>
             </div>
             <div class="card-body p-4">
-                @php
-                    $langs = [
-                        'te' => ['🗣️ Telugu (తెలుగు)', 'AP & Telangana (50-53xxx)', '#7c3aed'],
-                        'hi' => ['🗣️ Hindi (हिंदी)', 'North & Central India', '#ea580c'],
-                        'en' => ['🌐 English', 'Global / Pan-India', '#0284c7'],
-                        'ta' => ['🗣️ Tamil (தமிழ்)', 'Tamil Nadu (60-64xxx)', '#059669'],
-                        'kn' => ['🗣️ Kannada (ಕನ್ನಡ)', 'Karnataka (56-59xxx)', '#d97706'],
-                        'all' => ['🌐 Pan-India (All)', 'All Languages & Circles', '#ec4899'],
-                    ];
-                @endphp
+                <div style="height: 155px;" class="mb-3">
+                    <canvas id="languageReachChart"></canvas>
+                </div>
 
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
                         <thead class="table-light text-muted small text-uppercase">
                             <tr>
-                                <th style="font-size: 0.72rem;" class="ps-3 py-2.5">Language &amp; Region</th>
-                                <th class="text-end pe-3 py-2.5" style="font-size: 0.72rem;">Broadcasts</th>
+                                <th style="font-size: 0.72rem;" class="ps-3 py-2">Language &amp; Region</th>
+                                <th class="text-center py-2" style="font-size: 0.72rem;">Active Devices</th>
+                                <th class="text-end pe-3 py-2" style="font-size: 0.72rem;">Templates Sent</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($langs as $code => $data)
-                                @php
-                                    $found = $languageStats->firstWhere('target_language', $code);
-                                    $cnt = $found ? $found->count : 0;
-                                @endphp
+                            @foreach($localizedLanguageStats as $code => $data)
                                 <tr>
-                                    <td class="py-3 ps-3">
-                                        <div class="d-flex align-items-center gap-2.5">
-                                            <span class="rounded-circle d-inline-block flex-shrink-0" style="width: 8px; height: 8px; background-color: {{ $data[2] }};"></span>
+                                    <td class="py-2 ps-3">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="rounded-circle d-inline-block flex-shrink-0" style="width: 8px; height: 8px; background-color: {{ $data['color'] }};"></span>
                                             <div>
-                                                <div class="fw-semibold text-dark small" style="font-size: 0.82rem;">{{ $data[0] }}</div>
-                                                <div class="text-muted" style="font-size: 11px;">{{ $data[1] }}</div>
+                                                <div class="fw-semibold text-dark small" style="font-size: 0.82rem;">{{ $data['label'] }}</div>
+                                                <div class="text-muted" style="font-size: 11px;">{{ $data['region'] }}</div>
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="text-end pe-3 py-3">
-                                        @if($cnt > 0)
-                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill font-monospace small px-2.5 py-1">
-                                                {{ $cnt }} sent
+                                    <td class="text-center py-2">
+                                        <span class="badge bg-light text-dark border rounded-pill font-monospace px-2 py-1" style="font-size: 11px;">
+                                            {{ $data['devices'] }}
+                                        </span>
+                                    </td>
+                                    <td class="text-end pe-3 py-2">
+                                        @if($data['campaigns'] > 0)
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill font-monospace small px-3 py-1">
+                                                {{ $data['campaigns'] }} sent
                                             </span>
                                         @else
                                             <span class="text-muted small font-monospace" style="font-size: 11px;">0 sent</span>
@@ -328,3 +363,107 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const trendData = @json($dailyTrend);
+    const typeData = @json($typeStats);
+    const langData = @json(array_values($localizedLanguageStats));
+
+    const trendCtx = document.getElementById('pushTrendChart');
+    if (trendCtx) {
+        new Chart(trendCtx, {
+            type: 'bar',
+            data: {
+                labels: trendData.map(d => d.label),
+                datasets: [
+                    {
+                        label: 'Phones Reached',
+                        data: trendData.map(d => d.delivered),
+                        backgroundColor: 'rgba(79, 70, 229, 0.85)',
+                        borderRadius: 8,
+                        barPercentage: 0.55
+                    },
+                    {
+                        label: 'Broadcasts',
+                        data: trendData.map(d => d.broadcasts),
+                        type: 'line',
+                        borderColor: '#ec4899',
+                        backgroundColor: 'rgba(236, 72, 153, 0.15)',
+                        tension: 0.35,
+                        borderWidth: 2.5,
+                        pointRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true } } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    const mixCtx = document.getElementById('campaignMixChart');
+    if (mixCtx) {
+        const labels = typeData.length ? typeData.map(t => (t.campaign_type || 'custom').replace(/_/g, ' ').toUpperCase()) : ['No Campaigns'];
+        const values = typeData.length ? typeData.map(t => Number(t.count || 0)) : [1];
+        const colors = typeData.length ? ['#4f46e5', '#ec4899', '#f59e0b', '#10b981', '#0284c7', '#64748b'] : ['#e2e8f0'];
+
+        new Chart(mixCtx, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '66%',
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } } }
+            }
+        });
+    }
+
+    const langCtx = document.getElementById('languageReachChart');
+    if (langCtx) {
+        new Chart(langCtx, {
+            type: 'bar',
+            data: {
+                labels: langData.map(l => l.label.replace(/\s*\(.*?\)/g, '')),
+                datasets: [
+                    {
+                        label: 'Active Devices',
+                        data: langData.map(l => l.devices),
+                        backgroundColor: 'rgba(16, 185, 129, 0.8)',
+                        borderRadius: 6
+                    },
+                    {
+                        label: 'Localized Templates Sent',
+                        data: langData.map(l => l.campaigns),
+                        backgroundColor: 'rgba(99, 102, 241, 0.85)',
+                        borderRadius: 6
+                    }
+                ]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, font: { size: 11 } } } },
+                scales: {
+                    x: { beginAtZero: true, ticks: { precision: 0 } },
+                    y: { grid: { display: false } }
+                }
+            }
+        });
+    }
+});
+</script>
+@endpush

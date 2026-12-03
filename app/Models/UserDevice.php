@@ -104,4 +104,34 @@ class UserDevice extends Model
 
         return $query;
     }
+
+    /**
+     * Resolve customer preferred language ('te', 'hi', 'kn', or 'en') using profile preference or regional address.
+     */
+    public function resolveLanguage(): string
+    {
+        $pref = strtolower(trim((string) ($this->user?->profile?->preferred_language ?? '')));
+        if (in_array($pref, ['en', 'te', 'hi', 'kn'], true)) {
+            return $pref;
+        }
+
+        $addresses = $this->user?->addresses ?? collect();
+        foreach ($addresses as $addr) {
+            $state = strtolower(trim((string) ($addr->state ?? '')));
+            $zip   = trim((string) ($addr->zip ?? ''));
+
+            if (in_array($state, ['andhra pradesh', 'telangana', 'ap', 'ts'], true) || preg_match('/^5[0-3]/', $zip)) {
+                return 'te';
+            }
+            if ($state === 'karnataka' || preg_match('/^5[6-9]/', $zip)) {
+                return 'kn';
+            }
+            if (in_array($state, ['delhi', 'uttar pradesh', 'rajasthan', 'madhya pradesh', 'bihar', 'haryana', 'up', 'mp'], true)
+                || preg_match('/^(11|20|22|30|46|80)/', $zip)) {
+                return 'hi';
+            }
+        }
+
+        return 'en';
+    }
 }

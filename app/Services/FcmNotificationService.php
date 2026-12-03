@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AppNotification;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
@@ -201,6 +202,47 @@ class FcmNotificationService
         // Fallback to user.fcm_token if user_devices was empty
         if ($devices->isEmpty() && !empty($user->fcm_token)) {
             if ($this->sendToToken($user->fcm_token, $title, $body, $data)) {
+                $sentCount++;
+            }
+        }
+
+        return $sentCount;
+    }
+
+    /**
+     * Broadcast an AppNotification to all matching devices using each user's localized copy (with English fallback).
+     */
+    public function broadcastAppNotification(AppNotification $notification): int
+    {
+        $devices = UserDevice::targetAudience(
+            $notification->target_gender ?? 'all',
+            $notification->target_age_group ?? 'all',
+            $notification->target_activity ?? 'all',
+            $notification->target_language ?? 'all'
+        )
+            ->with([
+                'user.profile:id,user_id,preferred_language',
+                'user.addresses:id,user_id,state,zip',
+            ])
+            ->get()
+            ->unique('fcm_token');
+
+        $payload = [
+            'type'          => 'broadcast',
+            'screen'        => $notification->destination_type,
+            'campaign_type' => $notification->campaign_type ?? 'custom',
+        ];
+
+        if ($notification->destination_type === 'category' && !empty($notification->destination_id)) {
+            $payload['category_id'] = (string) $notification->destination_id;
+        }
+
+        $sentCount = 0;
+        foreach ($devices as $device) {
+            $lang = $device->resolveLanguage();
+            $copy = $notification->getLocalizedContent($lang);
+
+            if ($this->sendToToken($device->fcm_token, $copy['title'], $copy['body'], $payload, $notification->banner_image)) {
                 $sentCount++;
             }
         }

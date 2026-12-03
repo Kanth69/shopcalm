@@ -124,19 +124,13 @@
             </label>
             <div class="d-flex flex-wrap gap-2.5" id="presetButtons">
                 <button type="button" class="preset-pill-btn active" data-preset="seasonal">
-                    🌸 Festive &amp; Seasonal
+                    Festive &amp; Seasonal
                 </button>
                 <button type="button" class="preset-pill-btn" data-preset="flash_sale">
-                    ⚡ Flash Sale (40% OFF)
+                    Flash Sale (40% OFF)
                 </button>
-                <button type="button" class="preset-pill-btn" data-preset="birthday">
-                    🎂 Birthday Special
-                </button>
-                <button type="button" class="preset-pill-btn" data-preset="dormant">
-                    👋 Win-Back Dormant
-                </button>
-                <button type="button" class="preset-pill-btn" data-preset="wallet_expiry">
-                    💰 Wallet Expiry Reminder
+                <button type="button" class="preset-pill-btn" data-preset="new_arrivals">
+                    New Arrivals
                 </button>
                 <button type="button" class="preset-pill-btn" data-preset="custom">
                     <i class="bi bi-pencil-square"></i> Custom Campaign
@@ -148,60 +142,110 @@
     <div class="row g-4 mb-4">
         <!-- Composer Left Column -->
         <div class="col-lg-7">
-            <!-- 2. Content & Language -->
+            <!-- 2. Multi-Language Content Composer -->
             <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
-                <div class="card-header bg-white py-3.5 px-4 border-bottom">
-                    <h6 class="mb-0 fw-bold text-dark">Step 2: Notification Copy &amp; Language</h6>
+                <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h6 class="mb-0 fw-bold text-dark">Step 2: Notification Copy (Multi-Language)</h6>
+                    <span class="badge bg-indigo-subtle text-primary border rounded-pill px-3 py-1" style="font-size: 11px;">
+                        1 Broadcast &rarr; Auto-matched per User
+                    </span>
                 </div>
                 <div class="card-body p-4">
-                    <!-- Language Selection -->
-                    <div class="mb-3.5">
-                        <label class="form-label fw-semibold text-dark small d-flex align-items-center justify-content-between mb-1.5">
-                            <span>Language Targeting (Auto-translates Copy)</span>
-                            <span class="badge bg-light text-muted border rounded-pill px-2 py-0.5" style="font-size: 10.5px;">Regional Pincode Matched</span>
-                        </label>
-                        <select name="target_language" id="languageSelect" class="form-select form-control-custom">
-                            <option value="all" selected>🌐 All Languages (Pan-India Broadcast)</option>
-                            <option value="te">🗣️ Telugu (తెలుగు) — AP &amp; Telangana (50-53xxx)</option>
-                            <option value="hi">🗣️ Hindi (हिंदी) — North &amp; Central India</option>
-                            <option value="en">🗣️ English Only (Global / Pan-India)</option>
-                            <option value="ta">🗣️ Tamil (தமிழ்) — Tamil Nadu (60-64xxx)</option>
-                            <option value="kn">🗣️ Kannada (ಕನ್ನಡ) — Karnataka (56-59xxx)</option>
-                        </select>
-                        <div class="form-text small text-muted mt-1.5" style="font-size: 0.78rem;">
-                            <i class="bi bi-geo-alt text-primary me-1"></i> Automatically targets customers by registered language or matches delivery address pincodes.
+                    <input type="hidden" name="target_language" id="languageSelect" value="all">
+
+                    <div class="alert alert-light border rounded-3 py-2 px-3 mb-3 small text-muted" style="font-size: 0.78rem;">
+                        English is the default fallback for everyone. Optionally add Telenglish, Hinglish, or Kanglish copy in the tabs below &mdash; empty tabs automatically fall back to English.
+                    </div>
+
+                    <!-- Language Variant Tabs -->
+                    <ul class="nav nav-pills gap-2 mb-3" id="langTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active rounded-pill px-3 py-2 fw-semibold small" id="tab-en" data-bs-toggle="pill" data-bs-target="#pane-en" data-lang="en" type="button" role="tab">
+                                English (Default) <span class="text-warning">*</span>
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-3 py-2 fw-semibold small border" id="tab-te" data-bs-toggle="pill" data-bs-target="#pane-te" data-lang="te" type="button" role="tab">
+                                Telugu (Telenglish)
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-3 py-2 fw-semibold small border" id="tab-hi" data-bs-toggle="pill" data-bs-target="#pane-hi" data-lang="hi" type="button" role="tab">
+                                Hindi (Hinglish)
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill px-3 py-2 fw-semibold small border" id="tab-kn" data-bs-toggle="pill" data-bs-target="#pane-kn" data-lang="kn" type="button" role="tab">
+                                Kannada (Kanglish)
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content mb-3">
+                        <!-- English (Default Required) -->
+                        <div class="tab-pane fade show active" id="pane-en" role="tabpanel">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold text-dark small mb-2">English Title (Default) <span class="text-danger">*</span></label>
+                                <input type="text" name="title" id="pushTitleInput" class="form-control form-control-custom lang-title-input" data-lang="en" placeholder="e.g. Festive Season Mega Deals Are Live!" value="Festive Season Mega Deals Are Live!" required maxlength="255">
+                            </div>
+                            <div>
+                                <label class="form-label fw-semibold text-dark small mb-2">English Message Body (Default) <span class="text-danger">*</span></label>
+                                <textarea name="body" id="pushBodyInput" class="form-control form-control-custom lang-body-input" data-lang="en" rows="3" placeholder="Explore trending styles and exclusive bundle offers. Tap to shop now!" required maxlength="1000">Explore trending styles and exclusive bundle offers. Tap to shop now!</textarea>
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- Headline / Title -->
-                    <div class="mb-3.5">
-                        <label class="form-label fw-semibold text-dark small mb-1.5">Notification Title <span class="text-danger">*</span></label>
-                        <input type="text" name="title" id="pushTitleInput" class="form-control form-control-custom" placeholder="e.g. ✨ Festive Season Mega Deals Are Live!" value="✨ Festive Season Mega Deals Are Live!" required maxlength="255">
-                        <div class="form-text small text-muted mt-1.5" style="font-size: 0.78rem;">Punchy lock-screen title. Under 50 characters recommended for mobile readability.</div>
-                    </div>
+                        <!-- Telugu (Optional Telenglish) -->
+                        <div class="tab-pane fade" id="pane-te" role="tabpanel">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold text-dark small mb-2">Telugu / Telenglish Title (Optional)</label>
+                                <input type="text" name="translations[te][title]" id="pushTitleTe" class="form-control form-control-custom lang-title-input" data-lang="te" placeholder="e.g. Festive Mega Deals Live Ayyayi! (Optional)" maxlength="255">
+                            </div>
+                            <div>
+                                <label class="form-label fw-semibold text-dark small mb-2">Telugu / Telenglish Body (Optional)</label>
+                                <textarea name="translations[te][body]" id="pushBodyTe" class="form-control form-control-custom lang-body-input" data-lang="te" rows="3" placeholder="e.g. Trending collections &amp; special combo offers stock ayipoye lopu ipude order cheyyandi!" maxlength="1000"></textarea>
+                            </div>
+                        </div>
 
-                    <!-- Message Body -->
-                    <div class="mb-3.5">
-                        <label class="form-label fw-semibold text-dark small mb-1.5">Message Body <span class="text-danger">*</span></label>
-                        <textarea name="body" id="pushBodyInput" class="form-control form-control-custom" rows="3" placeholder="Explore trending festive styles, ethnic wear, and exclusive bundle offers. Tap to shop now! 🛍️" required maxlength="1000">Explore trending festive styles, ethnic wear, and exclusive bundle offers. Tap to shop now! 🛍️</textarea>
-                        <div class="form-text small text-muted mt-1.5" style="font-size: 0.78rem;">Full notification text displayed on user phones.</div>
+                        <!-- Hindi (Optional Hinglish) -->
+                        <div class="tab-pane fade" id="pane-hi" role="tabpanel">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold text-dark small mb-2">Hindi / Hinglish Title (Optional)</label>
+                                <input type="text" name="translations[hi][title]" id="pushTitleHi" class="form-control form-control-custom lang-title-input" data-lang="hi" placeholder="e.g. Festive Mega Deals Live Ho Chuke Hain! (Optional)" maxlength="255">
+                            </div>
+                            <div>
+                                <label class="form-label fw-semibold text-dark small mb-2">Hindi / Hinglish Body (Optional)</label>
+                                <textarea name="translations[hi][body]" id="pushBodyHi" class="form-control form-control-custom lang-body-input" data-lang="hi" rows="3" placeholder="e.g. Trending styles aur special combo offers par heavy discount. Abhi tap karein!" maxlength="1000"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Kannada (Optional Kanglish) -->
+                        <div class="tab-pane fade" id="pane-kn" role="tabpanel">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold text-dark small mb-2">Kannada / Kanglish Title (Optional)</label>
+                                <input type="text" name="translations[kn][title]" id="pushTitleKn" class="form-control form-control-custom lang-title-input" data-lang="kn" placeholder="e.g. Festive Mega Deals Live Aagide! (Optional)" maxlength="255">
+                            </div>
+                            <div>
+                                <label class="form-label fw-semibold text-dark small mb-2">Kannada / Kanglish Body (Optional)</label>
+                                <textarea name="translations[kn][body]" id="pushBodyKn" class="form-control form-control-custom lang-body-input" data-lang="kn" rows="3" placeholder="e.g. Trending collections mattu special combo offers stock mugiyuva munche eegale shop maadi!" maxlength="1000"></textarea>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Rich Banner Image URL -->
                     <div class="mb-1">
-                        <label class="form-label fw-semibold text-dark small mb-1.5">Banner Image URL (Optional)</label>
-                        <input type="url" name="banner_image" id="pushImageInput" class="form-control form-control-custom" placeholder="https://your-domain.com/storage/banners/festive-sale.jpg" value="{{ old('banner_image') }}">
-                        <div class="form-text small text-muted mt-1.5" style="font-size: 0.78rem;">Optional image shown on Android &amp; iOS expanded push alerts.</div>
+                        <label class="form-label fw-semibold text-dark small mb-2">Banner Image URL (Optional)</label>
+                        <input type="url" name="banner_image" id="pushImageInput" class="form-control form-control-custom" placeholder="https://shopcalm.in/storage/banners/festive-sale.webp" value="{{ old('banner_image') }}">
+                        <div class="form-text small text-muted mt-2" style="font-size: 0.78rem;">Optional image shown on Android &amp; iOS expanded push alerts.</div>
                     </div>
                 </div>
             </div>
 
             <!-- 3. Automated Routing & Target Audience Summary -->
             <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
-                <div class="card-header bg-white py-3.5 px-4 border-bottom d-flex align-items-center justify-content-between">
+                <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
                     <h6 class="mb-0 fw-bold text-dark">Step 3: Audience &amp; In-App Destination</h6>
-                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5 py-1 small">
-                        ⚡ Auto-Configured
+                    <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 small">
+                        Auto-Configured
                     </span>
                 </div>
                 <div class="card-body p-4">
@@ -209,13 +253,13 @@
                     <div class="p-3 rounded-4 bg-light border d-flex flex-wrap align-items-center justify-content-between gap-3 mb-2">
                         <div>
                             <div class="fw-bold text-dark small mb-1" id="autoPresetSummaryTitle">
-                                🌸 Festive Campaign Automation
+                                Festive &amp; Seasonal Broadcast
                             </div>
                             <div class="text-muted small" style="font-size: 0.8rem;" id="autoPresetSummaryDesc">
-                                Targeting: <strong>All Active Devices</strong> &bull; Tapping opens: <strong>Offers Hub</strong>
+                                Targeting: <strong>All Active Devices (Localized)</strong> &bull; Tapping opens: <strong>Offers Hub</strong>
                             </div>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1.5 fw-semibold d-flex align-items-center gap-1.5" id="toggleAdvancedBtn" style="font-size: 0.8rem;">
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-2 fw-semibold d-flex align-items-center gap-2" id="toggleAdvancedBtn" style="font-size: 0.8rem;">
                             <i class="bi bi-sliders"></i>
                             <span id="toggleBtnText">Customize Manually</span>
                         </button>
@@ -225,7 +269,7 @@
                     <div id="advancedSection" class="d-none pt-3">
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold text-dark small mb-1.5">Gender</label>
+                                <label class="form-label fw-semibold text-dark small mb-2">Gender</label>
                                 <select name="target_gender" id="genderSelect" class="form-select rounded-3">
                                     <option value="all" selected>All Genders</option>
                                     <option value="Female">Female Only</option>
@@ -234,10 +278,9 @@
                             </div>
 
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold text-dark small mb-1.5">Age Filter</label>
+                                <label class="form-label fw-semibold text-dark small mb-2">Age Filter</label>
                                 <select name="target_age_group" id="ageSelect" class="form-select rounded-3">
                                     <option value="all" selected>All Ages</option>
-                                    <option value="birthday_month">🎂 Birthday This Month</option>
                                     <option value="under_25">Under 25 Yrs</option>
                                     <option value="25_40">25 - 40 Yrs</option>
                                     <option value="over_40">40+ Yrs</option>
@@ -245,17 +288,10 @@
                             </div>
                         </div>
 
+                        <input type="hidden" name="target_activity" id="activitySelect" value="all">
                         <div class="row g-3 mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold text-dark small mb-1.5">Activity</label>
-                                <select name="target_activity" id="activitySelect" class="form-select rounded-3">
-                                    <option value="all" selected>All Active</option>
-                                    <option value="dormant">Dormant (&gt;30d inactive)</option>
-                                </select>
-                            </div>
-
-                            <div class="col-md-6">
-                                <label class="form-label fw-semibold text-dark small mb-1.5">Tapping Opens</label>
+                            <div class="col-md-12">
+                                <label class="form-label fw-semibold text-dark small mb-2">Tapping Opens</label>
                                 <select name="destination_type" id="destinationType" class="form-select rounded-3" required>
                                     <option value="offers" selected>Offers &amp; Deals Hub</option>
                                     <option value="home">App Home Screen</option>
@@ -266,7 +302,7 @@
                         </div>
 
                         <div class="mb-2 d-none" id="categoryGroup">
-                            <label class="form-label fw-semibold text-dark small mb-1.5">Category</label>
+                            <label class="form-label fw-semibold text-dark small mb-2">Category</label>
                             <select name="category_id" id="categorySelect" class="form-select rounded-3">
                                 <option value="" disabled selected>-- Choose Category --</option>
                                 @foreach($categories as $cat)
@@ -299,12 +335,12 @@
 
                     <div>
                         @if(isset($isSuperAdmin) && $isSuperAdmin)
-                            <button type="submit" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-flex align-items-center gap-2" onclick="return confirm('Broadcast this push notification alert to customer devices now?');">
+                            <button type="submit" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-flex align-items-center gap-2" id="pushSubmitBtn" data-confirm-title="Broadcast Push Now?" data-confirm-text="This push notification will be sent to all matching customer devices right away." data-confirm-btn="Yes, Broadcast Now">
                                 <i class="bi bi-send-fill"></i>
                                 <span>Broadcast Push Now</span>
                             </button>
                         @else
-                            <button type="submit" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-flex align-items-center gap-2" onclick="return confirm('Submit this push notification draft for Super Admin approval?');">
+                            <button type="submit" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm d-flex align-items-center gap-2" id="pushSubmitBtn" data-confirm-title="Submit for Approval?" data-confirm-text="This push notification draft will be queued for Super Admin approval." data-confirm-btn="Yes, Submit Draft">
                                 <i class="bi bi-send-check-fill"></i>
                                 <span>Submit for Approval</span>
                             </button>
@@ -317,8 +353,12 @@
         <!-- Right Column: Clean Phone Mockup Preview -->
         <div class="col-lg-5">
             <div class="sticky-top" style="top: 88px; z-index: 10;">
-                <div class="text-center mb-3">
-                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Live Lock-Screen Mobile Preview</span>
+                <div class="d-flex align-items-center justify-content-between mb-3 px-2">
+                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.5px;">Live Lock-Screen Preview</span>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Preview OS Toggle">
+                        <button type="button" class="btn btn-primary rounded-start-pill px-3 py-1 fw-semibold active" id="previewOsIos" data-os="ios" style="font-size: 0.72rem;">iOS</button>
+                        <button type="button" class="btn btn-outline-secondary rounded-end-pill px-3 py-1 fw-semibold" id="previewOsAndroid" data-os="android" style="font-size: 0.72rem;">Android</button>
+                    </div>
                 </div>
 
                 <!-- Phone Frame -->
@@ -339,31 +379,33 @@
                             <!-- Lock Screen Clock -->
                             <div class="text-center text-white my-3">
                                 <div class="display-5 fw-bold" id="phoneClock" style="letter-spacing: -1px;">09:41</div>
-                                <div class="small opacity-75 mt-0.5" style="font-size: 11px;">{{ date('l, F j') }}</div>
+                                <div class="small opacity-75 mt-1" style="font-size: 11px;">{{ date('l, F j') }}</div>
                             </div>
 
-                            <!-- Floating iOS Push Banner Preview -->
-                            <div class="mx-3 phone-notification-card text-dark shadow-sm">
-                                <div class="d-flex align-items-center justify-content-between mb-2 pb-0.5">
+                            <!-- Floating Push Banner Preview -->
+                            <div class="mx-3 phone-notification-card text-dark shadow-sm" id="phoneNotificationCard">
+                                <div class="d-flex align-items-center justify-content-between mb-2">
                                     <div class="d-flex align-items-center gap-2">
-                                        <div class="shadow-xs d-flex align-items-center justify-content-center text-white flex-shrink-0" style="background: linear-gradient(135deg, #ec4899, #db2777); width: 24px; height: 24px; border-radius: 6px;">
-                                            <i class="bi bi-bag-heart-fill" style="font-size: 12px; line-height: 1;"></i>
+                                        <div class="shadow-xs d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0 bg-white border" style="width: 24px; height: 24px; border-radius: 6px;">
+                                            <img src="{{ asset('images/logo-icon.png') }}" alt="ShopCalm" class="w-100 h-100" style="object-fit: contain; padding: 1px;">
                                         </div>
-                                        <span class="fw-bold text-dark" style="font-size: 11.5px; letter-spacing: 0.4px;">SHOPCALM</span>
+                                        <span class="fw-bold text-dark" id="previewAppName" style="font-size: 11.5px; letter-spacing: 0.4px;">SHOPCALM</span>
+                                        <span class="text-muted d-none" id="previewAndroidMeta" style="font-size: 10.5px;">&bull; now</span>
                                     </div>
-                                    <span class="text-muted" style="font-size: 10.5px;">now</span>
+                                    <span class="text-muted" id="previewIosTime" style="font-size: 10.5px;">now</span>
+                                    <i class="bi bi-chevron-down text-muted d-none" id="previewAndroidChevron" style="font-size: 11px;"></i>
                                 </div>
 
-                                <div class="fw-bold text-dark mb-1.5" id="previewTitle" style="font-size: 13px; line-height: 1.35;">
-                                    ✨ Festive Season Mega Deals Are Live!
+                                <div class="fw-bold text-dark mb-1" id="previewTitle" style="font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                    Festive Season Mega Deals Are Live!
                                 </div>
 
-                                <div class="text-secondary small mb-2" id="previewBody" style="font-size: 12px; line-height: 1.4;">
-                                    Explore trending festive styles, ethnic wear, and exclusive bundle offers. Tap to shop now! 🛍️
+                                <div class="text-secondary small mb-2" id="previewBody" style="font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                                    Explore trending styles and exclusive bundle offers. Tap to shop now!
                                 </div>
 
                                 <div class="notification-banner-preview rounded-3 overflow-hidden d-none mt-2" id="previewBannerContainer">
-                                    <img src="" id="previewBannerImg" class="w-100" style="max-height: 125px; object-fit: cover;" alt="Notification Banner">
+                                    <img src="" id="previewBannerImg" class="w-100" style="max-height: 125px; object-fit: cover;" alt="Notification Banner" onerror="document.getElementById('previewBannerContainer').classList.add('d-none');">
                                 </div>
                             </div>
 
@@ -372,7 +414,12 @@
                     </div>
                 </div>
 
-                <div class="text-center mt-3 text-muted small" style="font-size: 0.75rem;">
+                <div class="text-center mt-3">
+                    <span class="badge bg-light text-secondary border rounded-pill px-3 py-1 fw-semibold" id="previewCharCounter" style="font-size: 0.72rem;">
+                        Title: 0/50 &bull; Body: 0/120
+                    </span>
+                </div>
+                <div class="text-center mt-2 text-muted small" style="font-size: 0.75rem;">
                     <i class="bi bi-info-circle me-1"></i> Renders accurately across Android 12+ and iOS 16+ lock-screens.
                 </div>
             </div>
@@ -382,7 +429,7 @@
 
 <!-- Full Campaign History Table -->
 <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-5 bg-white">
-    <div class="card-header bg-white py-3.5 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-3">
         <div class="d-flex align-items-center gap-2">
             <i class="bi bi-clock-history text-primary fs-5"></i>
             <h6 class="mb-0 fw-bold text-dark">Campaign Submission &amp; Sent Log</h6>
@@ -552,6 +599,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const campaignTypeInput = document.getElementById('campaignTypeInput');
     const languageSelect = document.getElementById('languageSelect');
     const genderSelect = document.getElementById('genderSelect');
+    const pushTitleTe = document.getElementById('pushTitleTe');
+    const pushBodyTe = document.getElementById('pushBodyTe');
+    const pushTitleHi = document.getElementById('pushTitleHi');
+    const pushBodyHi = document.getElementById('pushBodyHi');
+    const pushTitleKn = document.getElementById('pushTitleKn');
+    const pushBodyKn = document.getElementById('pushBodyKn');
     const ageSelect = document.getElementById('ageSelect');
     const activitySelect = document.getElementById('activitySelect');
     const destinationType = document.getElementById('destinationType');
@@ -569,59 +622,105 @@ document.addEventListener('DOMContentLoaded', function () {
     const previewBannerContainer = document.getElementById('previewBannerContainer');
     const previewBannerImg = document.getElementById('previewBannerImg');
 
-    // ⚡ Campaign Presets Configuration (Copy + Auto Applied Targeting)
+    // Campaign Presets (Broadcast only; lifecycle automations live in /marketing/automations)
     const presets = {
         seasonal: {
-            title_label: '🌸 Festive Campaign Automation',
-            desc_label: 'Targeting: All Active Devices • Tapping opens: Offers Hub',
-            en: { title: '✨ Festive Season Mega Deals Are Live!', body: 'Explore trending festive styles, ethnic wear, and exclusive bundle offers. Tap to shop now! 🛍️' },
-            te: { title: '✨ పండుగ స్పెషల్ మెగా ఆఫర్లు లైవ్ అయ్యాయి! 🛍️', body: 'ట్రెండింగ్ ఎత్నిక్ వేర్, ఫెస్టివ్ కలెక్షన్స్ మరియు ప్రత్యేక కాంబో ఆఫర్లు. స్టాక్ ముగిసేలోపే ఇప్పుడే చూడండి!' },
-            hi: { title: '✨ फेस्टिव सीजन महा सेल लाइव! 🛍️', body: 'शानदार एथनिक वियर, फेस्टिव स्टाइल्स और विशेष बंडल्स पर भारी छूट पाएँ। अभी टैप करें!' },
+            title_label: 'Festive & Seasonal Broadcast',
+            desc_label: 'Targeting: All Active Devices (Localized) • Tapping opens: Offers Hub',
+            en: { title: 'Festive Season Mega Deals Are Live!', body: 'Explore trending styles and exclusive bundle offers. Tap to shop now!' },
+            te: { title: 'Festive Mega Deals Live Ayyayi!', body: 'Trending styles & special combo offers stock ayipoye lopu ipude shop cheyyandi!' },
+            hi: { title: 'Festive Mega Deals Live Ho Chuke Hain!', body: 'Trending styles aur special combo offers par heavy discount. Abhi tap karein!' },
+            kn: { title: 'Festive Mega Deals Live Aagide!', body: 'Trending collections mattu special combo offers stock mugiyuva munche eegale shop maadi!' },
             gender: 'all', age: 'all', activity: 'all', destination: 'offers'
         },
         flash_sale: {
-            title_label: '⚡ Flash Sale Automation',
-            desc_label: 'Targeting: All Active Devices • Tapping opens: Offers Hub',
-            en: { title: '⚡ 3-Hour Lightning Flash Sale - Flat 40% OFF!', body: 'Tick-tock! Limited inventory flash sale is live now across top categories. Tap to grab before stock runs out!' },
-            te: { title: '⚡ 3 గంటల లైట్నింగ్ ఫ్లాష్ సేల్ - ఫ్లాట్ 40% తగ్గింపు!', body: 'సమయం వేగంగా ముగుస్తోంది! పరిమిత స్టాక్ మాత్రమే అందుబాటులో ఉంది. ఇప్పుడే ఆర్డర్ చేయండి!' },
-            hi: { title: '⚡ 3 घंटे की लाइटनिंग फ्लैश सेल - फ्लैट 40% छूट!', body: 'समय सीमित है! बेहतरीन प्रोडक्ट्स पर भारी डिस्काउंट पाएँ। तुरंत टैप करें और बचत करें!' },
+            title_label: 'Flash Sale Broadcast',
+            desc_label: 'Targeting: All Active Devices (Localized) • Tapping opens: Offers Hub',
+            en: { title: '3-Hour Lightning Flash Sale - Flat 40% OFF!', body: 'Limited stock flash sale is live now across top categories. Grab yours before it ends!' },
+            te: { title: '3 Hours Flash Sale - Flat 40% OFF!', body: 'Limited stock matrame undi! Offer aipoye lopu ipude order cheskondi.' },
+            hi: { title: '3 Ghante Ki Flash Sale - Flat 40% OFF!', body: 'Limited stock bacha hai! Offer khatam hone se pehle abhi order karein.' },
+            kn: { title: '3 Gante Flash Sale - Flat 40% OFF!', body: 'Limited stock maatra ide! Offer mugiyuva munche eegale order maadi.' },
             gender: 'all', age: 'all', activity: 'all', destination: 'offers'
         },
-        birthday: {
-            title_label: '🎂 Birthday Treat Automation',
-            desc_label: 'Targeting: Birthday Month (DOB) • Tapping opens: Offers Hub',
-            en: { title: '🎂 Happy Birthday Month from ShopCalm!', body: 'Celebrate with an exclusive birthday gift discount just for you. Tap to claim your treat! 🎁' },
-            te: { title: '🎂 జన్మదిన శుభాకాంక్షలు! మీ బర్త్‌డే గిఫ్ట్ ఇక్కడ ఉంది 🎁', body: 'మీ బర్త్‌డే స్పెషల్ గిఫ్ట్ డిస్కౌంట్‌తో షాపింగ్ చేసుకోండి. ఆఫర్ ఈ నెల మాత్రమే అందుబాటులో ఉంటుంది!' },
-            hi: { title: '🎂 जन्मदिन की हार्दिक शुभकामनाएँ! आपका बर्थडे गिफ्ट यहाँ है 🎁', body: 'अपने जन्मदिन के विशेष डिस्काउंट का आनंद लें। आज ही अपने पसंदीदा सामान ऑर्डर करें!' },
-            gender: 'all', age: 'birthday_month', activity: 'all', destination: 'offers'
-        },
-        dormant: {
-            title_label: '👋 Win-Back Inactive Automation',
-            desc_label: 'Targeting: Dormant Users (>30 Days Inactive) • Tapping opens: Offers Hub',
-            en: { title: '👋 We miss you! Here is an exclusive comeback treat', body: 'It has been a while since your last visit. We have added fresh arrivals and a special comeback deal just for you!' },
-            te: { title: '👋 మేము మిమ్మల్ని మిస్ అవుతున్నాము! మీ కోసం ప్రత్యేక ఆఫర్', body: 'మీరు విజిట్ చేసి చాలా రోజులయ్యింది. మీ కోసం సరికొత్త కలెక్షన్లు మరియు స్పెషల్ కమ్‌బ్యాక్ ఆఫర్ సిద్ధంగా ఉన్నాయి!' },
-            hi: { title: '👋 हम आपको मिस कर रहे हैं! खास वेलकम बैक ट्रीट आपके लिए', body: 'बहुत दिन हो गए! आपके लिए नए स्टाइल्स और विशेष वेलकम-बैक डिस्काउंट तैयार हैं।' },
-            gender: 'all', age: 'all', activity: 'dormant', destination: 'offers'
-        },
-        wallet_expiry: {
-            title_label: '💰 Wallet Balance Expiry Automation',
-            desc_label: 'Targeting: Active Wallet Credit Users • Tapping opens: Cart Screen',
-            en: { title: '💰 Don\'t let your ShopCalm Cash expire!', body: 'You have unused wallet reward credits in your account. Apply your wallet balance on your order today!' },
-            te: { title: '💰 మీ ShopCalm క్యాష్ వాలెట్ క్రెడిట్స్ గడువు ముగియకముందే వాడండి!', body: 'మీ వాలెట్ ఖాతాలో రివార్డ్ క్యాష్ సిద్ధంగా ఉంది. మీ తదుపరి ఆర్డర్‌పై ఈ రోజే వర్తింపజేయండి!' },
-            hi: { title: '💰 अपने ShopCalm वॉलेट बैलेंस को एक्सपायर होने से पहले इस्तेमाल करें!', body: 'आपके खाते में अनयूज्ड वॉलेट रिवॉर्ड्स हैं। आज ही अपने ऑर्डर पर वॉलेट बैलेंस का इस्तेमाल करें!' },
-            gender: 'all', age: 'all', activity: 'all', destination: 'cart'
+        new_arrivals: {
+            title_label: 'New Arrivals Broadcast',
+            desc_label: 'Targeting: All Active Devices (Localized) • Tapping opens: Home Screen',
+            en: { title: 'Fresh New Arrivals Just Landed!', body: 'Check out our newest collection handpicked for you. Tap to explore now!' },
+            te: { title: 'Fresh New Arrivals Vachesayi!', body: 'Mee kosam kotha collections ready ga unnayi. Ipude open chesi chudandi!' },
+            hi: { title: 'Fresh New Arrivals Aa Chuke Hain!', body: 'Aapke liye bilkul naya collection ready hai. Abhi tap karke dekhein!' },
+            kn: { title: 'Fresh New Arrivals Bandide!', body: 'Nimmagaagi hosa collection ready ide. Eegale open maadi nodi!' },
+            gender: 'all', age: 'all', activity: 'all', destination: 'home'
         },
         custom: {
-            title_label: '🎯 Custom Campaign Configuration',
-            desc_label: 'Manual Filters Active • Configure parameters below',
-            en: { title: '❄️ Cozy Winter Sweaters - Flat 40% OFF!', body: 'Stay warm this season with cozy knits, cardigans, and jackets. Tap now to shop before stock sells out!' },
-            te: { title: '❄️ వింటర్ స్వెటర్లపై ఫ్లాట్ 40% తగ్గింపు!', body: 'ఈ సీజన్‌లో వెచ్చగా ఉండే స్వెటర్లు, కార్డిగాన్స్ మరియు జాకెట్లు. స్టాక్ ముగిసేలోపే ఇప్పుడే కొనండి!' },
-            hi: { title: '❄️ विंटर स्वेटर्स पर फ्लैट 40% छूट!', body: 'इस सीज़न में स्टाइलिश और गर्म स्वेटर, कार्डिगन और जैकेट पाएँ। स्टॉक खत्म होने से पहले अभी खरीदें!' },
+            title_label: 'Custom Broadcast Campaign',
+            desc_label: 'Manual Filters Active • Configure audience & copy below',
+            en: { title: 'Special Storewide Offer - Today Only!', body: 'Shop your favorites with exclusive savings today. Tap to open ShopCalm!' },
+            te: { title: 'Special Storewide Offer - Today Only!', body: 'Ee roju matrame special discount undi. Ipude ShopCalm open cheyyandi!' },
+            hi: { title: 'Special Storewide Offer - Sirf Aaj!', body: 'Sirf aaj ke liye special discount hai. Abhi ShopCalm open karein!' },
+            kn: { title: 'Special Storewide Offer - Ivattu Maatra!', body: 'Ivattu maatra special discount ide. Eegale ShopCalm open maadi!' },
             gender: 'all', age: 'all', activity: 'all', destination: 'home'
         }
     };
 
     let activePresetKey = 'seasonal';
+    let activeLangTab = 'en';
+
+    function updatePreviewFromActiveTab() {
+        const titleMap = {
+            en: pushTitleInput.value.trim(),
+            te: pushTitleTe ? pushTitleTe.value.trim() : '',
+            hi: pushTitleHi ? pushTitleHi.value.trim() : '',
+            kn: pushTitleKn ? pushTitleKn.value.trim() : '',
+        };
+        const bodyMap = {
+            en: pushBodyInput.value.trim(),
+            te: pushBodyTe ? pushBodyTe.value.trim() : '',
+            hi: pushBodyHi ? pushBodyHi.value.trim() : '',
+            kn: pushBodyKn ? pushBodyKn.value.trim() : '',
+        };
+        const resolvedTitle = titleMap[activeLangTab] || titleMap.en || 'Festive Season Mega Deals Are Live!';
+        const resolvedBody = bodyMap[activeLangTab] || bodyMap.en || 'Explore trending styles and exclusive bundle offers. Tap to shop now!';
+        previewTitle.textContent = resolvedTitle;
+        previewBody.textContent = resolvedBody;
+
+        const charCounter = document.getElementById('previewCharCounter');
+        if (charCounter) {
+            const tLen = resolvedTitle.length;
+            const bLen = resolvedBody.length;
+            charCounter.textContent = `Title: ${tLen}/50 • Body: ${bLen}/120`;
+            charCounter.className = (tLen > 50 || bLen > 120)
+                ? 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill px-3 py-1 fw-semibold'
+                : 'badge bg-light text-secondary border rounded-pill px-3 py-1 fw-semibold';
+        }
+    }
+
+    // iOS / Android Preview Toggle
+    const previewOsIos = document.getElementById('previewOsIos');
+    const previewOsAndroid = document.getElementById('previewOsAndroid');
+    const previewAppName = document.getElementById('previewAppName');
+    const previewIosTime = document.getElementById('previewIosTime');
+    const previewAndroidMeta = document.getElementById('previewAndroidMeta');
+    const previewAndroidChevron = document.getElementById('previewAndroidChevron');
+    const phoneNotificationCard = document.getElementById('phoneNotificationCard');
+
+    function setPreviewOs(os) {
+        const isAndroid = os === 'android';
+        if (previewOsIos && previewOsAndroid) {
+            previewOsIos.className = isAndroid
+                ? 'btn btn-outline-secondary rounded-start-pill px-3 py-1 fw-semibold'
+                : 'btn btn-primary rounded-start-pill px-3 py-1 fw-semibold active';
+            previewOsAndroid.className = isAndroid
+                ? 'btn btn-primary rounded-end-pill px-3 py-1 fw-semibold active'
+                : 'btn btn-outline-secondary rounded-end-pill px-3 py-1 fw-semibold';
+        }
+        if (previewAppName) previewAppName.textContent = isAndroid ? 'ShopCalm' : 'SHOPCALM';
+        if (previewIosTime) previewIosTime.classList.toggle('d-none', isAndroid);
+        if (previewAndroidMeta) previewAndroidMeta.classList.toggle('d-none', !isAndroid);
+        if (previewAndroidChevron) previewAndroidChevron.classList.toggle('d-none', !isAndroid);
+        if (phoneNotificationCard) phoneNotificationCard.style.borderRadius = isAndroid ? '18px' : '16px';
+    }
+    if (previewOsIos) previewOsIos.addEventListener('click', () => setPreviewOs('ios'));
+    if (previewOsAndroid) previewOsAndroid.addEventListener('click', () => setPreviewOs('android'));
 
     // Preset button click handling
     document.querySelectorAll('.preset-pill-btn').forEach(btn => {
@@ -632,7 +731,6 @@ document.addEventListener('DOMContentLoaded', function () {
             activePresetKey = this.dataset.preset;
             campaignTypeInput.value = activePresetKey;
 
-            // Automatically open manual section only if Custom is clicked
             if (activePresetKey === 'custom') {
                 advancedSection.classList.remove('d-none');
                 toggleBtnText.textContent = 'Hide Overrides';
@@ -645,6 +743,14 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // Language tab switching
+    document.querySelectorAll('#langTabs [data-lang]').forEach(tabBtn => {
+        tabBtn.addEventListener('shown.bs.tab', function () {
+            activeLangTab = this.dataset.lang || 'en';
+            updatePreviewFromActiveTab();
+        });
+    });
+
     // Toggle advanced manual controls
     toggleAdvancedBtn.addEventListener('click', function () {
         const isHidden = advancedSection.classList.toggle('d-none');
@@ -653,34 +759,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function applyPresetData() {
         const preset = presets[activePresetKey] || presets.seasonal;
-        const currentLang = languageSelect.value;
-        const langKey = (currentLang === 'te' || currentLang === 'hi') ? currentLang : 'en';
 
-        // Auto-fill copy
-        const textData = preset[langKey] || preset.en;
-        pushTitleInput.value = textData.title;
-        pushBodyInput.value = textData.body;
+        pushTitleInput.value = preset.en.title;
+        pushBodyInput.value = preset.en.body;
+        if (pushTitleTe) pushTitleTe.value = preset.te.title;
+        if (pushBodyTe) pushBodyTe.value = preset.te.body;
+        if (pushTitleHi) pushTitleHi.value = preset.hi.title;
+        if (pushBodyHi) pushBodyHi.value = preset.hi.body;
+        if (pushTitleKn) pushTitleKn.value = preset.kn.title;
+        if (pushBodyKn) pushBodyKn.value = preset.kn.body;
 
-        // Auto-configure audience & routing
         genderSelect.value = preset.gender || 'all';
         ageSelect.value = preset.age || 'all';
         activitySelect.value = preset.activity || 'all';
         destinationType.value = preset.destination || 'offers';
 
-        // Update Auto Notice Summary
         if (autoPresetSummaryTitle) autoPresetSummaryTitle.textContent = preset.title_label;
         if (autoPresetSummaryDesc) autoPresetSummaryDesc.innerHTML = preset.desc_label;
 
         categoryGroup.classList.toggle('d-none', destinationType.value !== 'category');
-
-        // Update phone preview
-        previewTitle.textContent = textData.title;
-        previewBody.textContent = textData.body;
+        updatePreviewFromActiveTab();
     }
-
-    languageSelect.addEventListener('change', function () {
-        applyPresetData();
-    });
 
     function updatePhoneClock() {
         const now = new Date();
@@ -694,12 +793,8 @@ document.addEventListener('DOMContentLoaded', function () {
     updatePhoneClock();
     setInterval(updatePhoneClock, 30000);
 
-    pushTitleInput.addEventListener('input', function () {
-        previewTitle.textContent = this.value.trim() || '✨ Festive Season Mega Deals Are Live!';
-    });
-
-    pushBodyInput.addEventListener('input', function () {
-        previewBody.textContent = this.value.trim() || 'Explore trending festive styles, ethnic wear, and exclusive bundle offers. Tap to shop now! 🛍️';
+    document.querySelectorAll('.lang-title-input, .lang-body-input').forEach(el => {
+        el.addEventListener('input', updatePreviewFromActiveTab);
     });
 
     pushImageInput.addEventListener('input', function () {
@@ -719,6 +814,40 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Initial setup
     applyPresetData();
+
+    // SweetAlert2 confirmation on Broadcast / Submit
+    const pushBroadcastForm = document.getElementById('pushBroadcastForm');
+    const pushSubmitBtn = document.getElementById('pushSubmitBtn');
+    if (pushBroadcastForm && pushSubmitBtn) {
+        let confirmedSubmit = false;
+        pushBroadcastForm.addEventListener('submit', function (e) {
+            if (confirmedSubmit) return;
+            e.preventDefault();
+
+            if (typeof Swal === 'undefined') {
+                confirmedSubmit = true;
+                pushBroadcastForm.submit();
+                return;
+            }
+
+            Swal.fire({
+                title: pushSubmitBtn.dataset.confirmTitle || 'Confirm Action',
+                text: pushSubmitBtn.dataset.confirmText || 'Proceed with this push notification?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#4f46e5',
+                cancelButtonColor: '#64748b',
+                confirmButtonText: pushSubmitBtn.dataset.confirmBtn || 'Confirm',
+                cancelButtonText: 'Cancel',
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    confirmedSubmit = true;
+                    pushBroadcastForm.submit();
+                }
+            });
+        });
+    }
 });
 </script>
 @endpush

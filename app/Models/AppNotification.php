@@ -10,6 +10,7 @@ class AppNotification extends Model
     protected $fillable = [
         'title',
         'body',
+        'translations',
         'banner_image',
         'destination_type',
         'destination_id',
@@ -27,6 +28,7 @@ class AppNotification extends Model
     ];
 
     protected $casts = [
+        'translations' => 'array',
         'approved_at' => 'datetime',
     ];
 
@@ -58,5 +60,31 @@ class AppNotification extends Model
     public function isRejected(): bool
     {
         return $this->status === 'Rejected';
+    }
+
+    /**
+     * Resolve title and body for a customer language, falling back to default English copy.
+     */
+    public function getLocalizedContent(?string $lang): array
+    {
+        $lang = strtolower(trim((string) $lang));
+        $translations = is_array($this->translations) ? $this->translations : [];
+
+        if ($lang !== '' && $lang !== 'en' && !empty($translations[$lang]) && is_array($translations[$lang])) {
+            $tTitle = trim((string) ($translations[$lang]['title'] ?? ''));
+            $tBody  = trim((string) ($translations[$lang]['body'] ?? ''));
+
+            if ($tTitle !== '' || $tBody !== '') {
+                return [
+                    'title' => $tTitle !== '' ? $tTitle : (string) $this->title,
+                    'body'  => $tBody !== '' ? $tBody : (string) $this->body,
+                ];
+            }
+        }
+
+        return [
+            'title' => (string) $this->title,
+            'body'  => (string) $this->body,
+        ];
     }
 }

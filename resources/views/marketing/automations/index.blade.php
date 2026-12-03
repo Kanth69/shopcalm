@@ -538,7 +538,14 @@ function togglePlaybook(id, checkbox) {
     .catch(err => {
         checkbox.disabled = false;
         checkbox.checked = !checkbox.checked;
-        alert('Failed to update status. Please try again.');
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'error',
+                title: 'Update Failed',
+                text: 'Failed to update status. Please try again.',
+                confirmButtonColor: '#4f46e5'
+            });
+        }
     });
 }
 </script>
