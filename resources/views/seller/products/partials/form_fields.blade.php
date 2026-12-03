@@ -73,7 +73,7 @@
                 <div class="mb-0">
                     <label class="form-label fw-bold text-dark small">Full Product Description &amp; Specifications</label>
                     <textarea name="description" class="form-control @error('description') is-invalid @enderror" rows="5"
-                              placeholder="Material, dimensions, box contents, care instructions...">{{ old('description', $product->description ?? '') }}</textarea>
+                              placeholder="Product overview, styling/usage notes, care instructions...">{{ old('description', $product->description ?? '') }}</textarea>
                     @error('description') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                 </div>
             </div>

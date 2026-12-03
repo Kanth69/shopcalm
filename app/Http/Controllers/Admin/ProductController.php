@@ -325,6 +325,7 @@ class ProductController extends Controller
             }
         }
         $validated['seller_id'] = $sellerId;
+        $validated['product_type'] = $sellerId ? '3p' : '1p';
 
         if ($sellerId && $request->filled('brand_id')) {
             $isAuthorizedBrand = \App\Models\SellerProfile::where('id', $sellerId)
@@ -496,7 +497,8 @@ class ProductController extends Controller
             }
             $validated['seller_id'] = $targetSellerId;
         }
-        $effectiveSellerId = $validated['seller_id'] ?? $product->seller_id;
+        $effectiveSellerId = array_key_exists('seller_id', $validated) ? $validated['seller_id'] : $product->seller_id;
+        $validated['product_type'] = $effectiveSellerId ? '3p' : '1p';
 
         if ($effectiveSellerId && $request->filled('brand_id')) {
             $isAuthorizedBrand = \App\Models\SellerProfile::where('id', $effectiveSellerId)

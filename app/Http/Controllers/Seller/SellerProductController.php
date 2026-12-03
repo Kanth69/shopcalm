@@ -278,6 +278,7 @@ class SellerProductController extends Controller
 
         $product = Product::create([
             'seller_id'               => $profile->id,
+            'product_type'            => '3p',
             'submitted_by'            => $user->id,
             'category_id'             => $request->category_id,
             'brand_id'                => $request->brand_id ?: null,
@@ -351,6 +352,7 @@ class SellerProductController extends Controller
         $isReplaceable = $request->boolean('is_replaceable');
 
         $updateData = [
+            'product_type'            => '3p',
             'category_id'             => $request->category_id,
             'brand_id'                => $request->brand_id ?: null,
             'name'                    => $request->name,

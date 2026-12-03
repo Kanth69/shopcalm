@@ -651,10 +651,26 @@
         </div>
     </div>
 
-    {{-- 10. Specifications & Description Accordion (Collapsed / Closed by Default) --}}
+    {{-- 10. Unified Product Details Accordion (Collapsed / Closed by Default) --}}
+    @php
+        $specItems = [];
+        if (is_array($product->specifications)) {
+            $specItems = $product->specifications;
+        } elseif (is_string($product->specifications) && trim($product->specifications) !== '') {
+            $decodedSpecs = json_decode($product->specifications, true);
+            if (is_array($decodedSpecs)) {
+                $specItems = $decodedSpecs;
+            } else {
+                foreach (explode("\n", $product->specifications) as $line) {
+                    $parts = explode(':', $line, 2);
+                    if (count($parts) === 2 && trim($parts[0]) !== '' && trim($parts[1]) !== '') {
+                        $specItems[trim($parts[0])] = trim($parts[1]);
+                    }
+                }
+            }
+        }
+    @endphp
     <div class="accordion pdp-details-accordion mt-4 mt-md-5 d-flex flex-column gap-3" id="pdpAccordion">
-        
-        {{-- Item 1: Product Overview (Closed by default) --}}
         <div class="accordion-item border rounded-3 overflow-hidden shadow-xs" style="background: #ffffff; border: 1px solid #e2e8f0 !important;">
             <h2 class="accordion-header" id="headingOverview">
                 <button class="accordion-button collapsed fw-bold text-dark py-3 px-3 px-md-4 shadow-none" 
@@ -663,47 +679,29 @@
                         style="font-size: 0.95rem; background: #ffffff;">
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi bi-file-text text-primary fs-5"></i>
-                        <span>Product Overview</span>
+                        <span>Product Details</span>
                     </div>
                 </button>
             </h2>
             <div id="collapseOverview" class="accordion-collapse collapse" aria-labelledby="headingOverview">
                 <div class="accordion-body p-3 p-md-4 border-top" style="border-color: #f1f5f9 !important; font-size: 0.9rem; line-height: 1.8; color: #334155;">
+                    @if($product->description)
                     <div class="prose">
                         {!! $product->description !!}
                     </div>
-                </div>
-            </div>
-        </div>
-
-        {{-- Item 2: Technical Specifications (Closed by default) --}}
-        @if($product->specifications)
-        <div class="accordion-item border rounded-3 overflow-hidden shadow-xs" style="background: #ffffff; border: 1px solid #e2e8f0 !important;">
-            <h2 class="accordion-header" id="headingSpecs">
-                <button class="accordion-button collapsed fw-bold text-dark py-3 px-3 px-md-4 shadow-none" 
-                        type="button" data-bs-toggle="collapse" data-bs-target="#collapseSpecs" 
-                        aria-expanded="false" aria-controls="collapseSpecs" 
-                        style="font-size: 0.95rem; background: #ffffff;">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-list-check text-info fs-5"></i>
-                        <span>Technical Specifications</span>
-                    </div>
-                </button>
-            </h2>
-            <div id="collapseSpecs" class="accordion-collapse collapse" aria-labelledby="headingSpecs">
-                <div class="accordion-body p-3 p-md-4 border-top" style="border-color: #f1f5f9 !important;">
-                    <div class="table-responsive">
+                    @endif
+                    @if(!empty($specItems))
+                    <div class="table-responsive {{ $product->description ? 'mt-3' : '' }}">
                         <table class="table table-striped table-hover mb-0 rounded-3 overflow-hidden border pdp-specs-table" style="font-size: 0.86rem; border-color: #e2e8f0 !important;">
                             <tbody>
-                                @foreach(explode("\n", $product->specifications) as $spec)
-                                    @php $parts = explode(":", $spec, 2); @endphp
-                                    @if(count($parts) == 2)
+                                @foreach($specItems as $specKey => $specVal)
+                                    @if(trim((string) $specKey) !== '' && trim((string) $specVal) !== '')
                                     <tr>
                                         <th class="text-secondary fw-semibold py-2.5 px-3 bg-light" style="width: 35%; border-color: #f1f5f9;">
-                                            {{ trim($parts[0]) }}
+                                            {{ trim((string) $specKey) }}
                                         </th>
                                         <td class="text-dark fw-medium py-2.5 px-3" style="border-color: #f1f5f9;">
-                                            {{ trim($parts[1]) }}
+                                            {{ trim((string) $specVal) }}
                                         </td>
                                     </tr>
                                     @endif
@@ -711,10 +709,10 @@
                             </tbody>
                         </table>
                     </div>
+                    @endif
                 </div>
             </div>
         </div>
-        @endif
     </div>
 
     {{-- 11. Similar / Related Products Section (Amazon Style Recommendations) --}}

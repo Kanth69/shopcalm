@@ -96,6 +96,10 @@ class ProductController extends BaseApiController
             });
         }
 
+        if ($request->filled('seller_id')) {
+            $query->where('seller_id', (int) $request->input('seller_id'));
+        }
+
         // 4. Product Type Filtering
         if ($request->filled('product_type')) {
             $query->whereIn('product_type', (array) $request->input('product_type'));
@@ -312,7 +316,7 @@ class ProductController extends BaseApiController
         ];
 
         // Fetch Related Products (same category)
-        $relatedProducts = Product::with(['category:id,name,slug', 'brand:id,name,slug'])
+        $relatedProducts = Product::with(['category:id,name,slug', 'brand:id,name,slug', 'seller:id,shop_name,pickup_city'])
             ->where('status', 'Active')
             ->where('category_id', $product->category_id)
             ->where('id', '!=', $product->id)
@@ -342,6 +346,9 @@ class ProductController extends BaseApiController
             $rp->discount_percentage = $rpDiscPct;
             $rp->you_save_amount = max(0.0, round($rpMrp - $rpFinalPrice, 2));
             $rp->average_rating = $rp->averageRating();
+            $rp->seller_id = $rp->seller_id;
+            $rp->seller_name = $rp->seller?->shop_name ?? 'ShopCalm Retail';
+            $rp->seller_city = $rp->seller?->pickup_city ?? 'Bengaluru';
             return $rp;
         });
 
