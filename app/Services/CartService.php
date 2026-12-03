@@ -447,14 +447,23 @@ class CartService
 
             if ($sessionCart && $sessionCart->id !== $userCart->id) {
                 foreach ($sessionCart->items as $sessionItem) {
-                    $userItem = $userCart->items()->where('product_id', $sessionItem->product_id)->first();
+                    $query = $userCart->items()->where('product_id', $sessionItem->product_id);
+                    if ($sessionItem->selected_option) {
+                        $query->where('selected_option', $sessionItem->selected_option);
+                    } else {
+                        $query->whereNull('selected_option');
+                    }
+                    $userItem = $query->first();
+
                     if ($userItem) {
                         $userItem->increment('quantity', $sessionItem->quantity);
                     } else {
                         $userCart->items()->create([
-                            'product_id' => $sessionItem->product_id,
-                            'quantity' => $sessionItem->quantity,
-                            'unit_price' => $sessionItem->unit_price,
+                            'product_id'      => $sessionItem->product_id,
+                            'quantity'        => $sessionItem->quantity,
+                            'unit_price'      => $sessionItem->unit_price,
+                            'selected_option' => $sessionItem->selected_option,
+                            'is_selected'     => $sessionItem->is_selected ?? true,
                         ]);
                     }
                 }
