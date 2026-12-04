@@ -96,6 +96,8 @@ class HomeController extends BaseApiController
             ->map(function ($offer) {
                 $rawImg = $offer->banner_image;
                 $imageUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : asset('storage/' . ltrim($rawImg, '/'))) : null;
+                $rawMobImg = $offer->mobile_banner_image;
+                $mobileImageUrl = !empty($rawMobImg) ? (str_starts_with($rawMobImg, 'http') ? $rawMobImg : asset('storage/' . ltrim($rawMobImg, '/'))) : null;
                 return [
                     'id'                  => $offer->id,
                     'title'               => $offer->title,
@@ -104,7 +106,8 @@ class HomeController extends BaseApiController
                     'badge_text'          => $offer->badge_text ?? ($offer->discount_type === 'PERCENTAGE' ? round($offer->discount_value) . "% OFF" : "Flat ₹" . round($offer->discount_value) . " OFF"),
                     'description'         => $offer->description,
                     'banner_image'        => $imageUrl,
-                    'image'               => $imageUrl,
+                    'mobile_banner_image' => $mobileImageUrl,
+                    'image'               => $mobileImageUrl ?: $imageUrl,
                     'theme_color'         => $offer->theme_color ?? '#6366f1',
                     'discount_type'       => $offer->discount_type,
                     'discount_value'      => (float) $offer->discount_value,

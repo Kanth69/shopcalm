@@ -34,14 +34,26 @@
             <div class="carousel-inner rounded-4">
                 @foreach($offers as $index => $offer)
                     @php
-                        $hasImage = !empty($offer->banner_image);
-                        $imgPath  = null;
-                        if ($hasImage) {
+                        $hasDesktopImg = !empty($offer->banner_image);
+                        $hasMobileImg  = !empty($offer->mobile_banner_image);
+                        $hasImage      = $hasDesktopImg || $hasMobileImg;
+
+                        $desktopImgPath = null;
+                        if ($hasDesktopImg) {
                             $rawImg = trim($offer->banner_image);
-                            $imgPath = (str_starts_with($rawImg, 'http://') || str_starts_with($rawImg, 'https://'))
+                            $desktopImgPath = (str_starts_with($rawImg, 'http://') || str_starts_with($rawImg, 'https://'))
                                 ? $rawImg
                                 : asset('storage/' . $rawImg);
                         }
+
+                        $mobileImgPath = null;
+                        if ($hasMobileImg) {
+                            $rawMob = trim($offer->mobile_banner_image);
+                            $mobileImgPath = (str_starts_with($rawMob, 'http://') || str_starts_with($rawMob, 'https://'))
+                                ? $rawMob
+                                : asset('storage/' . $rawMob);
+                        }
+                        $imgPath = $desktopImgPath ?: $mobileImgPath;
 
                         $themeColor = $offer->theme_color ?: '#6366f1';
                         // Rich gradient blending from theme_color into dark indigo / slate
@@ -53,7 +65,12 @@
                             <div class="w-100 position-relative d-flex align-items-center offers-slide-item" style="background: {{ $colorGradient }}; cursor: pointer;">
                                 @if($hasImage)
                                     {{-- Full Graphic Image Only: Edge-to-edge, zero text clutter --}}
-                                    <img src="{{ $imgPath }}" class="w-100 h-100 object-fit-cover position-absolute" alt="{{ $offer->title }}" style="inset: 0;">
+                                    <picture class="w-100 h-100 position-absolute" style="inset: 0;">
+                                        @if($mobileImgPath)
+                                            <source media="(max-width: 767.98px)" srcset="{{ $mobileImgPath }}">
+                                        @endif
+                                        <img src="{{ $imgPath }}" class="w-100 h-100 object-fit-cover" alt="{{ $offer->title }}">
+                                    </picture>
                                 @else
                                     {{-- Vibrant Color Gradient with Decorative Watermark --}}
                                     <div class="position-absolute top-0 end-0 h-100 d-flex align-items-center pe-3 pe-md-5 opacity-15" style="font-size: 110px; line-height: 1; pointer-events: none; z-index: 0;">

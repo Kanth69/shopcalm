@@ -67,6 +67,7 @@ class OfferController extends Controller
             'badge_text' => 'nullable|string|max:100',
             'description' => 'nullable|string',
             'banner_image' => 'nullable|image|max:2048',
+            'mobile_banner_image' => 'nullable|image|max:2048',
             'theme_color' => 'nullable|string|max:20',
             'discount_type' => 'required|in:PERCENTAGE,FLAT',
             'discount_value' => 'required|numeric|min:0.01',
@@ -82,7 +83,12 @@ class OfferController extends Controller
         DB::transaction(function () use ($request, $validated) {
             $imagePath = null;
             if ($request->hasFile('banner_image')) {
-                $imagePath = $this->imageOptimizer->optimizeAndStore($request->file('banner_image'), 'offers', 1200);
+                $imagePath = $this->imageOptimizer->optimizeAndStore($request->file('banner_image'), 'offers', 1920);
+            }
+
+            $mobileImagePath = null;
+            if ($request->hasFile('mobile_banner_image')) {
+                $mobileImagePath = $this->imageOptimizer->optimizeAndStore($request->file('mobile_banner_image'), 'offers/mobile', 1200);
             }
 
             $offer = Offer::create([
@@ -92,6 +98,7 @@ class OfferController extends Controller
                 'badge_text' => $validated['badge_text'] ?? null,
                 'description' => $validated['description'] ?? null,
                 'banner_image' => $imagePath,
+                'mobile_banner_image' => $mobileImagePath,
                 'theme_color' => $validated['theme_color'] ?? '#2563eb',
                 'discount_type' => $validated['discount_type'],
                 'discount_value' => $validated['discount_value'],
@@ -112,13 +119,14 @@ class OfferController extends Controller
             }
 
             // Auto-create Homepage Hero Banner if campaign banner image uploaded
-            if ($imagePath && $request->has('create_hero_banner')) {
+            if (($imagePath || $mobileImagePath) && $request->has('create_hero_banner')) {
                 Banner::create([
                     'offer_id' => $offer->id,
                     'banner_type' => 'CAMPAIGN_OFFER',
                     'title' => $offer->title,
                     'subtitle' => $offer->badge_text ?? "{$offer->discount_value}% OFF",
                     'desktop_image' => $imagePath,
+                    'mobile_image' => $mobileImagePath,
                     'primary_button_text' => 'Shop Sale',
                     'primary_button_link' => '/shop',
                     'display_order' => 0,
@@ -150,6 +158,7 @@ class OfferController extends Controller
             'badge_text' => 'nullable|string|max:100',
             'description' => 'nullable|string',
             'banner_image' => 'nullable|image|max:2048',
+            'mobile_banner_image' => 'nullable|image|max:2048',
             'theme_color' => 'nullable|string|max:20',
             'discount_type' => 'required|in:PERCENTAGE,FLAT',
             'discount_value' => 'required|numeric|min:0.01',
@@ -168,7 +177,15 @@ class OfferController extends Controller
                 if ($offer->banner_image) {
                     Storage::disk('public')->delete($offer->banner_image);
                 }
-                $imagePath = $this->imageOptimizer->optimizeAndStore($request->file('banner_image'), 'offers', 1200);
+                $imagePath = $this->imageOptimizer->optimizeAndStore($request->file('banner_image'), 'offers', 1920);
+            }
+
+            $mobileImagePath = $offer->mobile_banner_image;
+            if ($request->hasFile('mobile_banner_image')) {
+                if ($offer->mobile_banner_image) {
+                    Storage::disk('public')->delete($offer->mobile_banner_image);
+                }
+                $mobileImagePath = $this->imageOptimizer->optimizeAndStore($request->file('mobile_banner_image'), 'offers/mobile', 1200);
             }
 
             $offer->update([
@@ -177,6 +194,7 @@ class OfferController extends Controller
                 'badge_text' => $validated['badge_text'] ?? null,
                 'description' => $validated['description'] ?? null,
                 'banner_image' => $imagePath,
+                'mobile_banner_image' => $mobileImagePath,
                 'theme_color' => $validated['theme_color'] ?? '#2563eb',
                 'discount_type' => $validated['discount_type'],
                 'discount_value' => $validated['discount_value'],

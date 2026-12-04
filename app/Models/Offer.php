@@ -19,6 +19,7 @@ class Offer extends Model
         'badge_text',
         'description',
         'banner_image',
+        'mobile_banner_image',
         'theme_color',
         'discount_type',
         'discount_value',

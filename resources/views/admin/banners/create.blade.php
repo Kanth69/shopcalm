@@ -184,7 +184,7 @@
                         <div class="col-md-6">
                             <label class="form-label fw-bold text-dark small">Mobile Hero Image (Optional)</label>
                             <input type="file" name="mobile_image" class="form-control" accept="image/*" onchange="previewMobileImage(this)">
-                            <div class="form-text text-muted" style="font-size: 0.72rem;">Recommended: 800 × 800px square banner.</div>
+                            <div class="form-text text-muted" style="font-size: 0.72rem;">Recommended: 1200 × 675px (16:9) mobile &amp; app banner.</div>
                             <img id="mobilePreviewImg" src="#" alt="Mobile Preview" class="img-fluid rounded-3 mt-2 d-none border shadow-xs" style="max-height: 100px; width: 100px; object-fit: cover;">
                         </div>
                     </div>

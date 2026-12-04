@@ -205,14 +205,27 @@
                 </div>
                 <div class="card-body p-4">
                     <div class="mb-3">
-                        <label class="form-label fw-bold text-dark small">Campaign Banner Image</label>
+                        <label class="form-label fw-bold text-dark small">Desktop Banner Image (Website)</label>
                         @if($offer->banner_image)
                             <div class="mb-2">
                                 <img id="existingBannerImg" src="{{ asset('storage/' . $offer->banner_image) }}" class="img-fluid rounded-3 border w-100" style="max-height: 120px; object-fit: cover;">
                             </div>
                         @endif
                         <input type="file" name="banner_image" class="form-control" accept="image/*" onchange="previewBannerImage(this)">
+                        <div class="form-text text-muted" style="font-size: 0.72rem;">Recommended: 1920×480px widescreen image (4:1).</div>
                         <img id="bannerPreviewImg" src="#" alt="Preview" class="img-fluid rounded-3 mt-2 d-none border" style="max-height: 120px; width: 100%; object-fit: cover;">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-dark small">Mobile &amp; App Banner Image</label>
+                        @if($offer->mobile_banner_image)
+                            <div class="mb-2">
+                                <img id="existingMobileBannerImg" src="{{ asset('storage/' . $offer->mobile_banner_image) }}" class="img-fluid rounded-3 border w-100" style="max-height: 120px; object-fit: cover;">
+                            </div>
+                        @endif
+                        <input type="file" name="mobile_banner_image" class="form-control" accept="image/*" onchange="previewMobileBannerImage(this)">
+                        <div class="form-text text-muted" style="font-size: 0.72rem;">Recommended: 1200×675px (16:9) for Mobile Web &amp; App.</div>
+                        <img id="mobileBannerPreviewImg" src="#" alt="Mobile Preview" class="img-fluid rounded-3 mt-2 d-none border" style="max-height: 120px; width: 100%; object-fit: cover;">
                     </div>
 
                     <hr class="my-3">
@@ -331,6 +344,20 @@
                 preview.classList.remove('d-none');
                 if (existing) existing.style.display = 'none';
                 updatePreview();
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function previewMobileBannerImage(input) {
+        const preview = document.getElementById('mobileBannerPreviewImg');
+        const existing = document.getElementById('existingMobileBannerImg');
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                preview.src = e.target.result;
+                preview.classList.remove('d-none');
+                if (existing) existing.style.display = 'none';
             };
             reader.readAsDataURL(input.files[0]);
         }

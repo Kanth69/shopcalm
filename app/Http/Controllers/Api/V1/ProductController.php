@@ -49,14 +49,17 @@ class ProductController extends BaseApiController
             if ($offer) {
                 $rawImg = $offer->banner_image;
                 $imageUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : asset('storage/' . ltrim($rawImg, '/'))) : null;
+                $rawMob = $offer->mobile_banner_image;
+                $mobUrl = !empty($rawMob) ? (str_starts_with($rawMob, 'http') ? $rawMob : asset('storage/' . ltrim($rawMob, '/'))) : null;
                 $activeOffer = [
-                    'id'            => $offer->id,
-                    'name'          => $offer->title,
-                    'title'         => $offer->title,
-                    'slug'          => $offer->slug,
-                    'description'   => $offer->description,
-                    'banner_image'  => $imageUrl,
-                    'image'         => $imageUrl,
+                    'id'                  => $offer->id,
+                    'name'                => $offer->title,
+                    'title'               => $offer->title,
+                    'slug'                => $offer->slug,
+                    'description'         => $offer->description,
+                    'banner_image'        => $imageUrl,
+                    'mobile_banner_image' => $mobUrl,
+                    'image'               => $mobUrl ?: $imageUrl,
                     'theme_color'   => $offer->theme_color ?? '#6366f1',
                     'badge_text'    => $offer->badge_text,
                     'offer_type'    => $offer->type,
@@ -209,6 +212,7 @@ class ProductController extends BaseApiController
             $product->seller_id = $product->seller_id;
         $product->seller_name = $product->seller?->shop_name ?? 'ShopCalm Retail';
         $product->seller_city = $product->seller?->pickup_city ?? 'Bengaluru';
+        $product->free_shipping_min = (float) \App\Models\Setting::get('free_shipping_min', 499);
 
         $product->average_rating = $product->averageRating();
             return $product;
@@ -301,6 +305,7 @@ class ProductController extends BaseApiController
         $product->seller_id = $product->seller_id;
         $product->seller_name = $product->seller?->shop_name ?? 'ShopCalm Retail';
         $product->seller_city = $product->seller?->pickup_city ?? 'Bengaluru';
+        $product->free_shipping_min = (float) \App\Models\Setting::get('free_shipping_min', 499);
 
         $product->average_rating = $product->averageRating();
         $product->total_reviews = $product->reviews->count();

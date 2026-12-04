@@ -138,6 +138,8 @@ class OfferController extends BaseApiController
         $mappedOffers = $allOffers->map(function ($o) {
             $rawImg = $o->banner_image;
             $imgUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : asset('storage/' . ltrim($rawImg, '/'))) : null;
+            $rawMob = $o->mobile_banner_image;
+            $mobUrl = !empty($rawMob) ? (str_starts_with($rawMob, 'http') ? $rawMob : asset('storage/' . ltrim($rawMob, '/'))) : null;
             return [
                 'id'                  => $o->id,
                 'title'               => $o->title,
@@ -146,7 +148,8 @@ class OfferController extends BaseApiController
                 'badge_text'          => $o->badge_text ?? ($o->discount_type === 'PERCENTAGE' ? round($o->discount_value) . '% OFF' : 'Flat ₹' . round($o->discount_value) . ' OFF'),
                 'description'         => $o->description,
                 'banner_image'        => $imgUrl,
-                'image'               => $imgUrl,
+                'mobile_banner_image' => $mobUrl,
+                'image'               => $mobUrl ?: $imgUrl,
                 'theme_color'         => $o->theme_color ?? '#6366f1',
                 'discount_type'       => $o->discount_type,
                 'discount_value'      => (float) $o->discount_value,
@@ -162,6 +165,8 @@ class OfferController extends BaseApiController
         if ($selectedOffer) {
             $rawImg = $selectedOffer->banner_image;
             $imgUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : asset('storage/' . ltrim($rawImg, '/'))) : null;
+            $rawMob = $selectedOffer->mobile_banner_image;
+            $mobUrl = !empty($rawMob) ? (str_starts_with($rawMob, 'http') ? $rawMob : asset('storage/' . ltrim($rawMob, '/'))) : null;
             $mappedSelectedOffer = [
                 'id'                  => $selectedOffer->id,
                 'title'               => $selectedOffer->title,
@@ -170,7 +175,8 @@ class OfferController extends BaseApiController
                 'badge_text'          => $selectedOffer->badge_text ?? ($selectedOffer->discount_type === 'PERCENTAGE' ? round($selectedOffer->discount_value) . '% OFF' : 'Flat ₹' . round($selectedOffer->discount_value) . ' OFF'),
                 'description'         => $selectedOffer->description,
                 'banner_image'        => $imgUrl,
-                'image'               => $imgUrl,
+                'mobile_banner_image' => $mobUrl,
+                'image'               => $mobUrl ?: $imgUrl,
                 'theme_color'         => $selectedOffer->theme_color ?? '#6366f1',
                 'discount_type'       => $selectedOffer->discount_type,
                 'discount_value'      => (float) $selectedOffer->discount_value,

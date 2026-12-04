@@ -16,17 +16,31 @@
             ? $rawBanner
             : asset('storage/' . $rawBanner);
     }
+
+    $mobileBannerImgUrl = null;
+    if ($heroOffer && !empty($heroOffer->mobile_banner_image)) {
+        $rawMobileBanner = trim($heroOffer->mobile_banner_image);
+        $mobileBannerImgUrl = (str_starts_with($rawMobileBanner, 'http://') || str_starts_with($rawMobileBanner, 'https://'))
+            ? $rawMobileBanner
+            : asset('storage/' . $rawMobileBanner);
+    }
+    $effectiveBannerImgUrl = $bannerImgUrl ?: $mobileBannerImgUrl;
 @endphp
 
-@if($heroOffer && $bannerImgUrl)
+@if($heroOffer && $effectiveBannerImgUrl)
     {{-- ================================================================= --}}
     {{-- CASE 1: FULL HERO GRAPHIC BANNER (UNOBSTRUCTED, ZERO TEXT OVERLAY)--}}
     {{-- ================================================================= --}}
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-3 mb-md-4 position-relative bg-light offers-page-hero">
-        <img src="{{ $bannerImgUrl }}" 
-             alt="{{ $heroOffer->title }}" 
-             class="w-100 d-block object-fit-cover offers-hero-img"
-             loading="eager">
+        <picture class="w-100 d-block">
+            @if($mobileBannerImgUrl)
+                <source media="(max-width: 767.98px)" srcset="{{ $mobileBannerImgUrl }}">
+            @endif
+            <img src="{{ $effectiveBannerImgUrl }}" 
+                 alt="{{ $heroOffer->title }}" 
+                 class="w-100 d-block object-fit-cover offers-hero-img"
+                 loading="eager">
+        </picture>
 
         {{-- Floating Countdown Timer Pill (Only if active deal end_time is set) --}}
         @if($heroOffer->end_time)
