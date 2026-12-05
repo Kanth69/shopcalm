@@ -852,8 +852,6 @@ class IntegrationController extends Controller
             if (!empty($decoded['project_id'])) {
                 Setting::set('firebase_project_id', $decoded['project_id']);
             }
-        } elseif ($request->has('firebase_service_account_json') && empty($request->input('firebase_service_account_json'))) {
-            Setting::set('firebase_service_account_json', null);
         }
 
         if ($request->filled('firebase_project_id')) {

@@ -384,10 +384,18 @@
         {{-- 5. Illustrated Empty Bag State --}}
         <div class="card border-0 shadow-xs rounded-4 py-5 text-center my-3" style="background: #ffffff; border: 1px solid #e2e8f0 !important;">
             <div class="card-body py-5 px-3">
-                <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3" 
-                     style="width: 100px; height: 100px; background: rgba(99, 102, 241, 0.08); color: #6366f1;">
-                    <i class="bi bi-bag-x-fill" style="font-size: 3rem;"></i>
+                <div class="mb-3">
+                    <img src="{{ asset('images/stickers/shopcalm-empty-cart.webp') }}"
+                         alt="Empty shopping bag"
+                         class="shopcalm-empty-cart-sticker"
+                         style="width: 175px; max-width: 100%; height: auto; filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.08)); animation: shopcalmEmptyFloat 3s ease-in-out infinite;">
                 </div>
+                <style>
+                    @keyframes shopcalmEmptyFloat {
+                        0%, 100% { transform: translateY(0); }
+                        50% { transform: translateY(-6px); }
+                    }
+                </style>
                 <h3 class="fw-bold text-dark mb-2" style="letter-spacing: -0.01em;">Your Shopping Bag is Empty</h3>
                 <p class="text-muted mb-4 mx-auto small" style="max-width: 420px; font-size: 0.88rem;">
                     Looks like you haven't added anything to your cart yet. Explore our curated collections and discover great deals today!

@@ -684,6 +684,9 @@ class AccountController extends BaseApiController
                 'password' => \Illuminate\Support\Facades\Hash::make($request->password),
             ]);
 
+            $currentTokenId = $user->currentAccessToken()?->id;
+            $user->tokens()->when($currentTokenId, fn($q) => $q->where('id', '!=', $currentTokenId))->delete();
+
             return $this->sendResponse([], 'Password updated successfully with verification code.');
         }
 
@@ -702,6 +705,9 @@ class AccountController extends BaseApiController
         $user->update([
             'password' => \Illuminate\Support\Facades\Hash::make($request->password),
         ]);
+
+        $currentTokenId = $user->currentAccessToken()?->id;
+        $user->tokens()->when($currentTokenId, fn($q) => $q->where('id', '!=', $currentTokenId))->delete();
 
         return $this->sendResponse([], 'Password updated successfully.');
     }

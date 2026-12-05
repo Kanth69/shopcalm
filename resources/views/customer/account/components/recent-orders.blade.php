@@ -133,9 +133,10 @@
         @else
             <div class="p-4 text-center">
                 @include('customer.account.components.empty-state', [
+                    'sticker'     => asset('images/stickers/shopcalm-no-orders.webp'),
                     'icon'        => 'bi-box-seam',
                     'title'       => 'No Orders Yet',
-                    'message'     => 'You haven\'t placed any orders yet. Discover our catalog today!',
+                    'message'     => 'Your parcel box is waiting — place your first order!',
                     'button_text' => 'Start Shopping',
                     'button_url'  => route('shop')
                 ])

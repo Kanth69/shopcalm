@@ -74,6 +74,110 @@
     @include('components.center-alert')
     @include('components.offline-indicator')
 
+    @if(session('shopcalm_just_logged_in') && Auth::guard('customer')->check())
+        @php
+            $firstName = explode(' ', trim(Auth::guard('customer')->user()->name ?? 'Friend'))[0] ?: 'Friend';
+        @endphp
+        <div id="shopcalm-login-sticker-toast" class="shopcalm-sticker-toast" role="status" aria-live="polite">
+            <button type="button" class="shopcalm-sticker-close" aria-label="Close welcome message" onclick="this.parentElement.classList.add('is-hiding'); setTimeout(() => this.parentElement.remove(), 300);">
+                <i class="bi bi-x-lg"></i>
+            </button>
+            <img src="{{ asset('images/stickers/shopcalm-welcome-hug.webp') }}" alt="Welcome back" class="shopcalm-sticker-img" loading="eager">
+            <div class="shopcalm-sticker-copy">
+                <div class="shopcalm-sticker-title">Welcome back, {{ $firstName }}!</div>
+                <div class="shopcalm-sticker-sub">Good to see you. Happy shopping!</div>
+            </div>
+        </div>
+        <style>
+            .shopcalm-sticker-toast {
+                position: fixed;
+                right: 20px;
+                bottom: 24px;
+                z-index: 1085;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                max-width: 340px;
+                padding: 12px 36px 12px 14px;
+                background: rgba(255, 255, 255, 0.96);
+                backdrop-filter: blur(10px);
+                border: 1px solid rgba(15, 23, 42, 0.08);
+                border-radius: 18px;
+                box-shadow: 0 14px 34px rgba(15, 23, 42, 0.14);
+                animation: shopcalmStickerPop 0.45s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+                transition: opacity 0.3s ease, transform 0.3s ease;
+            }
+            .shopcalm-sticker-toast.is-hiding {
+                opacity: 0;
+                transform: translateY(14px) scale(0.96);
+                pointer-events: none;
+            }
+            .shopcalm-sticker-img {
+                width: 76px;
+                height: auto;
+                flex-shrink: 0;
+                filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.12));
+                animation: shopcalmStickerBounce 2.2s ease-in-out infinite;
+            }
+            .shopcalm-sticker-title {
+                font-size: 0.95rem;
+                font-weight: 700;
+                color: #0f172a;
+                line-height: 1.25;
+            }
+            .shopcalm-sticker-sub {
+                font-size: 0.8rem;
+                color: #475569;
+                margin-top: 2px;
+            }
+            .shopcalm-sticker-close {
+                position: absolute;
+                top: 8px;
+                right: 8px;
+                width: 24px;
+                height: 24px;
+                border: none;
+                border-radius: 999px;
+                background: transparent;
+                color: #64748b;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 0.72rem;
+                cursor: pointer;
+            }
+            .shopcalm-sticker-close:hover {
+                background: rgba(15, 23, 42, 0.06);
+                color: #0f172a;
+            }
+            @keyframes shopcalmStickerPop {
+                0% { opacity: 0; transform: translateY(20px) scale(0.9); }
+                100% { opacity: 1; transform: translateY(0) scale(1); }
+            }
+            @keyframes shopcalmStickerBounce {
+                0%, 100% { transform: translateY(0); }
+                50% { transform: translateY(-4px); }
+            }
+            @media (max-width: 576px) {
+                .shopcalm-sticker-toast {
+                    left: 14px;
+                    right: 14px;
+                    bottom: 76px;
+                    max-width: none;
+                }
+            }
+        </style>
+        <script>
+            setTimeout(function () {
+                var el = document.getElementById('shopcalm-login-sticker-toast');
+                if (el) {
+                    el.classList.add('is-hiding');
+                    setTimeout(function () { if (el.parentNode) el.remove(); }, 320);
+                }
+            }, 4800);
+        </script>
+    @endif
+
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 

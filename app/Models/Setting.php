@@ -24,6 +24,7 @@ class Setting extends Model
         'brevo_api_key',
         'locationiq_api_key',
         'locationiq_api_keys',
+        'firebase_service_account_json',
     ];
 
     /**

@@ -851,6 +851,9 @@
                             <li class="nav-item">
                                 <a class="nav-link {{ request()->routeIs('admin.integrations.pincodes') ? 'active' : '' }}" href="{{ route('admin.integrations.pincodes') }}"><i class="bi bi-mailbox2 text-indigo me-1"></i> Postal Pincodes API</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('admin.integrations.firebase') ? 'active' : '' }}" href="{{ route('admin.integrations.firebase') }}"><i class="bi bi-bell-fill text-warning me-1"></i> Firebase FCM Push</a>
+                            </li>
                         </ul>
                     </div>
                 </li>

@@ -289,9 +289,10 @@
 
 @else
     @include('customer.account.components.empty-state', [
+        'sticker'     => asset('images/stickers/shopcalm-no-orders.webp'),
         'icon'        => 'bi-box-seam',
-        'title'       => 'No Orders Found',
-        'message'     => "You haven't placed any orders matching your criteria.",
+        'title'       => 'No Orders Yet',
+        'message'     => 'Your parcel box is waiting — place your first order!',
         'button_text' => 'Start Shopping',
         'button_url'  => route('shop')
     ])

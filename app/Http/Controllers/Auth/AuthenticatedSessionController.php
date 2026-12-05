@@ -36,6 +36,7 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate('customer');
 
         $request->session()->regenerate();
+        $request->session()->flash('shopcalm_just_logged_in', true);
 
         // Merge guest session cart into logged-in customer cart
         app(\App\Services\CartService::class)->mergeSessionCart($guestSessionId);
@@ -104,6 +105,7 @@ class AuthenticatedSessionController extends Controller
         $guestSessionId = $request->session()->getId();
         Auth::guard('customer')->login($user, true);
         $request->session()->regenerate();
+        $request->session()->flash('shopcalm_just_logged_in', true);
 
         app(\App\Services\CartService::class)->mergeSessionCart($guestSessionId);
 

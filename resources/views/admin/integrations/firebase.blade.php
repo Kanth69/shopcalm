@@ -107,7 +107,7 @@
                             @endif
                         </div>
                         <textarea name="firebase_service_account_json" rows="8" class="form-control font-monospace rounded-3" 
-                                  placeholder='@if(!empty($hasLocalFile))•••••••• (Service account JSON is loaded and active from storage/app/firebase-service-account.json — leave blank to keep)@else Paste entire contents of your Firebase service-account.json here:&#10;{&#10;  "type": "service_account",&#10;  "project_id": "...",&#10;  "private_key_id": "...",&#10;  "private_key": "-----BEGIN PRIVATE KEY-----...",&#10;  "client_email": "..."&#10;}@endif'>{{ $settings['firebase_service_account_json'] ?? '' }}</textarea>
+                                  placeholder='@if($hasServiceAccount)•••••••• (Service account JSON is encrypted &amp; active — leave blank to keep, or paste new JSON to replace)@else Paste entire contents of your Firebase service-account.json here:&#10;{&#10;  "type": "service_account",&#10;  "project_id": "...",&#10;  "private_key_id": "...",&#10;  "private_key": "-----BEGIN PRIVATE KEY-----...",&#10;  "client_email": "..."&#10;}@endif'></textarea>
                         <small class="text-muted d-block mt-1">
                             @if(!empty($hasLocalFile) && empty($settings['firebase_service_account_json']))
                                 <i class="bi bi-check-circle-fill text-success me-1"></i> Using active private key from <code>storage/app/firebase-service-account.json</code> (OAuth2 HTTP v1 connected).
