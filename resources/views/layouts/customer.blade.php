@@ -21,11 +21,7 @@
     <link rel="icon" type="image/png" href="{{ $storeFaviconUrl }}">
     <link rel="shortcut icon" type="image/png" href="{{ $storeFaviconUrl }}">
     <link rel="apple-touch-icon" href="{{ $storeFaviconUrl }}">
-    <link rel="manifest" href="{{ asset('manifest.json') }}">
     <meta name="theme-color" content="#4f46e5">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
     <!-- Open Graph / Social & WhatsApp Link Sharing Preview -->
     <meta property="og:site_name" content="{{ \App\Models\Setting::get('store_name', 'ShopCalm') }}">
