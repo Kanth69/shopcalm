@@ -195,7 +195,9 @@ function executeAccountReviewDelete(id, deleteUrl, btnElement) {
     .catch(err => {
         btnElement.disabled = false;
         btnElement.innerHTML = '<i class="bi bi-trash me-1"></i>Delete';
-        Swal.fire({ icon: 'error', title: 'Error', text: err.message });
+        const raw = (err && err.message) ? String(err.message) : '';
+        const isOffline = !navigator.onLine || /failed to fetch|load failed|networkerror|network request failed/i.test(raw);
+        Swal.fire({ icon: 'error', title: isOffline ? 'Connection Problem' : 'Error', text: isOffline ? 'Looks like you are offline. Please check your internet connection and try again.' : (raw || 'Failed to delete review. Please try again.') });
     });
 }
 </script>

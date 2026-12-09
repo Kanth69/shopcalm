@@ -41,43 +41,33 @@
         </div>
     </div>
 
-    {{-- Mobile Layout (< 768px): Stats grid on left, "My Orders" heading in the right space --}}
-    <div class="position-relative p-3 d-flex d-md-none align-items-center justify-content-between gap-2 w-100">
-        {{-- Stats Grid on Left --}}
-        <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
-            <div class="text-center px-2 py-1.5 rounded-3"
-                 style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); min-width:48px;">
-                <div class="fw-bold text-white fs-6 lh-1 font-monospace">{{ $totalCount }}</div>
-                <div class="text-white-50" style="font-size:0.62rem; margin-top:2px;">Total</div>
-            </div>
-            <div class="text-center px-2 py-1.5 rounded-3"
-                 style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); min-width:50px;">
-                <div class="fw-bold lh-1 font-monospace" style="color:#6ee7b7; font-size:1rem;">{{ $deliveredCount }}</div>
-                <div style="font-size:0.62rem; color:#6ee7b7; margin-top:2px; opacity:0.9;">Delivered</div>
-            </div>
-            <div class="text-center px-2 py-1.5 rounded-3"
-                 style="background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.3); min-width:48px;">
-                <div class="fw-bold lh-1 font-monospace" style="color:#fcd34d; font-size:1rem;">{{ $activeCount }}</div>
-                <div style="font-size:0.62rem; color:#fcd34d; margin-top:2px; opacity:0.9;">Active</div>
-            </div>
-        </div>
-
-        {{-- "My Orders" Heading in Empty Right Space --}}
-        <div class="d-flex align-items-center gap-2 text-end ms-auto min-w-0">
-            <div class="min-w-0">
-                <h5 class="fw-bold text-white mb-0 text-truncate" style="font-size: 1rem; letter-spacing: -0.01em;">My Orders</h5>
-                <div class="text-white-50 text-truncate" style="font-size: 0.65rem;">Track purchases</div>
-            </div>
+    {{-- Mobile Layout (< 768px): Slim Compact Header (No bulky stats grid) --}}
+    <div class="position-relative px-3.5 py-3 d-flex d-md-none align-items-center justify-content-between gap-2 w-100">
+        <div class="d-flex align-items-center gap-2.5 min-w-0">
             <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
                  style="width:36px; height:36px; background:rgba(99,102,241,0.28); border:1.5px solid rgba(99,102,241,0.55);">
                 <i class="bi bi-box-seam-fill text-white fs-6"></i>
             </div>
+            <h5 class="fw-bold text-white mb-0 text-truncate" style="font-size: 1.05rem; letter-spacing: -0.01em;">My Orders</h5>
+        </div>
+
+        <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
+            <span class="badge rounded-pill px-2.5 py-1 fw-semibold"
+                  style="background:rgba(255,255,255,0.12); color:#e2e8f0; border:1px solid rgba(255,255,255,0.18); font-size:0.72rem;">
+                {{ $totalCount }} Total
+            </span>
+            @if($activeCount > 0)
+            <span class="badge rounded-pill px-2.5 py-1 fw-semibold"
+                  style="background:rgba(251,191,36,0.18); color:#fcd34d; border:1px solid rgba(251,191,36,0.35); font-size:0.72rem;">
+                {{ $activeCount }} Active
+            </span>
+            @endif
         </div>
     </div>
 </div>
 
-{{-- ── Status Tab Pills ─────────────────────────────────── --}}
-<div class="mb-3 d-flex align-items-center gap-2 flex-wrap">
+{{-- ── Status Tab Pills (Single Swipe Row on Mobile) ──────── --}}
+<div class="mb-3 d-flex align-items-center gap-2 flex-nowrap flex-md-wrap overflow-x-auto text-nowrap pb-1" style="scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch;">
     @php
         $tabs = [
             ''                 => ['label'=>'All',               'icon'=>'bi-grid-3x3-gap'],
@@ -104,26 +94,26 @@
 </div>
 
 {{-- ── Search Bar ───────────────────────────────────────── --}}
-<div class="card border-0 shadow-sm rounded-4 mb-4" style="border:1px solid #e2e8f0 !important;">
-    <div class="card-body p-3">
+<div class="card border-0 shadow-sm rounded-4 mb-3 mb-md-4" style="border:1px solid #e2e8f0 !important;">
+    <div class="card-body p-2.5 p-md-3">
         <form method="GET" action="{{ route('account.orders.index') }}" class="d-flex gap-2 align-items-center">
             @if(request('status'))
                 <input type="hidden" name="status" value="{{ request('status') }}">
             @endif
-            <div class="input-group flex-grow-1">
+            <div class="input-group flex-grow-1 min-w-0">
                 <span class="input-group-text bg-white border-end-0 text-muted"
-                      style="border-radius:10px 0 0 10px; border-color:#e2e8f0;">
+                      style="border-radius:999px 0 0 999px; border-color:#e2e8f0;">
                     <i class="bi bi-search"></i>
                 </span>
                 <input type="text" name="search"
-                       class="form-control border-start-0 ps-0"
-                       placeholder="Search by order number…"
+                       class="form-control border-start-0 ps-0 min-w-0"
+                       placeholder="Search order #..."
                        value="{{ request('search') }}"
-                       style="border-radius:0 10px 10px 0; border-color:#e2e8f0; font-size:0.85rem;">
+                       style="border-radius:0 999px 999px 0; border-color:#e2e8f0; font-size:0.85rem;">
             </div>
-            <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold"
+            <button type="submit" class="btn btn-primary rounded-pill px-3 px-sm-4 fw-semibold flex-shrink-0 d-inline-flex align-items-center gap-1.5"
                     style="font-size:0.85rem; white-space:nowrap;">
-                Search
+                <i class="bi bi-search"></i><span class="d-none d-sm-inline">Search</span>
             </button>
             @if(request('search'))
             <a href="{{ route('account.orders.index', request('status') ? ['status'=>request('status')] : []) }}"
@@ -190,9 +180,36 @@
      style="box-shadow:0 1px 8px rgba(15,23,42,0.07); transition:box-shadow 0.2s,transform 0.2s; border:1.5px solid #f1f5f9 !important;">
     <div class="d-flex">
         {{-- Colored left accent --}}
-        <div class="flex-shrink-0" style="width:5px; background:{{ $st['stripe'] }}; border-radius:16px 0 0 16px;"></div>
+        <div class="flex-shrink-0" style="width:4px; background:{{ $st['stripe'] }}; border-radius:16px 0 0 16px;"></div>
 
-        <div class="flex-grow-1 p-3 p-md-4">
+        {{-- Mobile Slim 2-Line Clickable Card (< 768px) --}}
+        <a href="{{ route('account.orders.show', $order) }}" class="flex-grow-1 p-3 d-flex d-md-none align-items-center gap-2.5 text-decoration-none min-w-0">
+            <div class="rounded-3 border overflow-hidden flex-shrink-0 bg-white d-flex align-items-center justify-content-center"
+                 style="width:46px; height:46px;">
+                @if($thumbs->isNotEmpty())
+                    <img src="{{ str_starts_with($thumbs->first(), 'http') ? $thumbs->first() : asset('storage/'.$thumbs->first()) }}" alt="product"
+                         style="width:100%; height:100%; object-fit:contain;">
+                @else
+                    <i class="bi bi-bag text-muted fs-5"></i>
+                @endif
+            </div>
+            <div class="flex-grow-1 min-w-0">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                    <span class="fw-bold text-dark font-monospace text-truncate" style="font-size:0.84rem;">#{{ $order->order_number }}</span>
+                    <span class="badge rounded-pill fw-semibold px-2 py-0.5 flex-shrink-0"
+                          style="background:{{ $st['bg'] }}; color:{{ $st['color'] }}; border:1px solid {{ $st['border'] }}; font-size:0.66rem;">
+                        {{ $st['label'] ?? ucfirst($order->status) }}
+                    </span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between gap-2 text-muted" style="font-size:0.75rem;">
+                    <span class="text-truncate">{{ $order->created_at ? $order->created_at->format('d M') : '—' }} · {{ $order->items->count() }} item{{ $order->items->count() !== 1 ? 's' : '' }}</span>
+                    <span class="fw-bold text-dark font-monospace flex-shrink-0">₹{{ number_format($order->total_amount, 2) }} <i class="bi bi-chevron-right text-muted ms-0.5" style="font-size:0.7rem;"></i></span>
+                </div>
+            </div>
+        </a>
+
+        {{-- Desktop Card (>= 768px) --}}
+        <div class="flex-grow-1 p-3 p-md-4 d-none d-md-block">
             {{-- Top row --}}
             <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
 
@@ -427,7 +444,12 @@ function showAlert(icon, title, message, callback) {
             if (callback) callback();
         });
     } else {
-        alert(title + "\n\n" + message);
+        const fallback = document.createElement('div');
+        fallback.className = 'alert alert-' + (type === 'error' ? 'danger' : type) + ' position-fixed top-0 start-50 translate-middle-x mt-3 shadow-sm';
+        fallback.style.zIndex = '1090';
+        fallback.textContent = title + ': ' + message;
+        document.body.appendChild(fallback);
+        setTimeout(() => fallback.remove(), 4000);
         if (callback) callback();
     }
 }
@@ -505,7 +527,9 @@ function openCancellationModal(orderId, orderNumber) {
         })
         .catch(err => {
             console.error('Cancellation Summary Fetch Error:', err);
-            showAlert('error', 'Error', err.message || 'Failed to load order cancellation summary.');
+            const raw = (err && err.message) ? String(err.message) : '';
+            const isOffline = !navigator.onLine || /failed to fetch|load failed|networkerror|network request failed/i.test(raw);
+            showAlert('error', isOffline ? 'Connection Problem' : 'Error', isOffline ? 'Looks like you are offline. Please check your internet connection and try again.' : (raw || 'Failed to load order cancellation summary.'));
         });
 }
 
@@ -559,7 +583,9 @@ function submitOrderCancellation(event) {
     })
     .catch(err => {
         console.error(err);
-        showAlert('error', 'Cancellation Error', err.message || 'Error processing cancellation.');
+        const raw = (err && err.message) ? String(err.message) : '';
+        const isOffline = !navigator.onLine || /failed to fetch|load failed|networkerror|network request failed/i.test(raw);
+        showAlert('error', isOffline ? 'Connection Problem' : 'Cancellation Error', isOffline ? 'Looks like you are offline. Please check your internet connection and try again.' : (raw || 'Error processing cancellation.'));
         btn.disabled = false;
         btn.innerText = 'Confirm Cancellation';
     });

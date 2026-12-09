@@ -182,10 +182,11 @@
 
 @else
     @include('customer.account.components.empty-state', [
+        'sticker'     => asset('images/stickers/shopcalm-empty-wishlist.webp'),
         'icon'        => 'bi-heart',
-        'title'       => 'Your Wishlist is Empty',
-        'message'     => 'Save products you love to your wishlist and shop them later.',
-        'button_text' => 'Discover Products',
+        'title'       => 'Hard to impress, huh?',
+        'message'     => 'Not even one item made the list — tap the heart on something you like.',
+        'button_text' => 'Start Shopping',
         'button_url'  => route('shop')
     ])
 @endif
@@ -235,7 +236,9 @@ function removeWishlistItem(id, url, btn) {
             .catch(err => {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="bi bi-trash me-1"></i>Remove';
-                Swal.fire({ icon: 'error', title: 'Error', text: err.message });
+                const raw = (err && err.message) ? String(err.message) : '';
+                const isOffline = !navigator.onLine || /failed to fetch|load failed|networkerror|network request failed/i.test(raw);
+                Swal.fire({ icon: 'error', title: isOffline ? 'Connection Problem' : 'Error', text: isOffline ? 'Looks like you are offline. Please check your internet connection and try again.' : (raw || 'Failed to remove item from wishlist.') });
             });
     });
 }

@@ -15,9 +15,11 @@
                 
                 {{-- Celebration Top Header Strip --}}
                 <div class="p-4 p-md-5 position-relative" style="background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #ffffff 100%); border-bottom: 1px solid #d1fae5;">
-                    <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3 shadow-sm" 
-                         style="width: 72px; height: 72px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #ffffff; box-shadow: 0 8px 24px rgba(16, 185, 129, 0.35);">
-                        <i class="bi bi-check-lg display-5 fw-bold"></i>
+                    <div class="mb-3">
+                        <img src="{{ asset('images/stickers/shopcalm-order-confirmed.webp') }}"
+                             alt="Order Confirmed"
+                             class="mx-auto d-block"
+                             style="width: clamp(145px, 22vw, 195px); max-width: 100%; height: auto; filter: drop-shadow(0 10px 20px rgba(15, 23, 42, 0.12));">
                     </div>
 
                     <span class="badge rounded-pill px-3 py-1 fw-bold text-uppercase d-inline-flex align-items-center gap-1 mb-2" 
@@ -29,7 +31,7 @@
                         Thank You For Your Order!
                     </h1>
                     <p class="text-secondary small mb-0 mx-auto" style="max-width: 460px; font-size: 0.88rem; line-height: 1.5;">
-                        We have received your order and sent a confirmation email to <strong>{{ $order->shipping_email }}</strong>.
+                        Your order is confirmed! We will notify you as soon as it ships.
                     </p>
                 </div>
 

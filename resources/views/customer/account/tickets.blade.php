@@ -422,7 +422,7 @@ document.addEventListener('DOMContentLoaded', function() {
             ticketForm.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
 
             if (countWords(modalMsg.value) > maxWords) {
-                alert('Please shorten your message to 50 words or less.');
+                Swal.fire({ icon: 'warning', title: 'Message Too Long', text: 'Please shorten your message to 50 words or less.' });
                 modalMsg.focus();
                 return false;
             }
@@ -481,12 +481,20 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                     });
                 } else {
-                    alert(data.message || 'Something went wrong. Please try again.');
+                    Swal.fire({ icon: 'error', title: 'Unable to Submit Ticket', text: data.message || 'Something went wrong. Please try again.' });
                 }
             })
             .catch(error => {
                 console.error('Ticket submission error:', error);
-                alert('An unexpected error occurred. Please check your connection and try again.');
+                const raw = (error && error.message) ? String(error.message) : '';
+                const isOffline = !navigator.onLine || /failed to fetch|load failed|networkerror|network request failed/i.test(raw);
+                Swal.fire({
+                    icon: 'error',
+                    title: isOffline ? 'Connection Problem' : 'Unable to Submit',
+                    text: isOffline
+                        ? 'Looks like you are offline. Please check your internet connection and try again.'
+                        : 'An unexpected error occurred. Please try again.'
+                });
             })
             .finally(() => {
                 if (submitBtn) {

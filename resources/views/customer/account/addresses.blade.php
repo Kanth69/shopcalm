@@ -613,7 +613,7 @@ function openEditAddressModal(address) {
 // Live GPS fetcher for Account Address Modal
 function fetchModalGpsLocation() {
     if (!navigator.geolocation) {
-        alert('Geolocation is not supported by your browser.');
+        Swal.fire({ icon: 'info', title: 'Location Unavailable', text: 'Geolocation is not supported by your browser.' });
         return;
     }
 
@@ -669,7 +669,7 @@ function fetchModalGpsLocation() {
             btn.disabled = false;
             icon.className = 'bi bi-crosshair';
             text.textContent = 'Use GPS';
-            alert('Could not detect location. Please allow browser location access or type manually.');
+            Swal.fire({ icon: 'warning', title: 'Location Not Detected', text: 'Could not detect location. Please allow browser location access or type your address manually.' });
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
@@ -1070,7 +1070,9 @@ function performDeleteAddress(id, deleteUrl, btnElement) {
     .catch(err => {
         btnElement.disabled = false;
         btnElement.innerHTML = '<i class="bi bi-trash me-1"></i>Delete';
-        Swal.fire({ icon: 'error', title: 'Error', text: err.message || 'Failed to delete address.' });
+        const raw = (err && err.message) ? String(err.message) : '';
+        const isOffline = !navigator.onLine || /failed to fetch|load failed|networkerror|network request failed/i.test(raw);
+        Swal.fire({ icon: 'error', title: isOffline ? 'Connection Problem' : 'Error', text: isOffline ? 'Looks like you are offline. Please check your internet connection and try again.' : (raw || 'Failed to delete address.') });
     });
 }
 </script>

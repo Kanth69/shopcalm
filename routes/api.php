@@ -24,12 +24,12 @@ Route::prefix('v1')->group(function () {
     // ── 1. AUTHENTICATION & PROFILE ENDPOINTS ──
     Route::prefix('auth')->group(function () {
         Route::post('/check-user', [AuthController::class, 'checkUser'])->middleware('throttle:20,1');
-        Route::post('/send-otp', [AuthController::class, 'sendOtp'])->middleware('throttle:6,1');
-        Route::post('/send-whatsapp-otp', [AuthController::class, 'sendOtp'])->middleware('throttle:6,1');
-        Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:10,1');
-        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
-        Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1');
+        Route::post('/send-otp', [AuthController::class, 'sendOtp'])->middleware('throttle:auth-otp-send');
+        Route::post('/send-whatsapp-otp', [AuthController::class, 'sendOtp'])->middleware('throttle:auth-otp-send');
+        Route::post('/verify-otp', [AuthController::class, 'verifyOtp'])->middleware('throttle:auth-attempt');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth-attempt');
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth-attempt');
+        Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-attempt');
 
         // Protected Auth Routes (Requires Sanctum Bearer Token)
         Route::middleware('auth:sanctum')->group(function () {

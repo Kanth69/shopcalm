@@ -501,8 +501,8 @@ $registerCustomerRoutes = function () {
 
     // Unified Auth Routes (Rate limited against brute-force & OTP bombing)
     Route::post('/auth/check-user', [OtpController::class, 'checkUser'])->name('auth.check')->middleware('throttle:20,1');
-    Route::post('/auth/send-otp', [OtpController::class, 'sendOtp'])->name('auth.otp.send')->middleware('throttle:6,1');
-    Route::post('/auth/verify-otp', [OtpController::class, 'verifyOtp'])->name('auth.otp.verify')->middleware('throttle:10,1');
+    Route::post('/auth/send-otp', [OtpController::class, 'sendOtp'])->name('auth.otp.send')->middleware('throttle:auth-otp-send');
+    Route::post('/auth/verify-otp', [OtpController::class, 'verifyOtp'])->name('auth.otp.verify')->middleware('throttle:auth-attempt');
 
     // Webhook Routes (Exempt from Session Auth)
     Route::post('/checkout/razorpay/webhook', [\App\Http\Controllers\Customer\CheckoutController::class, 'razorpayWebhook'])->name('checkout.razorpay.webhook');

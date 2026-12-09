@@ -335,8 +335,13 @@ class CheckoutController extends BaseApiController
                 'discount_type'   => $coupon->discount_type,
                 'discount_value'  => (float) $coupon->discount_value,
             ], "Coupon '{$coupon->code}' applied successfully!");
+        } catch (\Illuminate\Database\QueryException | \PDOException $e) {
+            \Log::error('Payment verification DB error: ' . $e->getMessage());
+            return $this->sendError('Unable to verify payment right now. Please try again.', [], 500);
         } catch (Exception $e) {
-            return $this->sendError($e->getMessage(), [], 422);
+            \Log::warning('Payment verification failed: ' . $e->getMessage());
+            $msg = str_contains($e->getMessage(), 'SQLSTATE') ? 'Unable to verify payment right now. Please try again.' : $e->getMessage();
+            return $this->sendError($msg, [], 422);
         }
     }
 
@@ -521,8 +526,13 @@ class CheckoutController extends BaseApiController
         } catch (\RuntimeException $e) {
             $code = in_array($e->getCode(), [400, 401, 500], true) ? $e->getCode() : 500;
             return $this->sendError($e->getMessage(), [], $code);
+        } catch (\Illuminate\Database\QueryException | \PDOException $e) {
+            \Log::error('Payment verification DB error: ' . $e->getMessage());
+            return $this->sendError('Unable to verify payment right now. Please try again.', [], 500);
         } catch (Exception $e) {
-            return $this->sendError($e->getMessage(), [], 422);
+            \Log::warning('Payment verification failed: ' . $e->getMessage());
+            $msg = str_contains($e->getMessage(), 'SQLSTATE') ? 'Unable to verify payment right now. Please try again.' : $e->getMessage();
+            return $this->sendError($msg, [], 422);
         } finally {
             $checkoutLock->release();
         }
@@ -575,9 +585,10 @@ class CheckoutController extends BaseApiController
                 'message' => $e->getMessage(),
             ], $status);
         } catch (Exception $e) {
+            \Log::error('Razorpay order creation failed: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to create Razorpay order: ' . $e->getMessage(),
+                'message' => 'Unable to start payment right now. Please try again.',
             ], 500);
         }
     }
@@ -681,8 +692,13 @@ class CheckoutController extends BaseApiController
                 'total_amount'   => (float) $confirmedOrder->total_amount,
                 'confirmed_at'   => now()->format('Y-m-d H:i:s'),
             ], 'Payment verified successfully! Your order is confirmed.');
+        } catch (\Illuminate\Database\QueryException | \PDOException $e) {
+            \Log::error('Payment verification DB error: ' . $e->getMessage());
+            return $this->sendError('Unable to verify payment right now. Please try again.', [], 500);
         } catch (Exception $e) {
-            return $this->sendError($e->getMessage(), [], 422);
+            \Log::warning('Payment verification failed: ' . $e->getMessage());
+            $msg = str_contains($e->getMessage(), 'SQLSTATE') ? 'Unable to verify payment right now. Please try again.' : $e->getMessage();
+            return $this->sendError($msg, [], 422);
         }
     }
 
@@ -723,8 +739,13 @@ class CheckoutController extends BaseApiController
                 'payment_method' => 'cod',
                 'total_amount'   => (float) $confirmedOrder->total_amount,
             ], 'Order switched to Cash on Delivery & confirmed.');
+        } catch (\Illuminate\Database\QueryException | \PDOException $e) {
+            \Log::error('Payment verification DB error: ' . $e->getMessage());
+            return $this->sendError('Unable to verify payment right now. Please try again.', [], 500);
         } catch (Exception $e) {
-            return $this->sendError($e->getMessage(), [], 422);
+            \Log::warning('Payment verification failed: ' . $e->getMessage());
+            $msg = str_contains($e->getMessage(), 'SQLSTATE') ? 'Unable to verify payment right now. Please try again.' : $e->getMessage();
+            return $this->sendError($msg, [], 422);
         }
     }
 
@@ -801,8 +822,13 @@ class CheckoutController extends BaseApiController
                     ],
                 ],
             ], 'Razorpay payment retry initialized.');
+        } catch (\Illuminate\Database\QueryException | \PDOException $e) {
+            \Log::error('Payment verification DB error: ' . $e->getMessage());
+            return $this->sendError('Unable to verify payment right now. Please try again.', [], 500);
         } catch (Exception $e) {
-            return $this->sendError($e->getMessage(), [], 422);
+            \Log::warning('Payment verification failed: ' . $e->getMessage());
+            $msg = str_contains($e->getMessage(), 'SQLSTATE') ? 'Unable to verify payment right now. Please try again.' : $e->getMessage();
+            return $this->sendError($msg, [], 422);
         }
     }
 }

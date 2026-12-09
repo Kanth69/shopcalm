@@ -40,37 +40,27 @@
         </div>
     </div>
 
-    {{-- Mobile Layout (< 768px): Stats grid on left, "My Orders" heading in the right space --}}
-    <div class="position-relative p-3 d-flex d-md-none align-items-center justify-content-between gap-2 w-100">
-        {{-- Stats Grid on Left --}}
-        <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
-            <div class="text-center px-2 py-1.5 rounded-3"
-                 style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); min-width:48px;">
-                <div class="fw-bold text-white fs-6 lh-1 font-monospace">{{ $totalCount }}</div>
-                <div class="text-white-50" style="font-size:0.62rem; margin-top:2px;">Total</div>
-            </div>
-            <div class="text-center px-2 py-1.5 rounded-3"
-                 style="background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); min-width:50px;">
-                <div class="fw-bold lh-1 font-monospace" style="color:#6ee7b7; font-size:1rem;">{{ $deliveredCount }}</div>
-                <div style="font-size:0.62rem; color:#6ee7b7; margin-top:2px; opacity:0.9;">Delivered</div>
-            </div>
-            <div class="text-center px-2 py-1.5 rounded-3"
-                 style="background:rgba(251,191,36,0.15); border:1px solid rgba(251,191,36,0.3); min-width:48px;">
-                <div class="fw-bold lh-1 font-monospace" style="color:#fcd34d; font-size:1rem;">{{ $activeCount }}</div>
-                <div style="font-size:0.62rem; color:#fcd34d; margin-top:2px; opacity:0.9;">Active</div>
-            </div>
-        </div>
-
-        {{-- "My Orders" Heading in Empty Right Space --}}
-        <div class="d-flex align-items-center gap-2 text-end ms-auto min-w-0">
-            <div class="min-w-0">
-                <h5 class="fw-bold text-white mb-0 text-truncate" style="font-size: 1rem; letter-spacing: -0.01em;">My Orders</h5>
-                <div class="text-white-50 text-truncate" style="font-size: 0.65rem;">Track purchases</div>
-            </div>
+    {{-- Mobile Layout (< 768px): Slim Compact Header (No bulky stats grid) --}}
+    <div class="position-relative px-3.5 py-3 d-flex d-md-none align-items-center justify-content-between gap-2 w-100">
+        <div class="d-flex align-items-center gap-2.5 min-w-0">
             <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
                  style="width:36px; height:36px; background:rgba(99,102,241,0.28); border:1.5px solid rgba(99,102,241,0.55);">
                 <i class="bi bi-box-seam-fill text-white fs-6"></i>
             </div>
+            <h5 class="fw-bold text-white mb-0 text-truncate" style="font-size: 1.05rem; letter-spacing: -0.01em;">My Orders</h5>
+        </div>
+
+        <div class="d-flex align-items-center gap-1.5 flex-shrink-0">
+            <span class="badge rounded-pill px-2.5 py-1 fw-semibold"
+                  style="background:rgba(255,255,255,0.12); color:#e2e8f0; border:1px solid rgba(255,255,255,0.18); font-size:0.72rem;">
+                {{ $totalCount }} Total
+            </span>
+            @if($activeCount > 0)
+            <span class="badge rounded-pill px-2.5 py-1 fw-semibold"
+                  style="background:rgba(251,191,36,0.18); color:#fcd34d; border:1px solid rgba(251,191,36,0.35); font-size:0.72rem;">
+                {{ $activeCount }} Active
+            </span>
+            @endif
         </div>
     </div>
 </div>
@@ -112,19 +102,19 @@
             @if(request('status'))
                 <input type="hidden" name="status" value="{{ request('status') }}">
             @endif
-            <div class="input-group flex-grow-1">
+            <div class="input-group flex-grow-1 min-w-0">
                 <span class="input-group-text bg-white border-end-0 text-muted"
                       style="border-radius: 999px 0 0 999px; border-color: #e2e8f0; font-size: 0.85rem;">
                     <i class="bi bi-search"></i>
                 </span>
                 <input type="text" name="search"
-                       class="form-control border-start-0 ps-1"
-                       placeholder="Search by order #..."
+                       class="form-control border-start-0 ps-1 min-w-0"
+                       placeholder="Search order #..."
                        value="{{ request('search') }}"
                        style="border-radius: 0 999px 999px 0; border-color: #e2e8f0; font-size: 0.85rem;">
             </div>
-            <button type="submit" class="btn btn-primary rounded-pill px-3.5 py-1.5 fw-semibold shadow-xs flex-shrink-0 d-inline-flex align-items-center gap-2" style="font-size: 0.82rem; background: #4f46e5; border: none;">
-                <i class="bi bi-search me-1"></i> <span>Search</span>
+            <button type="submit" class="btn btn-primary rounded-pill px-3 py-1.5 fw-semibold shadow-xs flex-shrink-0 d-inline-flex align-items-center gap-1.5" style="font-size: 0.82rem; background: #4f46e5; border: none;">
+                <i class="bi bi-search"></i> <span class="d-none d-sm-inline">Search</span>
             </button>
             @if(request('search'))
             <a href="{{ route('account.orders.index', request('status') ? ['status'=>request('status')] : []) }}"
@@ -195,12 +185,39 @@
     <div class="d-flex">
         <div class="flex-shrink-0" style="width: 4px; background: {{ $st['stripe'] }};"></div>
 
-        <div class="flex-grow-1 p-3 p-md-4">
+        {{-- Mobile Slim 2-Line Clickable Card (< 768px) --}}
+        <a href="{{ route('account.orders.show', $order) }}" class="flex-grow-1 p-3 d-flex d-md-none align-items-center gap-2.5 text-decoration-none min-w-0">
+            <div class="rounded-3 border overflow-hidden flex-shrink-0 bg-white d-flex align-items-center justify-content-center"
+                 style="width: 46px; height: 46px;">
+                @if($thumbs->isNotEmpty())
+                    <img src="{{ str_starts_with($thumbs->first(), 'http') ? $thumbs->first() : asset('storage/'.$thumbs->first()) }}" alt="product"
+                         style="width: 100%; height: 100%; object-fit: contain;">
+                @else
+                    <i class="bi bi-bag text-muted fs-5"></i>
+                @endif
+            </div>
+            <div class="flex-grow-1 min-w-0">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                    <span class="fw-bold text-dark font-monospace text-truncate" style="font-size: 0.84rem;">#{{ $order->order_number }}</span>
+                    <span class="badge rounded-pill fw-semibold px-2 py-0.5 flex-shrink-0"
+                          style="background: {{ $st['bg'] }}; color: {{ $st['color'] }}; border: 1px solid {{ $st['border'] }}; font-size: 0.66rem;">
+                        {{ $st['label'] ?? ucfirst($order->status) }}
+                    </span>
+                </div>
+                <div class="d-flex align-items-center justify-content-between gap-2 text-muted" style="font-size: 0.75rem;">
+                    <span class="text-truncate">{{ $order->created_at ? $order->created_at->format('d M') : '—' }} · {{ $order->items->count() }} item{{ $order->items->count() !== 1 ? 's' : '' }}</span>
+                    <span class="fw-bold text-dark font-monospace flex-shrink-0">₹{{ number_format($order->total_amount, 2) }} <i class="bi bi-chevron-right text-muted ms-0.5" style="font-size: 0.7rem;"></i></span>
+                </div>
+            </div>
+        </a>
+
+        {{-- Desktop Card (>= 768px) --}}
+        <div class="flex-grow-1 p-3 p-md-4 d-none d-md-block">
             {{-- Top row --}}
-            <div class="d-flex align-items-start justify-content-between gap-2.5 flex-wrap">
+            <div class="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-2.5">
 
                 {{-- Product thumbnails + order info --}}
-                <div class="d-flex align-items-center gap-2.5 gap-md-3 min-w-0">
+                <div class="d-flex align-items-center gap-2.5 gap-md-3 min-w-0 flex-grow-1">
                     {{-- Stacked product thumbs --}}
                     <div class="d-flex align-items-center position-relative flex-shrink-0" style="height: 48px;">
                         @forelse($thumbs as $ti => $img)
@@ -241,7 +258,6 @@
                                     <i class="bi bi-bicycle me-1.5"></i> <span>Delivery Partner: {{ $order->rider_name }}</span>
                                 </span>
                             @endif
-                            @endif
                         </div>
                         <div class="d-flex align-items-center gap-2 text-muted small flex-wrap" style="font-size: 0.76rem;">
                             <span class="d-inline-flex align-items-center"><i class="bi bi-calendar3 me-1.5 opacity-75"></i>{{ $order->created_at ? $order->created_at->format('d M, Y') : '—' }}</span>
@@ -252,7 +268,7 @@
                 </div>
 
                 {{-- Amount + CTA --}}
-                <div class="d-flex align-items-center justify-content-between justify-content-sm-end gap-3 ms-auto w-100 w-sm-auto mt-2 mt-sm-0 pt-2 pt-sm-0 border-top border-top-sm-0 flex-wrap">
+                <div class="d-flex align-items-center justify-content-between justify-content-md-end gap-3 flex-shrink-0 pt-2 pt-md-0 mt-1 mt-md-0 border-top border-md-0">
                     <div class="text-start text-sm-end">
                         <div class="fw-bold text-dark font-monospace" style="font-size:1.05rem;">₹{{ number_format($order->total_amount, 2) }}</div>
                         <div class="text-muted" style="font-size:0.72rem;">

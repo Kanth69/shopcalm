@@ -240,7 +240,11 @@ document.addEventListener('DOMContentLoaded', function() {
         .catch(err => {
             console.error(err);
             resetButtonState();
-            const msg = (err && err.message) ? err.message : 'Something went wrong. Please check your network.';
+            const raw = (err && err.message) ? String(err.message) : '';
+            const isOffline = !navigator.onLine || /failed to fetch|load failed|networkerror|network request failed/i.test(raw);
+            const msg = isOffline
+                ? 'Looks like you are offline. Please check your internet connection and try again.'
+                : (raw || 'Something went wrong. Please try again.');
             showInitialAlert(msg);
         })
         .finally(() => {

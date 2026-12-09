@@ -6,8 +6,11 @@ use App\Services\CartService;
 use App\Services\SearchService;
 use App\Models\User;
 use App\Policies\UserPolicy;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -35,6 +38,50 @@ class AppServiceProvider extends ServiceProvider
         if ($this->app->environment('production') || config('app.env') === 'production') {
             \Illuminate\Support\Facades\URL::forceScheme('https');
         }
+
+        // Define Rate Limiters for Auth & OTP protection (per-IP + per-phone/email)
+        $extractAuthTarget = function (Request $request): string {
+            $raw = $request->input('phone')
+                ?? $request->input('mobile')
+                ?? $request->input('email')
+                ?? $request->input('identifier')
+                ?? $request->input('login')
+                ?? '';
+            return strtolower(trim((string) $raw));
+        };
+
+        $throttleResponse = function (Request $request, string $message) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $message,
+                ], 429);
+            }
+            return back()->withInput($request->except('password', 'otp'))->withErrors(['rate_limit' => $message]);
+        };
+
+        RateLimiter::for('auth-otp-send', function (Request $request) use ($extractAuthTarget, $throttleResponse) {
+            $target = $extractAuthTarget($request);
+            $responder = fn (Request $req) => $throttleResponse($req, 'Too many OTP requests. Please wait a few minutes and try again.');
+
+            $limits = [
+                Limit::perMinute(6)->by('otp-ip:' . $request->ip())->response($responder),
+            ];
+            if ($target !== '') {
+                $limits[] = Limit::perMinutes(10, 5)->by('otp-target:' . $target)->response($responder);
+            }
+            return $limits;
+        });
+
+        RateLimiter::for('auth-attempt', function (Request $request) use ($extractAuthTarget, $throttleResponse) {
+            $target = $extractAuthTarget($request);
+            $responder = fn (Request $req) => $throttleResponse($req, 'Too many attempts. Please wait a minute and try again.');
+
+            return [
+                Limit::perMinute(10)->by('auth:' . $request->ip() . '|' . $target)->response($responder),
+                Limit::perMinute(25)->by('auth-ip:' . $request->ip())->response($responder),
+            ];
+        });
 
         // Define Gates for Role-based Authorization
         Gate::define('manage-admins', function (?User $user = null) {

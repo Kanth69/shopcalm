@@ -185,6 +185,23 @@
     <script src="{{ asset('js/ui-interactions.js') }}"></script>
     <script src="{{ asset('js/cart-handler.js') }}"></script>
 
+    <div id="shopcalm-offline-banner" role="status" aria-live="polite" style="display:none; position:fixed; bottom:74px; left:50%; transform:translateX(-50%); z-index:1085; background:#0f172a; color:#fff; padding:10px 18px; border-radius:999px; font-size:13px; font-weight:600; box-shadow:0 10px 25px rgba(15,23,42,0.25); align-items:center; gap:8px; max-width:92vw; white-space:nowrap;">
+        <i class="bi bi-wifi-off" style="color:#a5b4fc; font-size:15px;"></i>
+        <span>Looks like you are offline. Check your connection.</span>
+    </div>
+    <script>
+        (function () {
+            var banner = document.getElementById('shopcalm-offline-banner');
+            if (!banner) return;
+            function syncOnlineState() {
+                banner.style.display = navigator.onLine ? 'none' : 'inline-flex';
+            }
+            window.addEventListener('offline', syncOnlineState);
+            window.addEventListener('online', syncOnlineState);
+            syncOnlineState();
+        })();
+    </script>
+
     @stack('scripts')
 </body>
 </html>

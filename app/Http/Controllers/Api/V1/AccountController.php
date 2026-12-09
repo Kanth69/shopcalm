@@ -361,8 +361,13 @@ class AccountController extends BaseApiController
                 'refund_amount'   => (float) $cancellation->refund_amount,
                 'refund_status'   => $cancellation->refund_status,
             ], 'Order cancelled successfully.');
+        } catch (\Illuminate\Database\QueryException | \PDOException $e) {
+            \Log::error('Cancel order DB error: ' . $e->getMessage());
+            return $this->sendError('Unable to cancel order right now. Please try again.', [], 500);
         } catch (\Exception $e) {
-            return $this->sendError($e->getMessage(), [], 422);
+            \Log::warning('Cancel order failed: ' . $e->getMessage());
+            $msg = str_contains($e->getMessage(), 'SQLSTATE') ? 'Unable to cancel order right now. Please try again.' : $e->getMessage();
+            return $this->sendError($msg, [], 422);
         }
     }
 

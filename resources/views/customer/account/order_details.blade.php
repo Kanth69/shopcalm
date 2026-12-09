@@ -1691,7 +1691,7 @@ document.addEventListener('DOMContentLoaded', function () {
                         location.reload();
                     }, 2000);
                 } else {
-                    alert(data.message || 'Something went wrong.');
+                    Swal.fire({ icon: 'error', title: 'Unable to Submit', text: data.message || 'Something went wrong. Please try again.' });
                     btnSubmit.disabled = false;
                     btnSubmit.innerHTML = '<i class="bi bi-check-circle-fill"></i> <span>Submit Feedback</span>';
                 }

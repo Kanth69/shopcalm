@@ -50,10 +50,11 @@
         @else
             <div class="p-3 text-center">
                 @include('customer.account.components.empty-state', [
+                    'sticker'     => asset('images/stickers/shopcalm-empty-wishlist.webp'),
                     'icon'        => 'bi-heart',
-                    'title'       => 'Wishlist Empty',
-                    'message'     => 'Save items you want to buy later.',
-                    'button_text' => 'Discover Products',
+                    'title'       => 'Hard to impress, huh?',
+                    'message'     => 'Not even one item made the list — tap the heart on something you like.',
+                    'button_text' => 'Start Shopping',
                     'button_url'  => route('shop')
                 ])
             </div>

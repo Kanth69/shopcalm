@@ -1017,9 +1017,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (products.length === 0 && categories.length === 0 && !brand && querySuggestions.length === 0) {
                         box.innerHTML = `
                             <div class="p-4 text-center">
-                                <i class="bi bi-search display-6 text-muted opacity-25 mb-2 d-block"></i>
-                                <div class="fw-bold text-dark mb-1">No products found for "${escapeHtml(q)}"</div>
-                                <div class="text-muted small">Try checking your spelling or use general keywords like "mobiles", "samsung", "t-shirt".</div>
+                                <img src="{{ asset('images/stickers/shopcalm-no-results.webp') }}" alt="No products found" class="mx-auto d-block mb-2" style="width: 125px; max-width: 100%; height: auto;">
+                                <div class="fw-bold text-dark mb-1">No luck with "${escapeHtml(q)}" — yet!</div>
+                                <div class="text-muted small">Try another keyword — we will help you find something even better.</div>
                             </div>
                         `;
                     } else {
