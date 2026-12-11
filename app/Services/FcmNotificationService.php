@@ -84,7 +84,10 @@ class FcmNotificationService
                 openssl_sign($signatureInput, $signature, $privateKey, OPENSSL_ALGO_SHA256);
                 $jwt = $signatureInput . '.' . str_replace(['+', '/', '='], ['-', '_', ''], base64_encode($signature));
 
-                $response = Http::asForm()->post('https://oauth2.googleapis.com/token', [
+                $response = Http::connectTimeout(3)
+                    ->timeout(6)
+                    ->asForm()
+                    ->post('https://oauth2.googleapis.com/token', [
                     'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
                     'assertion'  => $jwt,
                 ]);

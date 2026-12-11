@@ -204,7 +204,7 @@ class ShopController extends Controller
 
             $brandSpotlight = null;
             if ($matchedBrand) {
-                $logoUrl = $matchedBrand->logo ? asset('storage/' . $matchedBrand->logo) : null;
+                $logoUrl = $matchedBrand->logo ? \App\Support\Media::url($matchedBrand->logo) : null;
                 $brandProductCount = Product::where('status', 'Active')->where('brand_id', $matchedBrand->id)->count();
                 $brandSpotlight = [
                     'id'             => $matchedBrand->id,
@@ -272,7 +272,7 @@ class ShopController extends Controller
             foreach ($previewProducts as $p) {
                 $img = $p->main_image ?? null;
                 if ($img && !str_starts_with($img, 'http')) {
-                    $img = asset('storage/' . $img);
+                    $img = \App\Support\Media::url($img);
                 } elseif (!$img) {
                     $img = asset('images/product-placeholder.png');
                 }

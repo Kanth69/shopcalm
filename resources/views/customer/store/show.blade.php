@@ -101,8 +101,8 @@
             </div>
         @empty
             <div class="col-12 text-center py-5 bg-white rounded-4 border p-4">
-                <i class="bi bi-shop display-3 text-muted opacity-25"></i>
-                <h4 class="mt-3 fw-bold text-dark">No Products Found</h4>
+                <img src="{{ \App\Support\Media::stickerUrl('shopcalm-no-results.webp') }}" alt="No products found" class="mx-auto d-block mb-2" style="width: 145px; max-width: 100%; height: auto;">
+                <h4 class="mt-2 fw-bold text-dark">No Products Found</h4>
                 <p class="text-muted small mb-3">No active products matched your filter in {{ $seller->shop_name }}.</p>
                 <a href="{{ route('store.show', $seller->slug) }}" class="btn btn-primary rounded-pill px-4 fw-semibold btn-sm">
                     View All Store Products

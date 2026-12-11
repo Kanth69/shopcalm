@@ -149,7 +149,7 @@
                         <td>
                             <div class="d-flex align-items-center gap-2">
                                 @if($rep->product?->main_image)
-                                    <img src="{{ asset('storage/' . $rep->product->main_image) }}" class="rounded border border-secondary flex-shrink-0" style="width: 40px; height: 40px; object-fit: cover;" onerror="this.onerror=null; this.src='/assets/images/placeholder.webp';">
+                                    <img src="{{ \App\Support\Media::url($rep->product->main_image) }}" class="rounded border border-secondary flex-shrink-0" style="width: 40px; height: 40px; object-fit: cover;" onerror="this.onerror=null; this.src='/assets/images/placeholder.webp';">
                                 @endif
                                 <div>
                                     <div class="fw-semibold text-white small" style="max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">

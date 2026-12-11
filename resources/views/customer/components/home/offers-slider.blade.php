@@ -43,7 +43,7 @@
                             $rawImg = trim($offer->banner_image);
                             $desktopImgPath = (str_starts_with($rawImg, 'http://') || str_starts_with($rawImg, 'https://'))
                                 ? $rawImg
-                                : asset('storage/' . $rawImg);
+                                : \App\Support\Media::url($rawImg);
                         }
 
                         $mobileImgPath = null;
@@ -51,7 +51,7 @@
                             $rawMob = trim($offer->mobile_banner_image);
                             $mobileImgPath = (str_starts_with($rawMob, 'http://') || str_starts_with($rawMob, 'https://'))
                                 ? $rawMob
-                                : asset('storage/' . $rawMob);
+                                : \App\Support\Media::url($rawMob);
                         }
                         $imgPath = $desktopImgPath ?: $mobileImgPath;
 

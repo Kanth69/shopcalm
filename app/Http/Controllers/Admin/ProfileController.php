@@ -54,10 +54,10 @@ class ProfileController extends Controller
         $admin = auth()->guard('admin')->user();
 
         if ($admin->avatar) {
-            Storage::disk('public')->delete($admin->avatar);
+            Storage::disk(\App\Support\Media::disk())->delete($admin->avatar);
         }
 
-        $path = $request->file('avatar')->store('avatars', 'public');
+        $path = $request->file('avatar')->store('avatars', \App\Support\Media::disk());
 
         $admin->update(['avatar' => $path]);
 

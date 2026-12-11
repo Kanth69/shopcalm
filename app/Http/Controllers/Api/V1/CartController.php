@@ -90,7 +90,7 @@ class CartController extends BaseApiController
                 'discount_percentage'      => $discountPct,
                 'you_save_amount'          => round(max(0, $mrp - $unitPrice), 2),
                 'total_item_savings'       => round(max(0, $mrp - $unitPrice) * $item->quantity, 2),
-                'image_url'                => $imgPath ? (str_starts_with($imgPath, 'http') ? $imgPath : asset('storage/' . $imgPath)) : null,
+                'image_url'                => $imgPath ? (str_starts_with($imgPath, 'http') ? $imgPath : \App\Support\Media::url($imgPath)) : null,
                 'selected_option'          => $item->selected_option,
                 'is_selected'              => (bool) ($item->is_selected && $inStock),
                 'total'                    => $itemTotal,

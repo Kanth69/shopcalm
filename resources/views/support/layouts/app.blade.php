@@ -9,7 +9,7 @@
         $supFavicon = \App\Models\Setting::get('favicon');
         $hasSupFav = $supFavicon && file_exists(storage_path('app/public/' . $supFavicon));
         $supFavUrl = $hasSupFav
-            ? asset('storage/' . $supFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $supFavicon)) ?: time())
+            ? \App\Support\Media::url($supFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $supFavicon)) ?: time())
             : asset('favicon.png') . '?v=' . (@filemtime(public_path('favicon.png')) ?: '2');
     @endphp
     <link rel="icon" type="image/png" href="{{ $supFavUrl }}">

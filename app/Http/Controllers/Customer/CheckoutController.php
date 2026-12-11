@@ -156,12 +156,15 @@ class CheckoutController extends Controller
         }
 
         $pendingOrder = $this->checkoutService->getActivePendingOrder($user);
+        $initialPincodeCheck = $shippingZip ? app(\App\Services\DeliveryService::class)->checkServiceability($shippingZip) : null;
+        $codEligibility = $this->checkoutService->evaluateCodEligibility($user, $initialPincodeCheck);
 
         return view('customer.checkout.index', array_merge([
             'cart' => $cart,
             'addresses' => $addresses,
             'availableCoupons' => $availableCoupons,
             'pendingOrder' => $pendingOrder,
+            'codEligibility' => $codEligibility,
         ], $totals));
     }
 
@@ -476,16 +479,12 @@ class CheckoutController extends Controller
             }
 
             // 2. CASH ON DELIVERY (COD) FLOW
-            if (\App\Models\Setting::get('enable_cod', '1') !== '1') {
-                throw new \Exception("Cash on Delivery (COD) is currently disabled by store management. Please select Online Payment.");
-            }
-
-            // Verify serviceability and COD availability for the shipping address
             if (!$pincodeCheck['is_serviceable']) {
                 throw new \Exception("Delivery is currently unavailable to PIN code " . ($data['shipping_zip'] ?? '') . ".");
             }
-            if (empty($pincodeCheck['is_cod_available'])) {
-                throw new \Exception("Cash on Delivery (COD) is not available for PIN code " . ($data['shipping_zip'] ?? '') . ". Please select Online Payment.");
+            $codEligibility = $this->checkoutService->evaluateCodEligibility($user, $pincodeCheck);
+            if (!$codEligibility['is_cod_allowed']) {
+                throw new \Exception($codEligibility['cod_block_message'] ?? "Cash on Delivery (COD) is unavailable. Please select Online Payment.");
             }
 
             // Directly places the order, creates fulfillment, and clears cart

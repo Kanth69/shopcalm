@@ -209,7 +209,7 @@
                         <input type="file" name="logo" class="form-control" accept="image/jpeg,image/png">
                         @if($profile->logo)
                             <div class="mt-2">
-                                <img src="{{ asset('storage/' . $profile->logo) }}" class="rounded border" style="height: 50px;">
+                                <img src="{{ \App\Support\Media::url($profile->logo) }}" class="rounded border" style="height: 50px;">
                             </div>
                         @endif
                     </div>
@@ -219,7 +219,7 @@
                         <input type="file" name="banner" class="form-control" accept="image/jpeg,image/png">
                         @if($profile->banner)
                             <div class="mt-2">
-                                <img src="{{ asset('storage/' . $profile->banner) }}" class="rounded border img-fluid" style="height: 50px; object-fit: cover;">
+                                <img src="{{ \App\Support\Media::url($profile->banner) }}" class="rounded border img-fluid" style="height: 50px; object-fit: cover;">
                             </div>
                         @endif
                     </div>

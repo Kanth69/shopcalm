@@ -38,6 +38,20 @@ return Application::configure(basePath: dirname(__DIR__))
         // Global exception handling for API routes
         $exceptions->render(function (Throwable $e, Request $request) {
             if ($request->is('api/*')) {
+                if ($e instanceof \Illuminate\Auth\AuthenticationException) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Unauthenticated.',
+                    ], 401);
+                }
+
+                if ($e instanceof \Illuminate\Validation\ValidationException) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => $e->getMessage() ?: 'The given data was invalid.',
+                        'errors'  => $e->errors(),
+                    ], 422);
+                }
 
                 // Common API error formats
                 if ($e instanceof NotFoundHttpException) {
@@ -54,16 +68,23 @@ return Application::configure(basePath: dirname(__DIR__))
                     ], 403);
                 }
 
-                // Default API error
+                $statusCode = $e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface
+                    ? $e->getStatusCode()
+                    : 500;
+
+                $message = ($statusCode >= 500 && !config('app.debug'))
+                    ? 'Internal Server Error.'
+                    : ($e->getMessage() ?: 'Internal Server Error.');
+
                 return response()->json([
                     'success' => false,
-                    'message' => $e->getMessage() ?: 'Internal Server Error.',
+                    'message' => $message,
                     'errors' => config('app.debug') ? [
                         'file' => $e->getFile(),
                         'line' => $e->getLine(),
                         'trace' => $e->getTrace()
                     ] : []
-                ], method_exists($e, 'getStatusCode') ? $e->getStatusCode() : 500);
+                ], $statusCode);
             }
         });
     })->create();

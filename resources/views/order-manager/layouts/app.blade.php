@@ -10,7 +10,7 @@
         $omFavicon = \App\Models\Setting::get('favicon');
         $hasOmFav = $omFavicon && file_exists(storage_path('app/public/' . $omFavicon));
         $omFavUrl = $hasOmFav
-            ? asset('storage/' . $omFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $omFavicon)) ?: time())
+            ? \App\Support\Media::url($omFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $omFavicon)) ?: time())
             : asset('favicon.png') . '?v=' . (@filemtime(public_path('favicon.png')) ?: '2');
     @endphp
     <link rel="icon" type="image/png" href="{{ $omFavUrl }}">

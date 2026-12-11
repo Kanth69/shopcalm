@@ -14,7 +14,7 @@
         $rawBanner = trim($heroOffer->banner_image);
         $bannerImgUrl = (str_starts_with($rawBanner, 'http://') || str_starts_with($rawBanner, 'https://'))
             ? $rawBanner
-            : asset('storage/' . $rawBanner);
+            : \App\Support\Media::url($rawBanner);
     }
 
     $mobileBannerImgUrl = null;
@@ -22,7 +22,7 @@
         $rawMobileBanner = trim($heroOffer->mobile_banner_image);
         $mobileBannerImgUrl = (str_starts_with($rawMobileBanner, 'http://') || str_starts_with($rawMobileBanner, 'https://'))
             ? $rawMobileBanner
-            : asset('storage/' . $rawMobileBanner);
+            : \App\Support\Media::url($rawMobileBanner);
     }
     $effectiveBannerImgUrl = $bannerImgUrl ?: $mobileBannerImgUrl;
 @endphp
@@ -224,7 +224,7 @@
                 $rawCard = trim($offer->banner_image);
                 $cardImgUrl = (str_starts_with($rawCard, 'http://') || str_starts_with($rawCard, 'https://'))
                     ? $rawCard
-                    : asset('storage/' . $rawCard);
+                    : \App\Support\Media::url($rawCard);
             }
             $cardTheme = $offer->theme_color ?: '#4f46e5';
         @endphp

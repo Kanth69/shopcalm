@@ -92,7 +92,7 @@ class StaffNotificationController extends Controller
                     'sku'              => $prod->sku,
                     'submitter'        => $prod->seller ? $prod->seller->shop_name : ($prod->submitter->name ?? 'ShopCalm'),
                     'created_at_human' => $prod->created_at->diffForHumans(),
-                    'image_url'        => $prod->main_image ? asset('storage/' . $prod->main_image) : null,
+                    'image_url'        => $prod->main_image ? \App\Support\Media::url($prod->main_image) : null,
                     'url'              => route('admin.products.show', $prod),
                 ];
             }

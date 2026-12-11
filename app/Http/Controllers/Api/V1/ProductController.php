@@ -10,6 +10,7 @@ use App\Models\ProductStockAlert;
 use App\Services\SearchService;
 use App\Services\OfferService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class ProductController extends BaseApiController
@@ -24,9 +25,21 @@ class ProductController extends BaseApiController
     }
 
     /**
-     * Unified endpoint for all product discovery.
+     * Unified endpoint for all product discovery (cached per query & catalog version).
      */
     public function index(Request $request)
+    {
+        $catalogVersion = (int) Cache::get('catalog_cache_version', 1);
+        $cacheKey = 'api_v1_catalog_v' . $catalogVersion . '_' . md5($request->fullUrl());
+
+        $responseData = Cache::remember($cacheKey, 180, function () use ($request) {
+            return $this->buildCatalogIndexPayload($request);
+        });
+
+        return $this->sendResponse($responseData, 'Products retrieved successfully.');
+    }
+
+    protected function buildCatalogIndexPayload(Request $request): array
     {
         $query = Product::where('status', 'Active');
 
@@ -48,9 +61,9 @@ class ProductController extends BaseApiController
 
             if ($offer) {
                 $rawImg = $offer->banner_image;
-                $imageUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : asset('storage/' . ltrim($rawImg, '/'))) : null;
+                $imageUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : \App\Support\Media::url(ltrim($rawImg, '/'))) : null;
                 $rawMob = $offer->mobile_banner_image;
-                $mobUrl = !empty($rawMob) ? (str_starts_with($rawMob, 'http') ? $rawMob : asset('storage/' . ltrim($rawMob, '/'))) : null;
+                $mobUrl = !empty($rawMob) ? (str_starts_with($rawMob, 'http') ? $rawMob : \App\Support\Media::url(ltrim($rawMob, '/'))) : null;
                 $activeOffer = [
                     'id'                  => $offer->id,
                     'name'                => $offer->title,
@@ -177,7 +190,7 @@ class ProductController extends BaseApiController
         // Apply active OfferService discounts and transform for frontend
         $this->offerService->applyOfferDiscountsToProducts($products->getCollection());
         $products->getCollection()->transform(function ($product) {
-            $product->main_image_url = $product->main_image && !str_starts_with($product->main_image, 'http') ? asset('storage/' . $product->main_image) : ($product->main_image ?? null);
+            $product->main_image_url = $product->main_image && !str_starts_with($product->main_image, 'http') ? \App\Support\Media::url($product->main_image) : ($product->main_image ?? null);
             $sellingPrice = (float) $product->price;
             $offerPrice = isset($product->sale_price) ? (float) $product->sale_price : null;
             $finalPrice = $offerPrice !== null && $offerPrice < $sellingPrice ? $offerPrice : $sellingPrice;
@@ -218,7 +231,7 @@ class ProductController extends BaseApiController
             return $product;
         });
 
-        $responseData = [
+        return [
             'products' => $products,
             'filters' => [
                 'categories' => $filterCategories,
@@ -231,8 +244,6 @@ class ProductController extends BaseApiController
                 'search' => $request->filled('search') ? ['original_term' => $request->input('search')] : null
             ]
         ];
-
-        return $this->sendResponse($responseData, 'Products retrieved successfully.');
     }
 
     /**
@@ -254,9 +265,9 @@ class ProductController extends BaseApiController
         $this->offerService->applyOfferDiscountToProduct($product);
 
         // Standardize Images
-        $product->main_image_url = $product->main_image && !str_starts_with($product->main_image, 'http') ? asset('storage/' . $product->main_image) : ($product->main_image ?? null);
+        $product->main_image_url = $product->main_image && !str_starts_with($product->main_image, 'http') ? \App\Support\Media::url($product->main_image) : ($product->main_image ?? null);
         $product->galleryImages->transform(function ($img) {
-            $img->image_url = $img->image && !str_starts_with($img->image, 'http') ? asset('storage/' . $img->image) : $img->image;
+            $img->image_url = $img->image && !str_starts_with($img->image, 'http') ? \App\Support\Media::url($img->image) : $img->image;
             return $img;
         });
 
@@ -265,7 +276,7 @@ class ProductController extends BaseApiController
             if (is_array($optImgs)) {
                 $formattedOptImgs = [];
                 foreach ($optImgs as $k => $v) {
-                    $formattedOptImgs[$k] = !empty($v) && !str_starts_with($v, 'http') ? asset('storage/' . $v) : $v;
+                    $formattedOptImgs[$k] = !empty($v) && !str_starts_with($v, 'http') ? \App\Support\Media::url($v) : $v;
                 }
                 $product->option_images = $formattedOptImgs;
             }
@@ -331,7 +342,7 @@ class ProductController extends BaseApiController
 
         $this->offerService->applyOfferDiscountsToProducts($relatedProducts);
         $relatedProducts->transform(function ($rp) {
-            $rp->main_image_url = $rp->main_image && !str_starts_with($rp->main_image, 'http') ? asset('storage/' . $rp->main_image) : ($rp->main_image ?? null);
+            $rp->main_image_url = $rp->main_image && !str_starts_with($rp->main_image, 'http') ? \App\Support\Media::url($rp->main_image) : ($rp->main_image ?? null);
             $rpSellPrice = (float) $rp->price;
             $rpOfferPrice = isset($rp->sale_price) ? (float) $rp->sale_price : null;
             $rpFinalPrice = $rpOfferPrice !== null && $rpOfferPrice < $rpSellPrice ? $rpOfferPrice : $rpSellPrice;
@@ -483,7 +494,7 @@ class ProductController extends BaseApiController
         $previewProductsFormatted = $previewProducts->map(function ($p) {
             $img = $p->main_image ?? null;
             if ($img && !str_starts_with($img, 'http')) {
-                $img = asset('storage/' . $img);
+                $img = \App\Support\Media::url($img);
             }
             $sellPrice = (float) ($p->sale_price ?? $p->price);
             $mrp = $p->mrp && $p->mrp > 0 ? (float) $p->mrp : round($sellPrice * 1.25, 2);

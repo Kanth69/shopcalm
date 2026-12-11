@@ -6,7 +6,7 @@
 @section('og_tags')
     <meta property="og:title" content="{{ $product->name }}">
     <meta property="og:description" content="{{ $product->short_description ?: 'Buy ' . $product->name . ' online at best price.' }}">
-    <meta property="og:image" content="{{ $product->main_image ? asset('storage/' . $product->main_image) : asset('images/logo.png') }}">
+    <meta property="og:image" content="{{ $product->main_image ? \App\Support\Media::url($product->main_image) : asset('images/logo.png') }}">
     <meta property="og:price:amount" content="{{ $product->sale_price ?: $product->price }}">
     <meta property="og:price:currency" content="INR">
     
@@ -16,7 +16,7 @@
         "@@context": "https://schema.org/",
         "@@type": "Product",
         "name": "{{ $product->name }}",
-        "image": "{{ $product->main_image ? asset('storage/' . $product->main_image) : asset('images/logo.png') }}",
+        "image": "{{ $product->main_image ? \App\Support\Media::url($product->main_image) : asset('images/logo.png') }}",
         "description": "{{ addslashes(strip_tags($product->short_description ?: $product->name)) }}",
         "sku": "{{ $product->sku ?: 'SKU-' . $product->id }}",
         "brand": {
@@ -100,13 +100,13 @@
                     @php
                         $allProductImages = [];
                         if (!empty($product->main_image)) {
-                            $allProductImages[] = str_starts_with($product->main_image, 'http') ? $product->main_image : asset('storage/' . $product->main_image);
+                            $allProductImages[] = str_starts_with($product->main_image, 'http') ? $product->main_image : \App\Support\Media::url($product->main_image);
                         }
                         if ($product->galleryImages && $product->galleryImages->count() > 0) {
                             foreach ($product->galleryImages as $gImg) {
                                 $rawPath = $gImg->image ?? $gImg->image_path ?? null;
                                 if (!empty($rawPath)) {
-                                    $fullUrl = str_starts_with($rawPath, 'http') ? $rawPath : asset('storage/' . $rawPath);
+                                    $fullUrl = str_starts_with($rawPath, 'http') ? $rawPath : \App\Support\Media::url($rawPath);
                                     if (!in_array($fullUrl, $allProductImages, true)) {
                                         $allProductImages[] = $fullUrl;
                                     }

@@ -229,7 +229,7 @@ class AuthController extends BaseApiController
                     'name'          => $user->name,
                     'email'         => $user->email,
                     'mobile_number' => $user->mobile_number,
-                    'avatar'        => $user->avatar ? asset('storage/' . $user->avatar) : null,
+                    'avatar'        => $user->avatar ? \App\Support\Media::url($user->avatar) : null,
                 ],
             ], 'WhatsApp OTP verified successfully.');
         }
@@ -383,7 +383,7 @@ class AuthController extends BaseApiController
                 'name'          => $user->name,
                 'email'         => $user->email,
                 'mobile_number' => $user->mobile_number,
-                'avatar'        => $user->avatar ? asset('storage/' . $user->avatar) : null,
+                'avatar'        => $user->avatar ? \App\Support\Media::url($user->avatar) : null,
             ],
         ], 'Login successful.');
     }
@@ -497,7 +497,7 @@ class AuthController extends BaseApiController
             'gender'             => $profile?->gender,
             'date_of_birth'      => $profile?->date_of_birth ? $profile->date_of_birth->format('Y-m-d') : null,
             'preferred_language' => $profile?->preferred_language,
-            'avatar'             => $user->avatar ? asset('storage/' . $user->avatar) : null,
+            'avatar'             => $user->avatar ? \App\Support\Media::url($user->avatar) : null,
             'wallet_balance'     => (float) $wallet->balance,
             'referral_code'      => $wallet->referral_code,
             'is_referral_active' => \App\Services\WalletService::isReferralProgramActive(),

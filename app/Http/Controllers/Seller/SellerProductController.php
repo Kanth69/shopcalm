@@ -380,7 +380,7 @@ class SellerProductController extends Controller
 
         if ($request->hasFile('main_image')) {
             if ($product->main_image) {
-                Storage::disk('public')->delete($product->main_image);
+                Storage::disk(\App\Support\Media::disk())->delete($product->main_image);
             }
             $updateData['main_image'] = $this->imageOptimizer->optimizeAndStore($request->file('main_image'), 'products/main');
         }
@@ -424,7 +424,7 @@ class SellerProductController extends Controller
             abort(403, 'Unauthorized access to this gallery image.');
         }
 
-        Storage::disk('public')->delete($image->image);
+        Storage::disk(\App\Support\Media::disk())->delete($image->image);
         $image->delete();
 
         return response()->json(['success' => true, 'message' => 'Gallery image deleted successfully.']);

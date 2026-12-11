@@ -29,7 +29,7 @@ class ProductImage extends Model
         if (!$this->image) {
             return null;
         }
-        return str_starts_with($this->image, 'http') ? $this->image : asset('storage/' . $this->image);
+        return str_starts_with($this->image, 'http') ? $this->image : \App\Support\Media::url($this->image);
     }
 
     public function product(): BelongsTo

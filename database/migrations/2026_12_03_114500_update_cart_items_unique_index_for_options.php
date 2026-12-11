@@ -10,7 +10,7 @@ return new class extends Migration
     public function up(): void
     {
         // Ensure standalone FK indexes exist before dropping the old composite unique index
-        $indexes = collect(DB::select('SHOW INDEX FROM cart_items'))->pluck('Key_name')->unique()->all();
+        $indexes = collect(Schema::getIndexes('cart_items'))->pluck('name')->unique()->all();
 
         Schema::table('cart_items', function (Blueprint $table) use ($indexes) {
             if (!in_array('cart_items_cart_id_index', $indexes, true)) {
@@ -33,7 +33,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        $indexes = collect(DB::select('SHOW INDEX FROM cart_items'))->pluck('Key_name')->unique()->all();
+        $indexes = collect(Schema::getIndexes('cart_items'))->pluck('name')->unique()->all();
 
         Schema::table('cart_items', function (Blueprint $table) use ($indexes) {
             if (in_array('cart_items_cart_product_option_unique', $indexes, true)) {

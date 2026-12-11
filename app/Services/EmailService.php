@@ -210,7 +210,9 @@ class EmailService
         }
 
         try {
-            $request = Http::withHeaders([
+            $request = Http::connectTimeout(3)
+                ->timeout(6)
+                ->withHeaders([
                 'api-key' => $this->apiKey,
                 'Accept'  => 'application/json',
             ]);

@@ -382,7 +382,7 @@
 
                             <div class="mt-3 p-4 bg-light bg-opacity-50 rounded-4 border text-center d-flex flex-column align-items-center justify-content-center" style="min-height: 110px;">
                                 @if(!empty($settings['logo']))
-                                    <img id="logoPreviewImg" src="{{ asset('storage/' . $settings['logo']) }}?v={{ @filemtime(storage_path('app/public/' . $settings['logo'])) ?: time() }}" class="img-fluid" style="max-height: 58px; object-fit: contain;">
+                                    <img id="logoPreviewImg" src="{{ \App\Support\Media::url($settings['logo']) }}?v={{ @filemtime(storage_path('app/public/' . $settings['logo'])) ?: time() }}" class="img-fluid" style="max-height: 58px; object-fit: contain;">
                                     <span class="text-muted small mt-2" style="font-size: 0.7rem;"><i class="bi bi-check-circle-fill text-success me-1"></i>Active Storefront Logo</span>
                                 @else
                                     <img id="logoPreviewImg" src="#" class="img-fluid d-none" style="max-height: 58px; object-fit: contain;">
@@ -405,7 +405,7 @@
 
                             <div class="mt-3 p-4 bg-light bg-opacity-50 rounded-4 border text-center d-flex flex-column align-items-center justify-content-center" style="min-height: 110px;">
                                 @if(!empty($settings['favicon']))
-                                    <img id="faviconPreviewImg" src="{{ asset('storage/' . $settings['favicon']) }}?v={{ @filemtime(storage_path('app/public/' . $settings['favicon'])) ?: time() }}" class="img-fluid rounded" style="max-height: 48px; object-fit: contain;">
+                                    <img id="faviconPreviewImg" src="{{ \App\Support\Media::url($settings['favicon']) }}?v={{ @filemtime(storage_path('app/public/' . $settings['favicon'])) ?: time() }}" class="img-fluid rounded" style="max-height: 48px; object-fit: contain;">
                                     <span id="faviconCurrentLabel" class="text-success fw-semibold mt-2" style="font-size: 0.7rem;"><i class="bi bi-check-circle-fill me-1"></i>Active Browser Tab Icon</span>
                                 @else
                                     <img id="faviconPreviewImg" src="#" class="img-fluid d-none rounded" style="max-height: 48px; object-fit: contain;">
@@ -451,6 +451,31 @@
                             <div class="form-check form-switch mb-0">
                                 <input type="hidden" name="enable_cod" value="0">
                                 <input class="form-check-input" type="checkbox" name="enable_cod" value="1" id="enable_cod" {{ ($settings['enable_cod'] ?? '1') == '1' ? 'checked' : '' }} style="width: 3.2em; height: 1.6em; cursor: pointer;">
+                            </div>
+                        </div>
+
+                        <hr class="my-3" style="border-color: #e2e8f0;">
+
+                        <!-- COD Risk & Abuse Guardrails -->
+                        <div class="row g-3 align-items-center">
+                            <div class="col-md-7">
+                                <div class="d-flex align-items-center justify-content-between gap-3 p-3 rounded-3 bg-white border">
+                                    <div>
+                                        <div class="fw-bold text-dark small">Block Multiple Active COD Orders</div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">If a customer already has an in-progress COD order, force Prepaid/Online payment until it is delivered or cancelled.</div>
+                                    </div>
+                                    <div class="form-check form-switch mb-0 flex-shrink-0">
+                                        <input type="hidden" name="cod_block_active_order" value="0">
+                                        <input class="form-check-input" type="checkbox" name="cod_block_active_order" value="1" id="cod_block_active_order" {{ ($settings['cod_block_active_order'] ?? '1') == '1' ? 'checked' : '' }} style="width: 2.8em; height: 1.4em; cursor: pointer;">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <div class="p-3 rounded-3 bg-white border">
+                                    <label for="cod_max_consecutive_cancellations" class="form-label fw-bold text-dark small mb-1">Max Consecutive Customer Cancels (Prepaid-Only)</label>
+                                    <input type="number" min="0" max="20" name="cod_max_consecutive_cancellations" id="cod_max_consecutive_cancellations" class="form-control form-control-sm fw-bold" value="{{ $settings['cod_max_consecutive_cancellations'] ?? '3' }}">
+                                    <div class="form-text text-muted mt-1" style="font-size: 0.72rem;">Default: 3. Disables COD until 1 prepaid order completes. Set 0 to disable.</div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -525,6 +550,59 @@
                         <div class="badge {{ ($settings['allow_customer_cancellation'] ?? '1') == '1' ? 'bg-success' : 'bg-secondary' }} px-3 py-2 rounded-pill fs-7">
                             {{ ($settings['allow_customer_cancellation'] ?? '1') == '1' ? 'Allowed (YES)' : 'Disabled (NO)' }}
                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card: Store Stickers (Web & App via Cloudflare R2) -->
+            <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+                <div class="card-header bg-white py-3 px-4 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="bg-primary bg-opacity-10 text-primary rounded-3 p-2.5">
+                            <i class="bi bi-emoji-smile-fill fs-5"></i>
+                        </div>
+                        <div>
+                            <h5 class="mb-0 fw-bold text-dark">Store Stickers (Web & App)</h5>
+                            <small class="text-muted">Upload transparent WebP or PNG stickers (max 2 MB). Updates both Web and App via Cloudflare R2.</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    @php
+                        $stickerSlots = [
+                            'welcome_hug'     => 'Login Welcome Hug',
+                            'empty_cart'      => 'Empty Cart',
+                            'no_orders'       => 'No Orders',
+                            'empty_wishlist'  => 'Empty Wishlist',
+                            'no_results'      => 'No Search / Filter Results',
+                            'order_confirmed' => 'Order Confirmed Celebration',
+                            'forgot_password' => 'Forgot Password (Step 3A)',
+                            'payment_failed'  => 'Payment Failed',
+                        ];
+                    @endphp
+                    <div class="row g-3">
+                        @foreach($stickerSlots as $slotKey => $slotLabel)
+                            <div class="col-md-4 col-sm-6">
+                                <div class="p-3 rounded-3 border bg-light h-100 d-flex flex-column justify-content-between">
+                                    <div>
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <span class="fw-bold text-dark small">{{ $slotLabel }}</span>
+                                            @if(!empty($settings['sticker_' . $slotKey]))
+                                                <span class="badge bg-primary bg-opacity-10 text-primary">Custom</span>
+                                            @else
+                                                <span class="badge bg-secondary bg-opacity-10 text-secondary">Default</span>
+                                            @endif
+                                        </div>
+                                        <div class="bg-white rounded-3 border p-2 text-center mb-2" style="height: 110px; display: flex; align-items: center; justify-content: center;">
+                                            <img src="{{ \App\Support\Media::stickerUrlByKey($slotKey) }}" alt="{{ $slotLabel }}" style="max-height: 92px; max-width: 100%; object-fit: contain;">
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <input type="file" name="sticker_{{ $slotKey }}" class="form-control form-control-sm" accept=".webp,.png,.jpg,.jpeg,.gif">
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
             </div>

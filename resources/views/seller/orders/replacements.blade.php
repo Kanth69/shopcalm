@@ -69,7 +69,7 @@
                                         @if(!empty($rep->proof_images) && is_array($rep->proof_images))
                                             <div class="d-flex flex-wrap gap-1 mt-1">
                                                 @foreach($rep->proof_images as $idx => $imgPath)
-                                                    <a href="{{ asset('storage/' . $imgPath) }}" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 0.7rem;">
+                                                    <a href="{{ \App\Support\Media::url($imgPath) }}" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 0.7rem;">
                                                         Photo {{ $idx + 1 }}
                                                     </a>
                                                 @endforeach

@@ -30,7 +30,7 @@
 <div class="d-inline-flex {{ $showTagline ? 'flex-column align-items-center' : 'align-items-center' }} logo-shopcalm-container" style="display: inline-flex !important; {{ $showTagline ? 'flex-direction: column; align-items: center;' : 'flex-direction: row; align-items: center;' }} user-select: none; line-height: 1; text-decoration: none;">
     <div class="d-inline-flex align-items-center logo-shopcalm-row" style="display: inline-flex !important; flex-direction: row !important; align-items: center !important; gap: {{ $iconGap }}px; flex-wrap: nowrap !important; white-space: nowrap !important;">
         @if($customLogo)
-            <img src="{{ asset('storage/' . $customLogo) }}" height="{{ $height }}" alt="{{ $storeName }}" style="height: {{ $height }}px; max-height: {{ $height }}px; width: auto; object-fit: contain; display: inline-block; flex-shrink: 0;">
+            <img src="{{ \App\Support\Media::url($customLogo) }}" height="{{ $height }}" alt="{{ $storeName }}" style="height: {{ $height }}px; max-height: {{ $height }}px; width: auto; object-fit: contain; display: inline-block; flex-shrink: 0;">
         @else
         {{-- ShopCalm Exact Reference Brand Mark (100% Vector SVG) --}}
         <svg class="logo-shopcalm-svg" width="{{ $iconWidth }}" height="{{ $iconHeight }}" viewBox="20 16 109 122" fill="none" xmlns="http://www.w3.org/2000/svg" style="display: inline-block; flex-shrink: 0; overflow: visible; width: {{ $iconWidth }}px; height: {{ $iconHeight }}px;">

@@ -131,7 +131,7 @@ class CustomerStorefrontTest extends TestCase
 
         $response = $this->actingAs($this->customer)->get('/checkout');
         $response->assertStatus(200);
-        $response->assertSee('Select Delivery Address');
+        $response->assertSee('Delivery Address');
         $response->assertSee('Price Details');
     }
 
@@ -173,6 +173,7 @@ class CustomerStorefrontTest extends TestCase
     /** 5. Wallet Integration Tests */
     public function test_customer_can_toggle_wallet_on_checkout(): void
     {
+        \App\Models\Setting::set('wallet_max_usage_percentage', '100');
         $wallet = app(WalletService::class)->getOrCreateWallet($this->customer);
         $wallet->update(['balance' => 1000.00]);
 
@@ -197,6 +198,7 @@ class CustomerStorefrontTest extends TestCase
     /** 6. 100% Wallet Paid Order Flow Test */
     public function test_customer_can_place_order_100_percent_covered_by_wallet(): void
     {
+        \App\Models\Setting::set('wallet_max_usage_percentage', '100');
         // Give customer 2000 balance (more than product price 1500)
         $wallet = app(WalletService::class)->getOrCreateWallet($this->customer);
         $wallet->update(['balance' => 2000.00]);
@@ -278,9 +280,10 @@ class CustomerStorefrontTest extends TestCase
         ]);
     }
 
-    /** 8. Test Online Order Wallet Locking, Auto-Refund on Failure, and Double-Spending Prevention */
-    public function test_pending_online_order_locks_wallet_balance_and_auto_refunds_on_failure(): void
+    /** 8. Test Online PaymentIntent Flow Does Not Create Order or Debit Wallet Before Payment */
+    public function test_online_payment_intent_does_not_create_order_or_debit_wallet_on_failure(): void
     {
+        \App\Models\Setting::set('wallet_max_usage_percentage', '100');
         $wallet = app(WalletService::class)->getOrCreateWallet($this->customer);
         $wallet->update(['balance' => 500.00]);
 
@@ -303,23 +306,19 @@ class CustomerStorefrontTest extends TestCase
             'terms_consent' => 'on',
         ];
 
-        // Eager Pending Online Order Creation
-        $order = app(\App\Services\CheckoutService::class)->createPendingOnlineOrder($orderPayload, $this->customer);
+        $intent = app(\App\Services\CheckoutService::class)->createOnlinePaymentIntent($orderPayload, $this->customer);
 
-        // Wallet balance should immediately be debited (500 - 500 = 0) to prevent double spending
-        $this->assertEquals(0.00, $wallet->fresh()->balance);
-        $this->assertEquals(500.00, (float) $order->wallet_amount_used);
-
-        // Simulate payment failure / network drop
-        app(\App\Services\CheckoutService::class)->markOrderPaymentFailed($order, 'Network disconnected during payment authorization.');
-
-        // Wallet balance should automatically be refunded back to 500.00
-        $this->assertEquals(500.00, $wallet->fresh()->balance);
+        // Zero orders created and wallet balance remains intact until payment is verified
+        $this->assertEquals(0, Order::where('user_id', $this->customer->id)->count());
+        $this->assertEquals(500.00, (float) $wallet->fresh()->balance);
+        $this->assertEquals(500.00, (float) ($intent->checkout_payload['wallet_used'] ?? 0));
+        $this->assertEquals(1000.00, (float) $intent->amount);
     }
 
-    /** 9. Test Switching Failed Online Order to COD Re-Debits Wallet */
-    public function test_switching_failed_online_order_to_cod_redeems_wallet(): void
+    /** 9. Test Finalizing Paid Online PaymentIntent Creates Order and Debits Wallet */
+    public function test_finalizing_paid_online_intent_creates_order_and_debits_wallet(): void
     {
+        \App\Models\Setting::set('wallet_max_usage_percentage', '100');
         $wallet = app(WalletService::class)->getOrCreateWallet($this->customer);
         $wallet->update(['balance' => 500.00]);
 
@@ -342,24 +341,27 @@ class CustomerStorefrontTest extends TestCase
             'terms_consent' => 'on',
         ];
 
-        $order = app(\App\Services\CheckoutService::class)->createPendingOnlineOrder($orderPayload, $this->customer);
-        app(\App\Services\CheckoutService::class)->markOrderPaymentFailed($order, 'Gateway error');
+        $checkoutService = app(\App\Services\CheckoutService::class);
+        $intent = $checkoutService->createOnlinePaymentIntent($orderPayload, $this->customer);
 
-        // Customer clicks "Switch to COD"
-        $response = $this->actingAs($this->customer)->post(route('checkout.switch_to_cod', $order));
+        $order = $checkoutService->finalizePaidOnlineIntent($intent, [
+            'gateway' => 'razorpay',
+            'gateway_order_id' => 'order_test_123',
+            'gateway_payment_id' => 'pay_test_123',
+            'payment_method_group' => 'online',
+            'bank_reference' => 'pay_test_123',
+            'payment_time' => now(),
+            'gateway_message' => 'Verified',
+        ]);
 
-        $response->assertStatus(302);
-
-        $order->refresh();
-        $this->assertEquals('cod', $order->payment_method);
+        $this->assertEquals('online', $order->payment_method);
+        $this->assertEquals('paid', $order->payment_status);
         $this->assertEquals('confirmed', $order->status);
-
-        // Wallet should be re-debited 500.00 for the confirmed COD order (500 - 500 = 0)
-        $this->assertEquals(0.00, $wallet->fresh()->balance);
+        $this->assertEquals(0.00, (float) $wallet->fresh()->balance);
     }
 
-    /** 10. Test Repeated Online Checkout Reuses Existing Pending Order Without Duplicates */
-    public function test_repeated_online_checkout_reuses_existing_pending_order_without_duplicates(): void
+    /** 10. Test Repeated Online Checkout Intents Never Create Duplicate Orders */
+    public function test_repeated_online_checkout_intents_create_zero_duplicate_orders(): void
     {
         $this->actingAs($this->customer)->post('/cart/add', [
             'product_id' => $this->product->id,
@@ -381,20 +383,11 @@ class CustomerStorefrontTest extends TestCase
 
         $checkoutService = app(\App\Services\CheckoutService::class);
 
-        // First click "Pay Online"
-        $order1 = $checkoutService->createPendingOnlineOrder($orderPayload, $this->customer);
+        $intent1 = $checkoutService->createOnlinePaymentIntent($orderPayload, $this->customer);
+        $intent2 = $checkoutService->createOnlinePaymentIntent($orderPayload, $this->customer);
 
-        // Second click "Pay Online" (simulating user retrying / clicking again)
-        $order2 = $checkoutService->createPendingOnlineOrder($orderPayload, $this->customer);
-
-        // Should return the EXACT same order instance (reused), NOT a new duplicate order
-        $this->assertEquals($order1->id, $order2->id);
-        $this->assertEquals($order1->order_number, $order2->order_number);
-
-        // Total pending orders in database for customer should be 1 (zero duplicates)
-        $pendingCount = \App\Models\Order::where('user_id', $this->customer->id)
-            ->where('payment_status', 'pending')
-            ->count();
-        $this->assertEquals(1, $pendingCount);
+        $this->assertNotNull($intent1->id);
+        $this->assertNotNull($intent2->id);
+        $this->assertEquals(0, Order::where('user_id', $this->customer->id)->count());
     }
 }

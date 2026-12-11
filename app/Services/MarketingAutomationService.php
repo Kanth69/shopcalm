@@ -385,7 +385,7 @@ class MarketingAutomationService
                 'screen'     => 'product_detail',
             ];
 
-            $imgUrl = $product->main_image ? asset('storage/' . $product->main_image) : null;
+            $imgUrl = $product->main_image ? \App\Support\Media::url($product->main_image) : null;
             $this->fcm->sendToUser($user, $message['title'], $message['body'], $payload, $imgUrl);
 
             $alert->update([

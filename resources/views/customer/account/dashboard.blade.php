@@ -247,7 +247,7 @@
                     <div class="flex-shrink-0">
                         @php $dashThumb = $firstItem->display_image ?? $product?->main_image; @endphp
                         @if($dashThumb)
-                            <img src="{{ str_starts_with($dashThumb, 'http') ? $dashThumb : asset('storage/' . $dashThumb) }}" alt="{{ $firstItem->product_name }}" 
+                            <img src="{{ str_starts_with($dashThumb, 'http') ? $dashThumb : \App\Support\Media::url($dashThumb) }}" alt="{{ $firstItem->product_name }}" 
                                  class="rounded-3 border p-1 bg-white" width="60" height="60" style="object-fit: contain;">
                         @else
                             <div class="rounded-3 bg-light border d-flex align-items-center justify-content-center text-muted" style="width: 60px; height: 60px;">

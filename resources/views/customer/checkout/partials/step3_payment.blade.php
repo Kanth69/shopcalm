@@ -34,7 +34,11 @@
                                 <i class="bi bi-arrow-clockwise"></i>
                                 <span>Retry Online</span>
                             </button>
-                            <button type="button" class="btn btn-sm btn-success rounded-pill px-3 py-1.5 fw-bold shadow-xs d-inline-flex align-items-center gap-1" onclick="selectCodAndSubmit()" style="font-size: 0.78rem; background: #16a34a; border-color: #16a34a;">
+                            @php
+                                $codElig = $codEligibility ?? ['is_cod_allowed' => true, 'cod_block_code' => null, 'cod_block_message' => null];
+                                $isUserCodBlocked = empty($codElig['is_cod_allowed']) && in_array($codElig['cod_block_code'] ?? null, ['ACTIVE_COD_EXISTS', 'CONSECUTIVE_CANCELLATIONS'], true);
+                            @endphp
+                            <button type="button" id="btn-recovery-switch-cod" class="btn btn-sm btn-success rounded-pill px-3 py-1.5 fw-bold shadow-xs {{ $isUserCodBlocked ? 'd-none' : 'd-inline-flex' }} align-items-center gap-1" onclick="selectCodAndSubmit()" style="font-size: 0.78rem; background: #16a34a; border-color: #16a34a;">
                                 <i class="bi bi-cash"></i>
                                 <span>Pay via COD</span>
                             </button>
@@ -76,19 +80,25 @@
                 @endphp
                 @if($isGlobalCodEnabled)
                 <!-- Option 2: Cash On Delivery (COD) -->
-                <div class="payment-tile" id="payment-tile-cod" onclick="handleCodTileClick()">
+                <div class="payment-tile {{ $isUserCodBlocked ? 'disabled-tile' : '' }}" id="payment-tile-cod" onclick="handleCodTileClick()">
                     <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 w-100">
                         <div class="d-flex align-items-center gap-2.5 min-w-0">
-                            <input class="form-check-input flex-shrink-0 cursor-pointer m-0" type="radio" name="payment_method" id="cod" value="cod" form="checkout-form" style="width: 1.25rem; height: 1.25rem; accent-color: #4f46e5;">
-                            <label class="form-check-label fw-bold text-dark mb-0 cursor-pointer d-inline-flex align-items-center gap-2" for="cod" id="cod-label" style="font-size: 0.92rem;">
+                            <input class="form-check-input flex-shrink-0 cursor-pointer m-0" type="radio" name="payment_method" id="cod" value="cod" form="checkout-form" {{ $isUserCodBlocked ? 'disabled' : '' }} style="width: 1.25rem; height: 1.25rem; accent-color: #4f46e5;">
+                            <label class="form-check-label fw-bold {{ $isUserCodBlocked ? 'text-muted' : 'text-dark' }} mb-0 cursor-pointer d-inline-flex align-items-center gap-2" for="cod" id="cod-label" style="font-size: 0.92rem;">
                                 <i class="bi bi-cash text-success fs-5"></i>
                                 <span>Cash on Delivery (COD)</span>
                             </label>
                         </div>
-                        <span id="cod-badge" class="badge bg-light text-secondary border rounded-pill px-2.5 py-1 fw-semibold flex-shrink-0" style="font-size: 0.72rem;">PAY AT DOORSTEP</span>
+                        <span id="cod-badge" class="badge {{ $isUserCodBlocked ? 'bg-danger text-white' : 'bg-light text-secondary border' }} rounded-pill px-2.5 py-1 fw-semibold flex-shrink-0" style="font-size: 0.72rem;">
+                            @if($isUserCodBlocked)
+                                <i class="bi bi-slash-circle me-1"></i>PREPAID ONLY
+                            @else
+                                PAY AT DOORSTEP
+                            @endif
+                        </span>
                     </div>
-                    <div id="cod-unavailable-notice" class="alert alert-danger py-1.5 px-2.5 small mt-2 rounded-3 d-none mb-0" style="font-size: 0.78rem;">
-                        <i class="bi bi-slash-circle me-1"></i> Cash on Delivery is unavailable for this PIN code.
+                    <div id="cod-unavailable-notice" class="alert alert-danger py-1.5 px-2.5 small mt-2 rounded-3 {{ $isUserCodBlocked ? '' : 'd-none' }} mb-0" style="font-size: 0.78rem;">
+                        <i class="bi bi-slash-circle me-1"></i> {{ $isUserCodBlocked ? ($codElig['cod_block_message'] ?? 'Cash on Delivery is unavailable. Please select Online Payment.') : 'Cash on Delivery is unavailable for this PIN code.' }}
                     </div>
                 </div>
                 @endif

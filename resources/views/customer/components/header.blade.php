@@ -1016,10 +1016,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     if (products.length === 0 && categories.length === 0 && !brand && querySuggestions.length === 0) {
                         box.innerHTML = `
-                            <div class="p-4 text-center">
-                                <img src="{{ asset('images/stickers/shopcalm-no-results.webp') }}" alt="No products found" class="mx-auto d-block mb-2" style="width: 125px; max-width: 100%; height: auto;">
-                                <div class="fw-bold text-dark mb-1">No luck with "${escapeHtml(q)}" — yet!</div>
-                                <div class="text-muted small">Try another keyword — we will help you find something even better.</div>
+                            <div class="p-3 text-center text-muted small">
+                                <i class="bi bi-search me-1"></i>
+                                No quick matches for "<span class="fw-semibold text-dark">${escapeHtml(q)}</span>" — press Enter to search
                             </div>
                         `;
                     } else {

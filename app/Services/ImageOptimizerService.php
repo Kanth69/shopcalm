@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\Media;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -34,10 +35,12 @@ class ImageOptimizerService
         int $maxDimension = self::DEFAULT_MAX_DIMENSION,
         int $quality = self::DEFAULT_QUALITY
     ): string {
+        $diskName = Media::disk();
+
         // Fallback to normal store if GD or WebP is not supported
         if (!extension_loaded('gd') || !function_exists('imagewebp')) {
             Log::warning('GD or imagewebp not available. Storing original image without optimization.');
-            return $file->store($folder, 'public');
+            return $file->store($folder, $diskName);
         }
 
         try {
@@ -47,7 +50,7 @@ class ImageOptimizerService
             $image = $this->createImageFromFile($realPath, $mimeType);
             if (!$image) {
                 // If GD cannot parse format, store original safely
-                return $file->store($folder, 'public');
+                return $file->store($folder, $diskName);
             }
 
             // Correct EXIF orientation for JPEG camera uploads
@@ -66,13 +69,13 @@ class ImageOptimizerService
             imagedestroy($optimizedImage);
 
             if ($webpData === false || strlen($webpData) === 0) {
-                return $file->store($folder, 'public');
+                return $file->store($folder, $diskName);
             }
 
-            // Save to public storage disk
+            // Save to configured media disk (R2 when enabled, else public)
             $filename = Str::random(40) . '.webp';
             $targetPath = trim($folder, '/') . '/' . $filename;
-            Storage::disk('public')->put($targetPath, $webpData);
+            Storage::disk($diskName)->put($targetPath, $webpData, 'public');
 
             return $targetPath;
         } catch (\Throwable $e) {
@@ -80,7 +83,7 @@ class ImageOptimizerService
                 'exception' => $e,
                 'file'      => $file->getClientOriginalName(),
             ]);
-            return $file->store($folder, 'public');
+            return $file->store($folder, $diskName);
         }
     }
 

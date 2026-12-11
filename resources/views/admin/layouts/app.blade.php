@@ -10,7 +10,7 @@
         $adminFavicon = \App\Models\Setting::get('favicon');
         $hasAdminFav = $adminFavicon && file_exists(storage_path('app/public/' . $adminFavicon));
         $adminFaviconUrl = $hasAdminFav
-            ? asset('storage/' . $adminFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $adminFavicon)) ?: time())
+            ? \App\Support\Media::url($adminFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $adminFavicon)) ?: time())
             : asset('favicon.png') . '?v=' . (@filemtime(public_path('favicon.png')) ?: '2');
     @endphp
     <link rel="icon" type="image/png" href="{{ $adminFaviconUrl }}">
@@ -946,7 +946,7 @@
                                     <div class="d-flex align-items-center justify-content-between p-2 rounded-3 hover-bg-light mb-1 border">
                                         <div class="d-flex align-items-center gap-2 overflow-hidden">
                                             @if($pendProd->main_image)
-                                                <img src="{{ asset('storage/' . $pendProd->main_image) }}" class="rounded-2 border flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover;">
+                                                <img src="{{ \App\Support\Media::url($pendProd->main_image) }}" class="rounded-2 border flex-shrink-0" style="width: 38px; height: 38px; object-fit: cover;">
                                             @else
                                                 <div class="rounded-2 bg-light d-flex align-items-center justify-content-center text-muted border flex-shrink-0" style="width: 38px; height: 38px;">
                                                     <i class="bi bi-box-seam" style="font-size: 0.85rem;"></i>

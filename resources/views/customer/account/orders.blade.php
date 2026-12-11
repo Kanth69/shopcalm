@@ -190,7 +190,7 @@
             <div class="rounded-3 border overflow-hidden flex-shrink-0 bg-white d-flex align-items-center justify-content-center"
                  style="width: 46px; height: 46px;">
                 @if($thumbs->isNotEmpty())
-                    <img src="{{ str_starts_with($thumbs->first(), 'http') ? $thumbs->first() : asset('storage/'.$thumbs->first()) }}" alt="product"
+                    <img src="{{ str_starts_with($thumbs->first(), 'http') ? $thumbs->first() : \App\Support\Media::url($thumbs->first()) }}" alt="product"
                          style="width: 100%; height: 100%; object-fit: contain;">
                 @else
                     <i class="bi bi-bag text-muted fs-5"></i>
@@ -223,7 +223,7 @@
                         @forelse($thumbs as $ti => $img)
                         <div class="rounded-3 border border-2 border-white overflow-hidden flex-shrink-0"
                              style="width: 46px; height: 46px; margin-left: {{ $ti > 0 ? '-12px' : '0' }}; z-index: {{ 10 - $ti }}; position: relative; box-shadow: 0 1px 4px rgba(0,0,0,0.1); background: #ffffff;">
-                            <img src="{{ str_starts_with($img, 'http') ? $img : asset('storage/'.$img) }}" alt="product"
+                            <img src="{{ str_starts_with($img, 'http') ? $img : \App\Support\Media::url($img) }}" alt="product"
                                  style="width: 100%; height: 100%; object-fit: contain;">
                         </div>
                         @empty
@@ -305,7 +305,7 @@
 
 @else
     @include('customer.account.components.empty-state', [
-        'sticker'     => asset('images/stickers/shopcalm-no-orders.webp'),
+        'sticker'     => \App\Support\Media::stickerUrl('shopcalm-no-orders.webp'),
         'icon'        => 'bi-box-seam',
         'title'       => 'No Orders Yet',
         'message'     => 'Your parcel box is waiting — place your first order!',

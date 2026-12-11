@@ -98,7 +98,7 @@ class AccountController extends BaseApiController
                         'product_name'             => $item->product_name ?? $item->product?->name ?? 'Product',
                         'brand_name'               => $item->product?->brand?->name,
                         'category_name'            => $item->product?->category?->name,
-                        'product_image'            => $imgPath ? (str_starts_with($imgPath, 'http') ? $imgPath : asset('storage/' . $imgPath)) : null,
+                        'product_image'            => $imgPath ? (str_starts_with($imgPath, 'http') ? $imgPath : \App\Support\Media::url($imgPath)) : null,
                         'selected_option'          => $item->selected_option,
                         'quantity'                 => $qty,
                         'original_price'           => $mrp,
@@ -173,7 +173,7 @@ class AccountController extends BaseApiController
         $podPhoto = null;
         $dropType = null;
         if ($fulfillment && preg_match('/\[POD_PHOTO:(.*?)\]/', $fulfillment->notes ?? '', $mPhoto)) {
-            $podPhoto = asset('storage/' . $mPhoto[1]);
+            $podPhoto = \App\Support\Media::url($mPhoto[1]);
         }
         if ($fulfillment && preg_match('/\[DROP_TYPE:(.*?)\]/', $fulfillment->notes ?? '', $mDrop)) {
             $dropType = $mDrop[1];
@@ -278,7 +278,7 @@ class AccountController extends BaseApiController
                     'category_name'            => $item->product?->category?->name,
                     'seller_name'              => $item->product?->seller?->shop_name ?? 'ShopCalm Retail',
                     'sub_order_number'         => $item->fulfillment?->sub_order_number,
-                    'product_image'            => $imgPath ? (str_starts_with($imgPath, 'http') ? $imgPath : asset('storage/' . $imgPath)) : null,
+                    'product_image'            => $imgPath ? (str_starts_with($imgPath, 'http') ? $imgPath : \App\Support\Media::url($imgPath)) : null,
                     'selected_option'          => $item->selected_option,
                     'quantity'                 => $qty,
                     'original_price'           => $mrp,
@@ -596,9 +596,9 @@ class AccountController extends BaseApiController
 
         if ($request->hasFile('avatar')) {
             if ($user->avatar) {
-                \Illuminate\Support\Facades\Storage::disk('public')->delete($user->avatar);
+                \Illuminate\Support\Facades\Storage::disk(\App\Support\Media::disk())->delete($user->avatar);
             }
-            $validated['avatar'] = $request->file('avatar')->store('avatars', 'public');
+            $validated['avatar'] = $request->file('avatar')->store('avatars', \App\Support\Media::disk());
         }
 
         $userFields = collect($validated)->only(['name', 'email', 'avatar'])->filter(fn($v) => !is_null($v))->toArray();
@@ -626,7 +626,7 @@ class AccountController extends BaseApiController
                 'gender'             => $profile?->gender,
                 'date_of_birth'      => $profile?->date_of_birth ? $profile->date_of_birth->format('Y-m-d') : null,
                 'preferred_language' => $profile?->preferred_language,
-                'avatar'             => $user->avatar ? asset('storage/' . $user->avatar) : null,
+                'avatar'             => $user->avatar ? \App\Support\Media::url($user->avatar) : null,
             ],
         ], 'Profile updated successfully.');
     }
@@ -950,7 +950,7 @@ class AccountController extends BaseApiController
 
         $podPhoto = null;
         if ($fulfillment && preg_match('/\[POD_PHOTO:(.*?)\]/', $fulfillment->notes ?? '', $mPhoto)) {
-            $podPhoto = asset('storage/' . $mPhoto[1]);
+            $podPhoto = \App\Support\Media::url($mPhoto[1]);
         }
 
         return $this->sendResponse([
@@ -1071,7 +1071,7 @@ class AccountController extends BaseApiController
         if ($request->hasFile('proof_images')) {
             foreach ($request->file('proof_images') as $file) {
                 if ($file->isValid()) {
-                    $uploadedImages[] = $file->store('replacements', 'public');
+                    $uploadedImages[] = $file->store('replacements', \App\Support\Media::disk());
                 }
             }
         }
@@ -1118,7 +1118,7 @@ class AccountController extends BaseApiController
             $proofUrls = [];
             if (!empty($rep->proof_images)) {
                 foreach ($rep->proof_images as $path) {
-                    $proofUrls[] = asset('storage/' . $path);
+                    $proofUrls[] = \App\Support\Media::url($path);
                 }
             }
 
@@ -1127,7 +1127,7 @@ class AccountController extends BaseApiController
                 'replacement_number' => $rep->replacement_number,
                 'order_number'       => $rep->order?->order_number,
                 'item_name'          => $rep->orderItem?->product_name ?? ($rep->product?->name ?? 'Product Item'),
-                'item_image'         => $rep->product?->main_image ? asset('storage/' . $rep->product->main_image) : null,
+                'item_image'         => $rep->product?->main_image ? \App\Support\Media::url($rep->product->main_image) : null,
                 'reason_label'       => $rep->reason_label,
                 'status'             => $rep->status,
                 'status_badge'       => match ($rep->status) {
@@ -1170,7 +1170,7 @@ class AccountController extends BaseApiController
         $proofUrls = [];
         if (!empty($replacement->proof_images)) {
             foreach ($replacement->proof_images as $path) {
-                $proofUrls[] = asset('storage/' . $path);
+                $proofUrls[] = \App\Support\Media::url($path);
             }
         }
 
@@ -1181,7 +1181,7 @@ class AccountController extends BaseApiController
             'order_id'            => $replacement->order_id,
             'product_name'        => $replacement->orderItem?->product_name ?? ($replacement->product?->name ?? 'Item'),
             'selected_option'     => $replacement->orderItem?->selected_option,
-            'product_image'       => $replacement->product?->main_image ? asset('storage/' . $replacement->product->main_image) : null,
+            'product_image'       => $replacement->product?->main_image ? \App\Support\Media::url($replacement->product->main_image) : null,
             'reason'              => $replacement->reason,
             'reason_label'        => $replacement->reason_label,
             'customer_notes'      => $replacement->customer_notes,

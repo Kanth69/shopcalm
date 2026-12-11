@@ -114,6 +114,8 @@ class CheckoutController extends BaseApiController
         }
 
         $estimatedText = $result['estimated_delivery'] ?? (($result['delivery_days'] ?? 3) . ' Business Days');
+        $codEligibility = $this->checkoutService->evaluateCodEligibility($request->user(), $result);
+        $isCodAllowed = (bool) $codEligibility['is_cod_allowed'];
 
         return $this->sendResponse([
             'is_serviceable'     => true,
@@ -121,9 +123,11 @@ class CheckoutController extends BaseApiController
             'city'               => $result['city'],
             'state'              => $result['state'],
             'location_text'      => $result['location_text'],
-            'is_cod_allowed'     => (bool) $result['is_cod_available'],
-            'is_cod_available'   => (bool) $result['is_cod_available'],
-            'cod_fee'            => (float) $result['cod_fee'],
+            'is_cod_allowed'     => $isCodAllowed,
+            'is_cod_available'   => $isCodAllowed,
+            'cod_block_code'     => $codEligibility['cod_block_code'],
+            'cod_block_message'  => $codEligibility['cod_block_message'],
+            'cod_fee'            => $isCodAllowed ? (float) $result['cod_fee'] : 0.00,
             'delivery_charge'    => (float) $result['delivery_charge'],
             'free_shipping_min'  => (float) $result['free_shipping_min'],
             'delivery_days'      => (int) $result['delivery_days'],
@@ -165,6 +169,7 @@ class CheckoutController extends BaseApiController
         $pincodeState = null;
         $pincodeMessage = null;
 
+        $pinCheck = null;
         if ($pincode) {
             $deliveryService = app(\App\Services\DeliveryService::class);
             $pinCheck = $deliveryService->checkServiceability((string) $pincode);
@@ -177,12 +182,14 @@ class CheckoutController extends BaseApiController
                 $freeShippingMin = (float) ($pinCheck['free_shipping_min'] ?? $freeShippingMin);
                 $rawDeliveryCharge = (float) ($pinCheck['delivery_charge'] ?? 0.00);
                 $deliveryCharge = ($subtotal >= $freeShippingMin) ? 0.00 : $rawDeliveryCharge;
-                $isCodAllowed = $isGlobalCodEnabled && (bool) ($pinCheck['is_cod_available'] ?? true);
-                $codFee = $isCodAllowed ? (float) ($pinCheck['cod_fee'] ?? 0.00) : 0.00;
                 $estimatedDelivery = $pinCheck['estimated_delivery'] ?? null;
                 $deliveryDays = isset($pinCheck['delivery_days']) ? (int) $pinCheck['delivery_days'] : null;
             }
         }
+
+        $codEligibility = $this->checkoutService->evaluateCodEligibility($user, $pinCheck);
+        $isCodAllowed = (bool) $codEligibility['is_cod_allowed'];
+        $codFee = ($isCodAllowed && $pinCheck) ? (float) ($pinCheck['cod_fee'] ?? 0.00) : 0.00;
 
         // Coupon Handling
         $couponCode = $request->input('coupon_code');
@@ -288,6 +295,8 @@ class CheckoutController extends BaseApiController
             'state'                   => $pincodeState,
             'pincode_message'         => $pincodeMessage,
             'is_cod_allowed'          => $isCodAllowed,
+            'cod_block_code'          => $codEligibility['cod_block_code'],
+            'cod_block_message'       => $codEligibility['cod_block_message'],
             'estimated_delivery'      => $estimatedDelivery,
             'estimated_days'          => $estimatedDelivery,
             'delivery_days'           => $deliveryDays,
@@ -405,15 +414,17 @@ class CheckoutController extends BaseApiController
             }
 
             if ($validated['payment_method'] === 'cod') {
-                if (Setting::get('enable_cod', '1') !== '1') {
-                    return $this->sendError("Cash on Delivery (COD) is currently disabled by store management. Please select Online Payment.", [], 422);
-                }
                 $pincodeCheck = app(\App\Services\DeliveryService::class)->checkServiceability($validated['shipping_zip']);
                 if (!$pincodeCheck['is_serviceable']) {
                     return $this->sendError($pincodeCheck['message'] ?? "Delivery is currently unavailable to PIN code {$validated['shipping_zip']}.", [], 422);
                 }
-                if (empty($pincodeCheck['is_cod_available'])) {
-                    return $this->sendError("Cash on Delivery (COD) is not available for PIN code {$validated['shipping_zip']}. Please select Online Payment.", [], 422);
+                $codEligibility = $this->checkoutService->evaluateCodEligibility($user, $pincodeCheck);
+                if (!$codEligibility['is_cod_allowed']) {
+                    return $this->sendError(
+                        $codEligibility['cod_block_message'] ?? "Cash on Delivery (COD) is unavailable. Please select Online Payment.",
+                        ['cod_block_code' => $codEligibility['cod_block_code']],
+                        422
+                    );
                 }
 
                 // Cash on Delivery Direct Confirmation

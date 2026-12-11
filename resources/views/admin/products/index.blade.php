@@ -296,7 +296,7 @@
                         <td class="ps-4">
                             <div class="d-flex align-items-center">
                                 @if($product->main_image)
-                                    <img loading="lazy" src="{{ asset('storage/' . $product->main_image) }}" alt="{{ $product->name }}" 
+                                    <img loading="lazy" src="{{ \App\Support\Media::url($product->main_image) }}" alt="{{ $product->name }}" 
                                         style="width: 44px; height: 44px; object-fit: cover; border-radius: 10px; border: 1px solid #e2e8f0;" class="me-3">
                                 @else
                                     <div class="bg-light d-flex align-items-center justify-content-center me-3" 

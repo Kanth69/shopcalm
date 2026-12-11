@@ -57,7 +57,7 @@
                         <td class="ps-3 fw-bold text-muted small">#{{ $category->id }}</td>
                         <td>
                             @if($category->image)
-                                <img src="{{ asset('storage/' . $category->image) }}" alt="{{ $category->name }}" class="rounded-3 border" style="width: 44px; height: 44px; object-fit: cover;">
+                                <img src="{{ \App\Support\Media::url($category->image) }}" alt="{{ $category->name }}" class="rounded-3 border" style="width: 44px; height: 44px; object-fit: cover;">
                             @else
                                 <div class="bg-light rounded-3 d-flex align-items-center justify-content-center border text-muted" style="width: 44px; height: 44px;">
                                     <i class="bi bi-folder2 text-secondary"></i>

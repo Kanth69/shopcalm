@@ -12,7 +12,7 @@
     <div class="col-md-4">
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body text-center py-4">
-                <img src="{{ asset('storage/' . $product->main_image) }}" class="rounded shadow-sm mb-3 border" style="width: 150px; height: 150px; object-fit: cover;">
+                <img src="{{ \App\Support\Media::url($product->main_image) }}" class="rounded shadow-sm mb-3 border" style="width: 150px; height: 150px; object-fit: cover;">
                 <h5 class="fw-bold mb-1">{{ $product->name }}</h5>
                 <p class="text-muted small mb-3">SKU: {{ $product->sku }}</p>
                 <div class="d-flex justify-content-center gap-2 mb-4">

@@ -83,7 +83,7 @@ class OfferController extends BaseApiController
 
         $transformedProducts = $products->map(function ($product) {
             $mainImg = $product->main_image;
-            $mainUrl = !empty($mainImg) ? (str_starts_with($mainImg, 'http') ? $mainImg : asset('storage/' . ltrim($mainImg, '/'))) : null;
+            $mainUrl = !empty($mainImg) ? (str_starts_with($mainImg, 'http') ? $mainImg : \App\Support\Media::url(ltrim($mainImg, '/'))) : null;
             $basePrice = (float) ($product->price ?? 0);
             $salePrice = isset($product->sale_price) ? (float) $product->sale_price : $basePrice;
             $mrp = (float) ($product->mrp && (float) $product->mrp > 0
@@ -137,9 +137,9 @@ class OfferController extends BaseApiController
 
         $mappedOffers = $allOffers->map(function ($o) {
             $rawImg = $o->banner_image;
-            $imgUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : asset('storage/' . ltrim($rawImg, '/'))) : null;
+            $imgUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : \App\Support\Media::url(ltrim($rawImg, '/'))) : null;
             $rawMob = $o->mobile_banner_image;
-            $mobUrl = !empty($rawMob) ? (str_starts_with($rawMob, 'http') ? $rawMob : asset('storage/' . ltrim($rawMob, '/'))) : null;
+            $mobUrl = !empty($rawMob) ? (str_starts_with($rawMob, 'http') ? $rawMob : \App\Support\Media::url(ltrim($rawMob, '/'))) : null;
             return [
                 'id'                  => $o->id,
                 'title'               => $o->title,
@@ -164,9 +164,9 @@ class OfferController extends BaseApiController
         $mappedSelectedOffer = null;
         if ($selectedOffer) {
             $rawImg = $selectedOffer->banner_image;
-            $imgUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : asset('storage/' . ltrim($rawImg, '/'))) : null;
+            $imgUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : \App\Support\Media::url(ltrim($rawImg, '/'))) : null;
             $rawMob = $selectedOffer->mobile_banner_image;
-            $mobUrl = !empty($rawMob) ? (str_starts_with($rawMob, 'http') ? $rawMob : asset('storage/' . ltrim($rawMob, '/'))) : null;
+            $mobUrl = !empty($rawMob) ? (str_starts_with($rawMob, 'http') ? $rawMob : \App\Support\Media::url(ltrim($rawMob, '/'))) : null;
             $mappedSelectedOffer = [
                 'id'                  => $selectedOffer->id,
                 'title'               => $selectedOffer->title,

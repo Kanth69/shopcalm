@@ -38,7 +38,9 @@ class SettingController extends Controller
                     UPLOAD_ERR_PARTIAL => "{$label} upload failed: The file was only partially uploaded. Please try again.",
                     default => "{$label} upload failed (PHP upload error code {$errCode}). Please try another image file.",
                 };
-                return back()->withInput()->withErrors([$fileKey => $errMsg])->with('error', $errMsg);
+                \App\Http\Controllers\Api\V1\HomeController::clearCache();
+
+        return back()->withInput()->withErrors([$fileKey => $errMsg])->with('error', $errMsg);
             }
         }
 
@@ -58,7 +60,9 @@ class SettingController extends Controller
             'logo'                        => 'nullable|file|mimes:jpeg,png,jpg,gif,svg,webp,ico,bmp,jfif,avif|max:10240',
             'favicon'                     => 'nullable|file|mimes:jpeg,png,jpg,gif,svg,webp,ico,bmp,jfif,avif|max:5120',
             'enable_trust_badges'         => 'nullable|string',
-            'enable_cod'                  => 'nullable|string',
+            'enable_cod'                         => 'nullable|string',
+            'cod_block_active_order'             => 'nullable|string',
+            'cod_max_consecutive_cancellations'  => 'nullable|integer|min:0|max:20',
             'free_shipping_min'           => 'nullable|numeric',
             'default_shipping_fee'        => 'nullable|numeric|min:0',
             'cod_flat_fee'                => 'nullable|numeric|min:0',
@@ -79,6 +83,14 @@ class SettingController extends Controller
             'twitter_url'                 => 'nullable|url|max:255',
             'linkedin_url'                => 'nullable|url|max:255',
             'youtube_url'                 => 'nullable|url|max:255',
+            'sticker_welcome_hug'         => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
+            'sticker_empty_cart'          => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
+            'sticker_no_orders'           => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
+            'sticker_empty_wishlist'      => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
+            'sticker_no_results'          => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
+            'sticker_order_confirmed'     => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
+            'sticker_forgot_password'     => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
+            'sticker_payment_failed'      => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
         ], [
             'favicon.mimes' => 'Browser Tab Favicon must be a valid image or icon file (PNG, JPG, JPEG, ICO, WEBP, SVG, or GIF).',
             'favicon.max'   => 'Browser Tab Favicon is too large (:max KB max / 5 MB). Please upload an image under 5 MB.',
@@ -90,20 +102,33 @@ class SettingController extends Controller
 
         $changedFields = [];
         foreach ($validated as $key => $value) {
+            if (str_starts_with($key, 'sticker_')) {
+                if ($request->hasFile($key)) {
+                    $disk = \App\Support\Media::disk();
+                    $oldValue = Setting::get($key);
+                    if ($oldValue && Storage::disk($disk)->exists($oldValue)) {
+                        Storage::disk($disk)->delete($oldValue);
+                    }
+                    $storedPath = $request->file($key)->store('stickers/custom', $disk);
+                    Setting::set($key, $storedPath);
+                    $changedFields[] = ucwords(str_replace('_', ' ', $key));
+                }
+                continue;
+            }
             if (in_array($key, ['logo', 'favicon'], true)) {
                 if ($request->hasFile($key)) {
                     $oldValue = Setting::get($key);
-                    if ($oldValue && Storage::disk('public')->exists($oldValue)) {
-                        Storage::disk('public')->delete($oldValue);
+                    if ($oldValue && Storage::disk(\App\Support\Media::disk())->exists($oldValue)) {
+                        Storage::disk(\App\Support\Media::disk())->delete($oldValue);
                     }
-                    $storedPath = $request->file($key)->store('settings', 'public');
+                    $storedPath = $request->file($key)->store('settings', \App\Support\Media::disk());
                     Setting::set($key, $storedPath);
                     $changedFields[] = ucfirst($key) . ' Image';
 
                     if ($key === 'favicon') {
                         try {
-                            @copy(Storage::disk('public')->path($storedPath), public_path('favicon.ico'));
-                            @copy(Storage::disk('public')->path($storedPath), public_path('favicon.png'));
+                            @copy(Storage::disk(\App\Support\Media::disk())->path($storedPath), public_path('favicon.ico'));
+                            @copy(Storage::disk(\App\Support\Media::disk())->path($storedPath), public_path('favicon.png'));
                         } catch (\Throwable $e) {
                             // Ignore if public/favicon is not writable
                         }
@@ -145,6 +170,8 @@ class SettingController extends Controller
                 // Non-blocking
             }
         }
+
+        \App\Http\Controllers\Api\V1\HomeController::clearCache();
 
         return back()
             ->with('toast', ['type' => 'success', 'title' => 'Settings Saved', 'message' => 'Store settings updated successfully.'])

@@ -90,7 +90,7 @@
                         <td class="ps-4 fw-bold text-muted small">#{{ $brand->id }}</td>
                         <td>
                             @if($brand->logo)
-                                <img src="{{ asset('storage/' . $brand->logo) }}" alt="{{ $brand->name }}" class="rounded-3 border" style="width: 44px; height: 44px; object-fit: contain; background: #fafafa;">
+                                <img src="{{ \App\Support\Media::url($brand->logo) }}" alt="{{ $brand->name }}" class="rounded-3 border" style="width: 44px; height: 44px; object-fit: contain; background: #fafafa;">
                             @else
                                 <div class="bg-light rounded-3 d-flex align-items-center justify-content-center border text-muted" style="width: 44px; height: 44px;">
                                     <i class="bi bi-award text-secondary"></i>

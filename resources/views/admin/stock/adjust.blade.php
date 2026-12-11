@@ -21,7 +21,7 @@
 
                     <div class="mb-4 d-flex align-items-center bg-light p-3 rounded">
                         @if($product->main_image)
-                            <img src="{{ asset('storage/' . $product->main_image) }}" alt="{{ $product->name }}" class="rounded me-3" style="width: 60px; height: 60px; object-fit: cover;">
+                            <img src="{{ \App\Support\Media::url($product->main_image) }}" alt="{{ $product->name }}" class="rounded me-3" style="width: 60px; height: 60px; object-fit: cover;">
                         @endif
                         <div>
                             <h6 class="mb-1">{{ $product->name }}</h6>

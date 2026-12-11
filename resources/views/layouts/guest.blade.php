@@ -14,7 +14,7 @@
         @php
             $hasStorageFav = $customFavicon && file_exists(storage_path('app/public/' . $customFavicon));
             $favUrl = $hasStorageFav
-                ? asset('storage/' . $customFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $customFavicon)) ?: time())
+                ? \App\Support\Media::url($customFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $customFavicon)) ?: time())
                 : asset('favicon.png') . '?v=' . (@filemtime(public_path('favicon.png')) ?: '2');
         @endphp
         <link rel="icon" type="image/png" href="{{ $favUrl }}">

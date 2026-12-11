@@ -36,6 +36,82 @@ class CheckoutService
     }
 
     /**
+     * Evaluate whether Cash on Delivery (COD) is allowed for a user and optional pincode check.
+     * Enforces global toggle, active in-progress COD limit, consecutive customer cancellations, and pincode availability.
+     */
+    public function evaluateCodEligibility(?User $user, ?array $pincodeCheck = null): array
+    {
+        if (Setting::get('enable_cod', '1') !== '1') {
+            return [
+                'is_cod_allowed'    => false,
+                'cod_block_code'    => 'GLOBAL_DISABLED',
+                'cod_block_message' => 'Cash on Delivery (COD) is currently disabled by store management. Please choose Online Payment.',
+            ];
+        }
+
+        if ($user) {
+            if (Setting::get('cod_block_active_order', '1') === '1') {
+                $activeCodOrder = Order::where('user_id', $user->id)
+                    ->where('payment_method', 'cod')
+                    ->whereNotIn('status', ['delivered', 'cancelled', 'returned', 'refunded'])
+                    ->orderByDesc('id')
+                    ->first(['id', 'order_number', 'status']);
+
+                if ($activeCodOrder) {
+                    return [
+                        'is_cod_allowed'    => false,
+                        'cod_block_code'    => 'ACTIVE_COD_EXISTS',
+                        'cod_block_message' => "You already have an active COD order (#{$activeCodOrder->order_number}) in progress. Please pay online for this order.",
+                    ];
+                }
+            }
+
+            $maxConsecutiveCancels = max(0, (int) Setting::get('cod_max_consecutive_cancellations', '3'));
+            if ($maxConsecutiveCancels > 0) {
+                $recentOrders = Order::with('cancellation')
+                    ->where('user_id', $user->id)
+                    ->orderByDesc('id')
+                    ->take($maxConsecutiveCancels)
+                    ->get(['id', 'status']);
+
+                if ($recentOrders->count() === $maxConsecutiveCancels) {
+                    $allCustomerCancelled = $recentOrders->every(function (Order $order) {
+                        if ($order->status !== 'cancelled') {
+                            return false;
+                        }
+                        if (!$order->cancellation) {
+                            return true;
+                        }
+                        return strtolower((string) $order->cancellation->cancelled_by_type) === 'customer';
+                    });
+
+                    if ($allCustomerCancelled) {
+                        return [
+                            'is_cod_allowed'    => false,
+                            'cod_block_code'    => 'CONSECUTIVE_CANCELLATIONS',
+                            'cod_block_message' => "Cash on Delivery is temporarily unavailable due to {$maxConsecutiveCancels} consecutive order cancellations. Please pay online to unlock COD again.",
+                        ];
+                    }
+                }
+            }
+        }
+
+        if ($pincodeCheck !== null && (empty($pincodeCheck['is_serviceable']) || empty($pincodeCheck['is_cod_available']))) {
+            return [
+                'is_cod_allowed'    => false,
+                'cod_block_code'    => 'PINCODE_UNAVAILABLE',
+                'cod_block_message' => 'Cash on Delivery (COD) is not available for this PIN code. Please choose Online Payment.',
+            ];
+        }
+
+        return [
+            'is_cod_allowed'    => true,
+            'cod_block_code'    => null,
+            'cod_block_message' => null,
+        ];
+    }
+
+    /**
      * Retrieve any active pending/uncompleted order for the user.
      * A user cannot place a new order while they have a pending order until they
      * either cancel it or complete/proceed with it (Pay Online or Switch to COD).
@@ -143,11 +219,9 @@ class CheckoutService
             $finalPaymentStatus = $isZeroOrder ? 'paid' : 'pending';
 
             if ($finalPaymentMethod === 'cod') {
-                if (Setting::get('enable_cod', '1') !== '1') {
-                    throw new Exception("Cash on Delivery (COD) is currently disabled by store management. Please choose Online Payment.");
-                }
-                if (empty($pincodeCheck['is_cod_available'])) {
-                    throw new Exception("Cash on Delivery (COD) is not available for PIN code {$shippingZip}. Please choose Online Payment.");
+                $codEligibility = $this->evaluateCodEligibility($user, $pincodeCheck);
+                if (!$codEligibility['is_cod_allowed']) {
+                    throw new Exception($codEligibility['cod_block_message'] ?? "Cash on Delivery (COD) is unavailable. Please choose Online Payment.");
                 }
             }
 
@@ -742,17 +816,15 @@ class CheckoutService
                 throw new Exception("This order is already paid online.");
             }
 
-            // 1. Check PIN code serviceability & COD availability
-            if (Setting::get('enable_cod', '1') !== '1') {
-                throw new Exception("Cash on Delivery (COD) is currently disabled by store management. Please complete payment online.");
-            }
+            // 1. Check COD eligibility, PIN code serviceability & COD availability
             $deliveryService = app(\App\Services\DeliveryService::class);
             $pincodeCheck = $deliveryService->checkServiceability($order->shipping_zip ?? '');
             if (!$pincodeCheck['is_serviceable']) {
                 throw new Exception("Delivery is currently unavailable to PIN code {$order->shipping_zip}.");
             }
-            if (!$pincodeCheck['is_cod_available']) {
-                throw new Exception("Cash on Delivery (COD) is not available for PIN code {$order->shipping_zip}. Please retry online payment.");
+            $codEligibility = $this->evaluateCodEligibility($user, $pincodeCheck);
+            if (!$codEligibility['is_cod_allowed']) {
+                throw new Exception($codEligibility['cod_block_message'] ?? "Cash on Delivery (COD) is unavailable. Please retry online payment.");
             }
 
             // 2. Resolve COD fee and update total amount if switching from prepaid (0.00)
@@ -854,48 +926,10 @@ class CheckoutService
     }
 
     /**
-     * Dispatch order confirmation notifications without delaying the user checkout response.
+     * Dispatch order confirmation notifications to background queue without blocking checkout.
      */
     protected function dispatchOrderConfirmationNotifications(Order $order): void
     {
-        $orderId = $order->id;
-
-        dispatch(function () use ($orderId) {
-            $freshOrder = Order::find($orderId);
-            if (!$freshOrder) {
-                return;
-            }
-
-            try {
-                app(\App\Services\EmailService::class)->sendOrderConfirmation($freshOrder);
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("[CheckoutService] Order confirmation email failed: " . $e->getMessage());
-            }
-
-            try {
-                app(\App\Services\WhatsAppService::class)->sendOrderConfirmation($freshOrder);
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("[CheckoutService] WhatsApp order confirmation failed: " . $e->getMessage());
-            }
-
-            try {
-                $orderUser = $freshOrder->user;
-                if ($orderUser) {
-                    app(\App\Services\FcmNotificationService::class)->sendToUser(
-                        $orderUser,
-                        'Order Confirmed!',
-                        "Your order #{$freshOrder->order_number} for ₹" . number_format((float) $freshOrder->total_amount, 2) . ' is confirmed.',
-                        [
-                            'screen'       => 'order_detail',
-                            'order_id'     => (string) $freshOrder->id,
-                            'order_number' => (string) $freshOrder->order_number,
-                            'type'         => 'order_confirmed',
-                        ]
-                    );
-                }
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("[CheckoutService] FCM order confirmation failed: " . $e->getMessage());
-            }
-        })->afterResponse();
+        \App\Jobs\SendOrderConfirmationNotificationsJob::dispatch((int) $order->id)->afterCommit();
     }
 }

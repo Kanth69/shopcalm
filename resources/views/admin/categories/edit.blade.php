@@ -79,7 +79,7 @@
                                 @enderror
 
                                 <div class="mt-3 text-center p-3 bg-light rounded-3 border">
-                                    <img id="imagePreview" src="{{ $category->image ? asset('storage/' . $category->image) : '#' }}" alt="Preview" class="img-fluid {{ $category->image ? '' : 'd-none' }}" style="max-height: 120px; object-fit: contain;">
+                                    <img id="imagePreview" src="{{ $category->image ? \App\Support\Media::url($category->image) : '#' }}" alt="Preview" class="img-fluid {{ $category->image ? '' : 'd-none' }}" style="max-height: 120px; object-fit: contain;">
                                     <div id="placeholderPreview" class="text-muted small {{ $category->image ? 'd-none' : '' }}">
                                         <i class="bi bi-image fs-3 d-block mb-1"></i>
                                         <span>No Image Uploaded</span>

@@ -62,21 +62,6 @@ class StaffPortalsTest extends TestCase
         $this->actingAs($admin, 'admin')->get('https://hub.localhost/admin/products')->assertStatus(200);
     }
 
-    /** 3. Product Manager Portal Access */
-    public function test_product_manager_can_access_product_manager_portal(): void
-    {
-        $pm = User::factory()->create([
-            'role_id' => User::ROLE_PRODUCT_MANAGER,
-            'email' => 'pm@shopcalm.com',
-        ]);
-
-        $this->actingAs($pm, 'product_manager')->get('https://hub.localhost/product-manager/dashboard')->assertStatus(200);
-        $this->actingAs($pm, 'product_manager')->get('https://hub.localhost/product-manager/products')->assertStatus(200);
-        $this->actingAs($pm, 'product_manager')->get('https://hub.localhost/product-manager/stock')->assertStatus(200);
-        $this->actingAs($pm, 'product_manager')->get('https://hub.localhost/product-manager/reviews')->assertStatus(200);
-        $this->actingAs($pm, 'product_manager')->get('https://hub.localhost/product-manager/reports')->assertStatus(200);
-    }
-
     /** 4. Order Manager Portal Access */
     public function test_order_manager_can_access_order_manager_portal(): void
     {
@@ -123,7 +108,6 @@ class StaffPortalsTest extends TestCase
     public function test_unauthenticated_staff_redirects_to_login(): void
     {
         $this->get('https://hub.localhost/admin')->assertRedirect();
-        $this->get('https://hub.localhost/product-manager/dashboard')->assertRedirect();
         $this->get('https://hub.localhost/order-manager/dashboard')->assertRedirect();
         $this->get('https://hub.localhost/support/dashboard')->assertRedirect();
         $this->get('https://hub.localhost/delivery/dashboard')->assertRedirect();
@@ -154,7 +138,7 @@ class StaffPortalsTest extends TestCase
         // Blocked staff cannot access admin dashboard
         $response = $this->actingAs($staff->fresh(), 'admin')
             ->get('https://hub.localhost/admin');
-        $response->assertRedirect(route('admin.login'));
+        $response->assertStatus(403);
 
         // Toggle status: Blocked -> Active
         $response = $this->actingAs($superAdmin, 'admin')

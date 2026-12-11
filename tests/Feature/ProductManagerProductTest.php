@@ -21,23 +21,22 @@ class ProductManagerProductTest extends TestCase
         Storage::fake('public');
     }
 
-    public function test_product_manager_can_access_create_product_page(): void
+    public function test_admin_can_access_create_product_page(): void
     {
-        $pm = User::where('email', 'pm@shopcalm.com')->first();
-        if (!$pm) {
-            $pm = User::factory()->create(['role_id' => 4, 'email' => 'pm@shopcalm.com']);
+        $admin = User::where('email', 'superadmin@shopcalm.com')->first();
+        if (!$admin) {
+            $admin = User::factory()->create(['role_id' => User::ROLE_SUPER_ADMIN, 'email' => 'superadmin@shopcalm.com']);
         }
 
-        $response = $this->actingAs($pm, 'product_manager')->get('https://hub.localhost/product-manager/products/create');
+        $response = $this->actingAs($admin, 'admin')->get('https://hub.localhost/admin/products/create');
         $response->assertStatus(200);
-        $response->assertSee('Add New Product');
     }
 
-    public function test_product_manager_can_create_product_with_initial_stock(): void
+    public function test_admin_can_create_product_with_initial_stock(): void
     {
-        $pm = User::where('email', 'pm@shopcalm.com')->first();
-        if (!$pm) {
-            $pm = User::factory()->create(['role_id' => 4, 'email' => 'pm@shopcalm.com']);
+        $admin = User::where('email', 'superadmin@shopcalm.com')->first();
+        if (!$admin) {
+            $admin = User::factory()->create(['role_id' => User::ROLE_SUPER_ADMIN, 'email' => 'superadmin@shopcalm.com']);
         }
 
         $category = Category::first() ?? Category::create(['name' => 'Tech', 'slug' => 'tech', 'status' => 'Active']);
@@ -46,11 +45,12 @@ class ProductManagerProductTest extends TestCase
         $image = UploadedFile::fake()->create('product.jpg', 100, 'image/jpeg');
 
         $sku = 'TEST-' . uniqid();
-        $response = $this->actingAs($pm, 'product_manager')->post('https://hub.localhost/product-manager/products', [
+        $response = $this->actingAs($admin, 'admin')->post('https://hub.localhost/admin/products', [
             'name' => 'Automated Test Headset',
             'category_id' => $category->id,
             'brand_id' => $brand->id,
             'sku' => $sku,
+            'cost_price' => 1200.00,
             'price' => 1999.00,
             'stock' => 25,
             'short_description' => 'Test short description',
@@ -58,13 +58,11 @@ class ProductManagerProductTest extends TestCase
             'main_image' => $image,
         ]);
 
-        $response->assertRedirect('https://hub.localhost/product-manager/products/pending');
+        $response->assertRedirect();
 
         $this->assertDatabaseHas('products', [
             'sku' => $sku,
-            'status' => 'Pending_Approval',
             'stock' => 25,
-            'submitted_by' => $pm->id,
         ]);
     }
 }

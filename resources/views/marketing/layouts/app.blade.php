@@ -9,7 +9,7 @@
         $mktFavicon = \App\Models\Setting::get('favicon');
         $hasMktFav = $mktFavicon && file_exists(storage_path('app/public/' . $mktFavicon));
         $mktFavUrl = $hasMktFav
-            ? asset('storage/' . $mktFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $mktFavicon)) ?: time())
+            ? \App\Support\Media::url($mktFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $mktFavicon)) ?: time())
             : asset('favicon.png') . '?v=' . (@filemtime(public_path('favicon.png')) ?: '2');
     @endphp
     <link rel="icon" type="image/png" href="{{ $mktFavUrl }}">

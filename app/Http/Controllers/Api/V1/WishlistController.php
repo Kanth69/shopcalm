@@ -54,7 +54,7 @@ class WishlistController extends BaseApiController
                 : (int) ($product->offer_discount_percentage ?? 0);
 
             $img = $product->main_image;
-            $imgUrl = !empty($img) ? (str_starts_with($img, 'http') ? $img : asset('storage/' . ltrim($img, '/'))) : null;
+            $imgUrl = !empty($img) ? (str_starts_with($img, 'http') ? $img : \App\Support\Media::url(ltrim($img, '/'))) : null;
 
             $isReplaceable = (bool) ($product->is_replaceable ?? false);
             $replacementDays = (int) ($product->replacement_window_days ?? 0);

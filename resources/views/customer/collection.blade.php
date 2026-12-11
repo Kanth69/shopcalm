@@ -11,7 +11,7 @@
             <!-- Collection Header -->
             <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden position-relative" style="background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);">
                 @if($collection->image)
-                    <img src="{{ asset('storage/' . $collection->image) }}" class="position-absolute w-100 h-100 object-fit-cover opacity-25" style="mix-blend-mode: overlay;">
+                    <img src="{{ \App\Support\Media::url($collection->image) }}" class="position-absolute w-100 h-100 object-fit-cover opacity-25" style="mix-blend-mode: overlay;">
                 @endif
                 <div class="card-body p-3.5 p-md-5 position-relative z-1 text-white text-center">
                     <h1 class="fw-bolder mb-2 text-white" style="font-size: clamp(1.3rem, 3.5vw, 2.3rem); letter-spacing: -0.02em;">{{ $collection->name }}</h1>

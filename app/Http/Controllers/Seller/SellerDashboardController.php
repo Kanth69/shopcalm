@@ -143,19 +143,19 @@ class SellerDashboardController extends Controller
         }
 
         if ($request->hasFile('logo')) {
-            $data['logo'] = $request->file('logo')->store('seller_media/logos', 'public');
+            $data['logo'] = $request->file('logo')->store('seller_media/logos', \App\Support\Media::disk());
         }
         if ($request->hasFile('banner')) {
-            $data['banner'] = $request->file('banner')->store('seller_media/banners', 'public');
+            $data['banner'] = $request->file('banner')->store('seller_media/banners', \App\Support\Media::disk());
         }
         if ($request->hasFile('gst_certificate_file')) {
-            $data['gst_certificate_file'] = $request->file('gst_certificate_file')->store('seller_docs/gst', 'public');
+            $data['gst_certificate_file'] = $request->file('gst_certificate_file')->store('seller_docs/gst', \App\Support\Media::disk());
         }
         if ($request->hasFile('pan_card_file')) {
-            $data['pan_card_file'] = $request->file('pan_card_file')->store('seller_docs/pan', 'public');
+            $data['pan_card_file'] = $request->file('pan_card_file')->store('seller_docs/pan', \App\Support\Media::disk());
         }
         if ($request->hasFile('bank_cheque_file')) {
-            $data['bank_cheque_file'] = $request->file('bank_cheque_file')->store('seller_docs/bank', 'public');
+            $data['bank_cheque_file'] = $request->file('bank_cheque_file')->store('seller_docs/bank', \App\Support\Media::disk());
         }
 
         $profile->update($data);

@@ -44,7 +44,7 @@ class ConvertImagesToWebp extends Command
         $this->comment("Target Quality: {$quality}% | Max Dimension: {$maxDimension}px | Dry Run: " . ($dryRun ? 'YES' : 'NO'));
         $this->newLine();
 
-        $disk = Storage::disk('public');
+        $disk = Storage::disk(\App\Support\Media::disk());
         $convertedCount = 0;
         $skippedCount = 0;
         $totalOriginalBytes = 0;

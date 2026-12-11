@@ -197,7 +197,7 @@
                             <label class="form-label fw-bold text-dark small">Desktop Hero Image</label>
                             <input type="file" name="desktop_image" class="form-control" accept="image/*" onchange="previewDesktopImage(this)">
                             @if($banner->desktop_image)
-                                <img id="existingDesktopImg" src="{{ asset('storage/' . $banner->desktop_image) }}" class="img-fluid rounded-3 mt-2 border shadow-xs w-100" style="max-height: 90px; object-fit: cover;">
+                                <img id="existingDesktopImg" src="{{ \App\Support\Media::url($banner->desktop_image) }}" class="img-fluid rounded-3 mt-2 border shadow-xs w-100" style="max-height: 90px; object-fit: cover;">
                             @endif
                             <img id="desktopPreviewImg" src="#" alt="Desktop Preview" class="img-fluid rounded-3 mt-2 d-none border shadow-xs" style="max-height: 90px; width: 100%; object-fit: cover;">
                         </div>
@@ -206,7 +206,7 @@
                             <label class="form-label fw-bold text-dark small">Mobile Hero Image</label>
                             <input type="file" name="mobile_image" class="form-control" accept="image/*" onchange="previewMobileImage(this)">
                             @if($banner->mobile_image)
-                                <img id="existingMobileImg" src="{{ asset('storage/' . $banner->mobile_image) }}" class="img-fluid rounded-3 mt-2 border shadow-xs" style="max-height: 90px; width: 90px; object-fit: cover;">
+                                <img id="existingMobileImg" src="{{ \App\Support\Media::url($banner->mobile_image) }}" class="img-fluid rounded-3 mt-2 border shadow-xs" style="max-height: 90px; width: 90px; object-fit: cover;">
                             @endif
                             <img id="mobilePreviewImg" src="#" alt="Mobile Preview" class="img-fluid rounded-3 mt-2 d-none border shadow-xs" style="max-height: 90px; width: 90px; object-fit: cover;">
                         </div>

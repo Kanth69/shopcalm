@@ -315,7 +315,7 @@
                                             <div class="d-flex align-items-center gap-1.5">
                                                 <div class="opt-img-preview-box rounded border bg-light d-flex align-items-center justify-content-center overflow-hidden flex-shrink-0" style="width: 34px; height: 34px;">
                                                     @if(!empty($curImg))
-                                                        <img src="{{ asset('storage/' . $curImg) }}" class="w-100 h-100" style="object-fit: cover;">
+                                                        <img src="{{ \App\Support\Media::url($curImg) }}" class="w-100 h-100" style="object-fit: cover;">
                                                     @else
                                                         <i class="bi bi-image text-muted" style="font-size: 0.8rem;"></i>
                                                     @endif
@@ -436,7 +436,7 @@
                             @foreach($product->galleryImages as $image)
                                 <div class="col-6 col-sm-4 col-md-3" id="gallery-image-{{ $image->id }}">
                                     <div class="position-relative border rounded-3 overflow-hidden shadow-xs bg-white p-1">
-                                        <img src="{{ asset('storage/' . $image->image) }}" class="w-100 rounded-2" style="height: 120px; aspect-ratio: 1/1; object-fit: contain;">
+                                        <img src="{{ \App\Support\Media::url($image->image) }}" class="w-100 rounded-2" style="height: 120px; aspect-ratio: 1/1; object-fit: contain;">
                                         <button type="button" class="btn btn-danger btn-sm position-absolute top-0 end-0 m-1 rounded-circle p-0 d-flex align-items-center justify-content-center shadow" style="width: 26px; height: 26px;" onclick="deleteGalleryImage({{ $image->id }})" title="Delete Image">
                                             <i class="bi bi-trash-fill" style="font-size: 0.7rem;"></i>
                                         </button>
@@ -557,7 +557,7 @@
                     @error('main_image') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
 
                     <div class="mt-3 p-3 bg-light rounded-3 border text-center">
-                        <img id="mainImagePreview" src="{{ asset('storage/' . $product->main_image) }}" alt="Preview" class="img-fluid rounded-2" style="width: 160px; height: 160px; object-fit: contain; background: #fff;">
+                        <img id="mainImagePreview" src="{{ \App\Support\Media::url($product->main_image) }}" alt="Preview" class="img-fluid rounded-2" style="width: 160px; height: 160px; object-fit: contain; background: #fff;">
                     </div>
                 </div>
             </div>

@@ -203,11 +203,9 @@
         <!-- Header Info (Generously Spaced & Airy) -->
         <div class="text-center payment-failed-header border-bottom" style="border-color: #fed7aa !important;">
             
-            <!-- Status Avatar -->
-            <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3 status-avatar">
-                <i class="bi bi-shield-exclamation"></i>
-            </div>
-            
+            <!-- Payment Failed Sticker -->
+            <img src="{{ \App\Support\Media::stickerUrlByKey('payment_failed') }}" alt="Payment Incomplete" class="mx-auto d-block mb-3" style="width: 132px; max-width: 100%; height: auto;">
+
             <!-- Pill Badge -->
             <div class="mb-2">
                 <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-3 py-1 fw-bold font-monospace" style="font-size: 0.72rem; letter-spacing: 0.4px;">
@@ -217,12 +215,12 @@
 
             <!-- Title -->
             <h4 class="fw-bold text-dark mb-2" style="letter-spacing: -0.01em; font-size: 1.35rem;">
-                Payment Not Completed
+                Oops! Payment took a tiny detour
             </h4>
             
             <!-- Explanatory Subtitle -->
             <p class="text-secondary small mb-3.5" style="font-size: 0.88rem; max-width: 480px; margin-left: auto; margin-right: auto; line-height: 1.65;">
-                We could not verify your online payment for order <strong class="text-dark font-monospace">#{{ $order->order_number }}</strong>. Don't worry, your ordered items are safely reserved for you.
+                No money was deducted for order <strong class="text-dark font-monospace">#{{ $order->order_number }}</strong>. Retry your payment or switch to Cash on Delivery.
             </p>
 
             <!-- Gateway Error Reason (If Present) -->
@@ -265,9 +263,9 @@
                 <!-- Action 2: Switch to Cash on Delivery (COD) -->
                 {{-- Only shown if Admin has enabled COD for this pincode AND order is not already COD --}}
                 @if(isset($isCodAvailable) && $isCodAvailable && $order->payment_method !== 'cod')
-                    <form action="{{ route('checkout.switch_to_cod', $order) }}" method="POST" class="w-100 m-0">
+                    <form id="switch-to-cod-form" action="{{ route('checkout.switch_to_cod', $order) }}" method="POST" class="w-100 m-0">
                         @csrf
-                        <button type="submit" class="btn btn-cod-cta fw-bold w-100 d-inline-flex align-items-center justify-content-center gap-1.5">
+                        <button type="button" onclick="confirmSwitchToCod()" class="btn btn-cod-cta fw-bold w-100 d-inline-flex align-items-center justify-content-center gap-1.5">
                             <i class="bi bi-cash-stack text-success"></i>
                             <span>Switch to Cash on Delivery</span>
                             @if(isset($resolvedCodFee) && $resolvedCodFee > 0)
@@ -355,7 +353,7 @@
                     <div class="d-flex align-items-start gap-3">
                         @php $thumb = $item->display_image ?? $product?->main_image; @endphp
                         @if($thumb)
-                            <img src="{{ str_starts_with($thumb, 'http') ? $thumb : asset('storage/' . $thumb) }}" alt="{{ $item->product_name }}" class="rounded-3 border flex-shrink-0 bg-white" width="50" height="50" style="object-fit: contain;">
+                            <img src="{{ str_starts_with($thumb, 'http') ? $thumb : \App\Support\Media::url($thumb) }}" alt="{{ $item->product_name }}" class="rounded-3 border flex-shrink-0 bg-white" width="50" height="50" style="object-fit: contain;">
                         @else
                             <div class="rounded-3 bg-light border d-flex align-items-center justify-content-center text-muted flex-shrink-0" style="width: 50px; height: 50px;">
                                 <i class="bi bi-image opacity-25 fs-5"></i>
@@ -513,6 +511,49 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
+function confirmSwitchToCod() {
+    const codFee = {{ (float) ($resolvedCodFee ?? 0) }};
+    const totalPayable = {{ (float) $order->total_amount }} + codFee;
+    const addressLine = @json(trim(implode(', ', array_filter([$order->shipping_name, $order->shipping_address, $order->shipping_city, $order->shipping_zip ?? $order->shipping_pincode]))));
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const feeBadge = codFee > 0
+        ? `<span class="badge bg-warning-subtle text-dark border mt-1">Includes ₹${codFee.toFixed(2)} COD fee</span>`
+        : `<span class="badge bg-success-subtle text-success border mt-1">No extra COD fee</span>`;
+
+    Swal.fire({
+        title: 'Confirm Cash on Delivery',
+        html: `
+            <div class="text-start" style="font-size: 0.9rem;">
+                <div class="p-3 rounded-3 border bg-light mb-2 text-center">
+                    <div class="text-muted text-uppercase fw-bold" style="font-size: 0.7rem; letter-spacing: 0.5px;">Amount Payable on Delivery</div>
+                    <div class="fs-4 fw-bolder text-dark font-monospace mt-1">₹${totalPayable.toFixed(2)}</div>
+                    ${feeBadge}
+                </div>
+                <div class="p-2.5 rounded-3 border bg-white d-flex align-items-start gap-2">
+                    <i class="bi bi-geo-alt-fill text-primary mt-0.5"></i>
+                    <div class="text-truncate" style="font-size: 0.82rem;" title="${esc(addressLine)}">
+                        <span class="fw-semibold text-dark">Delivering to:</span> ${esc(addressLine)}
+                    </div>
+                </div>
+            </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: 'Confirm COD Order',
+        cancelButtonText: 'Pay Online Instead',
+        confirmButtonColor: '#16a34a',
+        cancelButtonColor: '#4f46e5',
+        reverseButtons: true,
+        customClass: {
+            popup: 'rounded-4',
+            confirmButton: 'rounded-pill px-4 fw-bold',
+            cancelButton: 'rounded-pill px-3 fw-semibold'
+        }
+    }).then((result) => {
+        if (result.isConfirmed) {
+            document.getElementById('switch-to-cod-form')?.submit();
+        }
+    });
+}
 function handleCancelPendingOrder() {
     Swal.fire({
         title: 'Cancel Order #{{ $order->order_number }}?',

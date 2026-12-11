@@ -20,8 +20,8 @@
                         $hasDesktop = !empty($banner->desktop_image) && (str_starts_with($banner->desktop_image, 'http') || file_exists(public_path('storage/' . $banner->desktop_image)));
                         $hasMobile  = !empty($banner->mobile_image) && (str_starts_with($banner->mobile_image, 'http') || file_exists(public_path('storage/' . $banner->mobile_image)));
                         $hasImage   = $hasDesktop || $hasMobile;
-                        $desktopPath = $hasDesktop ? (str_starts_with($banner->desktop_image, 'http') ? $banner->desktop_image : asset('storage/' . $banner->desktop_image)) : null;
-                        $mobilePath  = $hasMobile ? (str_starts_with($banner->mobile_image, 'http') ? $banner->mobile_image : asset('storage/' . $banner->mobile_image)) : $desktopPath;
+                        $desktopPath = $hasDesktop ? (str_starts_with($banner->desktop_image, 'http') ? $banner->desktop_image : \App\Support\Media::url($banner->desktop_image)) : null;
+                        $mobilePath  = $hasMobile ? (str_starts_with($banner->mobile_image, 'http') ? $banner->mobile_image : \App\Support\Media::url($banner->mobile_image)) : $desktopPath;
 
                         // Pick gradient: custom > type-defaults
                         $typeGradients = [

@@ -2,8 +2,8 @@
     <a href="{{ route('home') }}" class="auth-logo d-inline-flex align-items-center justify-content-center mb-3 text-decoration-none">
         <x-logo height="40" />
     </a>
-    <h2 class="auth-title">Reset Password</h2>
-    <p class="auth-subtitle" id="forgot-subtitle-text">Confirm your registered WhatsApp number</p>
+    <h2 class="auth-title mb-2">Reset Password</h2>
+    <p class="auth-subtitle" id="forgot-subtitle-text" style="display: none;"></p>
 </div>
 
 <!-- Status Alert Banner -->
@@ -14,6 +14,12 @@
 
 <!-- Step 1: Confirmation Card with Masked Mobile -->
 <div id="forgot-step-confirm" class="auth-form">
+    <div class="d-flex align-items-center gap-2.5 p-2.5 rounded-3 mb-2.5" style="background: #eef2ff; border: 1px solid #c7d2fe;">
+        <img src="{{ \App\Support\Media::stickerUrlByKey('forgot_password') }}" alt="Reset Password" style="width: 66px; height: 50px; object-fit: contain; flex-shrink: 0;">
+        <div class="fw-semibold text-start" style="font-size: 12.5px; line-height: 1.35; color: #312e81;">
+            Memory took a break? Let's unlock your account in 10 seconds!
+        </div>
+    </div>
     <div class="p-3 rounded-3 border bg-light text-start mb-2" style="border-color: #e2e8f0 !important;">
         <div id="forgot-user-name-row" class="align-items-center mb-2 pb-2 border-bottom" style="display: none; border-color: #e2e8f0 !important;">
             <i class="bi bi-person-circle text-primary me-2 fs-5"></i>
@@ -28,8 +34,8 @@
                 <div class="fw-bold fs-6 text-dark" id="forgot-masked-mobile-display" style="letter-spacing: 1.5px;">+91 ••******••</div>
             </div>
         </div>
-        <p class="small text-muted mt-2.5 mb-0" style="font-size: 12px; line-height: 1.45;">
-            A 6-digit WhatsApp OTP verification code will be sent to this registered number to safely reset your password.
+        <p class="small text-muted mt-2 mb-0" style="font-size: 12px; line-height: 1.4;">
+            We'll send a 6-digit OTP to this number.
         </p>
     </div>
 

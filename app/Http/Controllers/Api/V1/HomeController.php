@@ -9,6 +9,7 @@ use App\Models\Offer;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\OfferService;
+use App\Support\Media;
 use Illuminate\Support\Facades\Cache;
 
 class HomeController extends BaseApiController
@@ -43,6 +44,8 @@ class HomeController extends BaseApiController
         Cache::forget('latest_products');
         Cache::forget('home_explore_products_p1');
         Cache::forget('home_total_active_products');
+        $catalogVersion = (int) Cache::get('catalog_cache_version', 1);
+        Cache::forever('catalog_cache_version', $catalogVersion + 1);
     }
 
     /**
@@ -62,13 +65,9 @@ class HomeController extends BaseApiController
             ])
             ->map(function ($banner) {
                 $rawImg = $banner->mobile_image ?: $banner->desktop_image;
-                $imageUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : asset('storage/' . ltrim($rawImg, '/'))) : null;
-                $desktopUrl = !empty($banner->desktop_image)
-                    ? (str_starts_with($banner->desktop_image, 'http') ? $banner->desktop_image : asset('storage/' . ltrim($banner->desktop_image, '/')))
-                    : null;
-                $mobileUrl = !empty($banner->mobile_image)
-                    ? (str_starts_with($banner->mobile_image, 'http') ? $banner->mobile_image : asset('storage/' . ltrim($banner->mobile_image, '/')))
-                    : $desktopUrl;
+                $imageUrl = Media::url($rawImg);
+                $desktopUrl = Media::url($banner->desktop_image);
+                $mobileUrl = Media::url($banner->mobile_image) ?: $desktopUrl;
 
                 return [
                     'id'                  => $banner->id ?? 0,
@@ -94,10 +93,8 @@ class HomeController extends BaseApiController
             ->orderBy('priority', 'desc')
             ->get()
             ->map(function ($offer) {
-                $rawImg = $offer->banner_image;
-                $imageUrl = !empty($rawImg) ? (str_starts_with($rawImg, 'http') ? $rawImg : asset('storage/' . ltrim($rawImg, '/'))) : null;
-                $rawMobImg = $offer->mobile_banner_image;
-                $mobileImageUrl = !empty($rawMobImg) ? (str_starts_with($rawMobImg, 'http') ? $rawMobImg : asset('storage/' . ltrim($rawMobImg, '/'))) : null;
+                $imageUrl = Media::url($offer->banner_image);
+                $mobileImageUrl = Media::url($offer->mobile_banner_image);
                 return [
                     'id'                  => $offer->id,
                     'title'               => $offer->title,
@@ -125,13 +122,7 @@ class HomeController extends BaseApiController
             ->take(16)
             ->get(['id', 'name', 'slug', 'image', 'status'])
             ->map(function ($cat) {
-                $imgPath = $cat->image ? ltrim($cat->image, '/') : null;
-                $imgUrl = null;
-                if ($imgPath) {
-                    $imgUrl = str_starts_with($imgPath, 'http')
-                        ? $imgPath
-                        : (file_exists(public_path('storage/' . $imgPath)) ? asset('storage/' . $imgPath) : null);
-                }
+                $imgUrl = Media::url($cat->image);
                 return [
                     'id'        => $cat->id,
                     'name'      => $cat->name,
@@ -147,13 +138,7 @@ class HomeController extends BaseApiController
             ->take(12)
             ->get(['id', 'name', 'slug', 'logo', 'status'])
             ->map(function ($brand) {
-                $logoPath = $brand->logo ? ltrim($brand->logo, '/') : null;
-                $logoUrl = null;
-                if ($logoPath) {
-                    $logoUrl = str_starts_with($logoPath, 'http')
-                        ? $logoPath
-                        : (file_exists(public_path('storage/' . $logoPath)) ? asset('storage/' . $logoPath) : null);
-                }
+                $logoUrl = Media::url($brand->logo);
                 return [
                     'id'       => $brand->id,
                     'name'     => $brand->name,
@@ -220,12 +205,7 @@ class HomeController extends BaseApiController
      */
     protected function formatProductItem($product): array
     {
-        $mainImgUrl = null;
-        if (!empty($product->main_image)) {
-            $mainImgUrl = str_starts_with($product->main_image, 'http')
-                ? $product->main_image
-                : asset('storage/' . ltrim($product->main_image, '/'));
-        }
+        $mainImgUrl = Media::url($product->main_image);
 
         $optImgs = $product->option_images;
         if (is_string($optImgs)) {
@@ -234,9 +214,7 @@ class HomeController extends BaseApiController
         $formattedOptImgs = [];
         if (is_array($optImgs)) {
             foreach ($optImgs as $optKey => $imgPath) {
-                $formattedOptImgs[$optKey] = (!empty($imgPath) && !str_starts_with($imgPath, 'http'))
-                    ? asset('storage/' . ltrim($imgPath, '/'))
-                    : $imgPath;
+                $formattedOptImgs[$optKey] = !empty($imgPath) ? Media::url($imgPath) : $imgPath;
             }
         }
 
@@ -343,6 +321,16 @@ class HomeController extends BaseApiController
             'instagram_url'               => Setting::get('instagram_url', ''),
             'twitter_url'                 => Setting::get('twitter_url', ''),
             'youtube_url'                 => Setting::get('youtube_url', ''),
+            'stickers'                    => [
+                'welcome_hug'     => Media::stickerUrlByKey('welcome_hug'),
+                'empty_cart'      => Media::stickerUrlByKey('empty_cart'),
+                'no_orders'       => Media::stickerUrlByKey('no_orders'),
+                'empty_wishlist'  => Media::stickerUrlByKey('empty_wishlist'),
+                'no_results'      => Media::stickerUrlByKey('no_results'),
+                'order_confirmed' => Media::stickerUrlByKey('order_confirmed'),
+                'forgot_password' => Media::stickerUrlByKey('forgot_password'),
+                'payment_failed'  => Media::stickerUrlByKey('payment_failed'),
+            ],
         ];
     }
 

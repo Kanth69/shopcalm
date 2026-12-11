@@ -208,7 +208,7 @@
                         <label class="form-label fw-bold text-dark small">Desktop Banner Image (Website)</label>
                         @if($offer->banner_image)
                             <div class="mb-2">
-                                <img id="existingBannerImg" src="{{ asset('storage/' . $offer->banner_image) }}" class="img-fluid rounded-3 border w-100" style="max-height: 120px; object-fit: cover;">
+                                <img id="existingBannerImg" src="{{ \App\Support\Media::url($offer->banner_image) }}" class="img-fluid rounded-3 border w-100" style="max-height: 120px; object-fit: cover;">
                             </div>
                         @endif
                         <input type="file" name="banner_image" class="form-control" accept="image/*" onchange="previewBannerImage(this)">
@@ -220,7 +220,7 @@
                         <label class="form-label fw-bold text-dark small">Mobile &amp; App Banner Image</label>
                         @if($offer->mobile_banner_image)
                             <div class="mb-2">
-                                <img id="existingMobileBannerImg" src="{{ asset('storage/' . $offer->mobile_banner_image) }}" class="img-fluid rounded-3 border w-100" style="max-height: 120px; object-fit: cover;">
+                                <img id="existingMobileBannerImg" src="{{ \App\Support\Media::url($offer->mobile_banner_image) }}" class="img-fluid rounded-3 border w-100" style="max-height: 120px; object-fit: cover;">
                             </div>
                         @endif
                         <input type="file" name="mobile_banner_image" class="form-control" accept="image/*" onchange="previewMobileBannerImage(this)">
@@ -331,7 +331,7 @@
         }
     }
 
-    let currentBannerDataUrl = @json($offer->banner_image ? asset('storage/' . $offer->banner_image) : null);
+    let currentBannerDataUrl = @json($offer->banner_image ? \App\Support\Media::url($offer->banner_image) : null);
 
     function previewBannerImage(input) {
         const preview = document.getElementById('bannerPreviewImg');

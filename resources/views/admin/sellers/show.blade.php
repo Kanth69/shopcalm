@@ -148,7 +148,7 @@
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">GST Certificate File:</span>
                             @if($seller->gst_certificate_file)
-                                <a href="{{ asset('storage/' . $seller->gst_certificate_file) }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
+                                <a href="{{ \App\Support\Media::url($seller->gst_certificate_file) }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
                                     <i class="bi bi-file-earmark-pdf me-1"></i> View Document
                                 </a>
                             @else
@@ -158,7 +158,7 @@
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">PAN Card Copy:</span>
                             @if($seller->pan_card_file)
-                                <a href="{{ asset('storage/' . $seller->pan_card_file) }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
+                                <a href="{{ \App\Support\Media::url($seller->pan_card_file) }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
                                     <i class="bi bi-file-earmark-image me-1"></i> View Copy
                                 </a>
                             @else
@@ -204,7 +204,7 @@
                         <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                             <span class="text-muted">Passbook / Cheque Copy:</span>
                             @if($seller->bank_cheque_file)
-                                <a href="{{ asset('storage/' . $seller->bank_cheque_file) }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
+                                <a href="{{ \App\Support\Media::url($seller->bank_cheque_file) }}" target="_blank" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.75rem;">
                                     <i class="bi bi-eye me-1"></i> Inspect Copy
                                 </a>
                             @else

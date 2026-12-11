@@ -142,7 +142,7 @@ class BrandController extends Controller
 
         if ($request->hasFile('logo')) {
             if ($brand->logo) {
-                Storage::disk('public')->delete($brand->logo);
+                Storage::disk(\App\Support\Media::disk())->delete($brand->logo);
             }
 
             $logoPath = $this->imageOptimizer->optimizeAndStore($request->file('logo'), 'brands', 600);
@@ -161,7 +161,7 @@ class BrandController extends Controller
     {
         $this->checkSuperAdmin();
         if ($brand->logo) {
-            Storage::disk('public')->delete($brand->logo);
+            Storage::disk(\App\Support\Media::disk())->delete($brand->logo);
         }
 
         $brand->delete();

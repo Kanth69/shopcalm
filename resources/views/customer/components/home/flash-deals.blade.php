@@ -2,7 +2,7 @@
 @php
     $themeColor = $activeFlashDeal->theme_color ?? '#ef4444';
     $hasBannerImg = !empty($activeFlashDeal->banner_image);
-    $bannerUrl = $hasBannerImg ? asset('storage/' . $activeFlashDeal->banner_image) : null;
+    $bannerUrl = $hasBannerImg ? \App\Support\Media::url($activeFlashDeal->banner_image) : null;
 @endphp
 <section class="flash-sale-section container px-2 px-sm-3 px-md-4 my-3 my-md-5">
     <div class="card border-0 rounded-4 shadow-lg p-3 p-sm-4 text-white position-relative overflow-hidden" 

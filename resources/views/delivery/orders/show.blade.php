@@ -265,7 +265,7 @@
                 <div class="d-flex align-items-center gap-2.5 overflow-hidden">
                     @php $riderThumb = $item->display_image ?? $item->product?->main_image; @endphp
                     @if($riderThumb)
-                        <img src="{{ asset('storage/' . $riderThumb) }}" alt="{{ $item->product_name }}" 
+                        <img src="{{ \App\Support\Media::url($riderThumb) }}" alt="{{ $item->product_name }}" 
                              class="rounded-2 border object-fit-cover flex-shrink-0" style="width: 40px; height: 40px;">
                     @else
                         <div class="rounded-2 bg-light border d-flex align-items-center justify-content-center text-secondary flex-shrink-0" style="width: 40px; height: 40px;">

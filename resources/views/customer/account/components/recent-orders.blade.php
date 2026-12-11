@@ -101,7 +101,7 @@
                                 <div class="flex-shrink-0">
                                     @php $thumb = $firstItem->display_image ?? $product?->main_image; @endphp
                                     @if($thumb)
-                                        <img src="{{ str_starts_with($thumb, 'http') ? $thumb : asset('storage/' . $thumb) }}" alt="{{ $firstItem->product_name }}" 
+                                        <img src="{{ str_starts_with($thumb, 'http') ? $thumb : \App\Support\Media::url($thumb) }}" alt="{{ $firstItem->product_name }}" 
                                              class="rounded-3 border p-0.5 bg-white" width="48" height="48" style="object-fit: contain;">
                                     @else
                                         <div class="rounded-3 bg-light border d-flex align-items-center justify-content-center text-muted" style="width: 48px; height: 48px;">
@@ -133,7 +133,7 @@
         @else
             <div class="p-4 text-center">
                 @include('customer.account.components.empty-state', [
-                    'sticker'     => asset('images/stickers/shopcalm-no-orders.webp'),
+                    'sticker'     => \App\Support\Media::stickerUrl('shopcalm-no-orders.webp'),
                     'icon'        => 'bi-box-seam',
                     'title'       => 'No Orders Yet',
                     'message'     => 'Your parcel box is waiting — place your first order!',

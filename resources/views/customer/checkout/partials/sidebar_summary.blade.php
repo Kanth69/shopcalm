@@ -26,7 +26,7 @@
                     $unitPrice = (float) ($item->product->selling_price ?? $item->unit_price);
                     $itemTotal = $unitPrice * $item->quantity;
                     $itemThumb = $item->display_image ?? $item->product?->main_image;
-                    $itemImage = $itemThumb ? (str_starts_with($itemThumb, 'http') ? $itemThumb : asset('storage/' . $itemThumb)) : null;
+                    $itemImage = $itemThumb ? (str_starts_with($itemThumb, 'http') ? $itemThumb : \App\Support\Media::url($itemThumb)) : null;
                     $itemName   = $item->product->name ?? 'Product';
                     $productUrl = ($item->product && $item->product->slug) ? route('product.show', $item->product->slug) : null;
                 @endphp

@@ -169,7 +169,7 @@
                                             <td>
                                                 <div class="d-flex align-items-center gap-2">
                                                     @if($prod->main_image)
-                                                        <img src="{{ asset('storage/' . $prod->main_image) }}" class="rounded border" style="width: 38px; height: 38px; object-fit: cover;">
+                                                        <img src="{{ \App\Support\Media::url($prod->main_image) }}" class="rounded border" style="width: 38px; height: 38px; object-fit: cover;">
                                                     @else
                                                         <div class="rounded bg-light border d-flex align-items-center justify-content-center text-muted" style="width: 38px; height: 38px;">
                                                             <i class="bi bi-image"></i>

@@ -19,7 +19,7 @@
                     @method('PATCH')
                     <div class="mb-3 position-relative d-inline-block">
                         @if($admin->avatar)
-                            <img src="{{ asset('storage/' . $admin->avatar) }}" alt="{{ $admin->name }}" 
+                            <img src="{{ \App\Support\Media::url($admin->avatar) }}" alt="{{ $admin->name }}" 
                                  class="rounded-circle shadow-sm border border-4 border-white" style="width: 120px; height: 120px; object-fit: cover;">
                         @else
                             <div class="rounded-circle shadow-sm border border-4 border-white d-flex align-items-center justify-content-center text-white fw-bold mx-auto" 

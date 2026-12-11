@@ -181,7 +181,7 @@ class RiderController extends BaseApiController
                         'quantity'        => (int) $item->quantity,
                         'selected_option' => $item->selected_option,
                         'sku'             => $item->product?->sku ?? 'N/A',
-                        'image_url'       => $img ? asset('storage/' . $img) : null,
+                        'image_url'       => $img ? \App\Support\Media::url($img) : null,
                     ];
                 })->values(),
             ];
@@ -328,7 +328,7 @@ class RiderController extends BaseApiController
                     'quantity'        => (int) $item->quantity,
                     'selected_option' => $item->selected_option,
                     'sku'             => $item->product?->sku ?? 'N/A',
-                    'image_url'       => $img ? asset('storage/' . $img) : null,
+                    'image_url'       => $img ? \App\Support\Media::url($img) : null,
                 ];
             })->values(),
         ], 'Order details loaded.');
@@ -675,7 +675,7 @@ class RiderController extends BaseApiController
             'order_number'     => $order->order_number,
             'sub_order_number' => $fulfillment?->sub_order_number ?? $order->order_number,
             'status'           => 'delivered',
-            'photo_url'        => asset('storage/' . $photoPath),
+            'photo_url'        => \App\Support\Media::url($photoPath),
             'drop_label'       => $dropLabel,
         ], "Contactless delivery completed! Photo proof saved.");
     }

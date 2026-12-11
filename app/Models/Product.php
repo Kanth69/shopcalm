@@ -100,7 +100,35 @@ class Product extends Model
             \Illuminate\Support\Facades\Cache::forget('search_product_words');
         });
 
-        static::deleted(function () {
+        static::deleted(function ($product) {
+            $disk = \App\Support\Media::disk();
+            try {
+                foreach ($product->galleryImages()->get() as $galleryImg) {
+                    if (!empty($galleryImg->image) && !str_starts_with($galleryImg->image, 'http')) {
+                        \Illuminate\Support\Facades\Storage::disk($disk)->delete($galleryImg->image);
+                    }
+                    $galleryImg->delete();
+                }
+
+                $optImgs = is_array($product->option_images)
+                    ? $product->option_images
+                    : (is_string($product->option_images) ? json_decode($product->option_images, true) : []);
+                if (is_array($optImgs)) {
+                    foreach ($optImgs as $optPath) {
+                        if (!empty($optPath) && !str_starts_with((string) $optPath, 'http')) {
+                            \Illuminate\Support\Facades\Storage::disk($disk)->delete((string) $optPath);
+                        }
+                    }
+                }
+
+                $hasOrders = $product->orderItems()->exists();
+                if (($product->isForceDeleting() || !$hasOrders) && !empty($product->main_image) && !str_starts_with($product->main_image, 'http')) {
+                    \Illuminate\Support\Facades\Storage::disk($disk)->delete($product->main_image);
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Product media cleanup failed: ' . $e->getMessage());
+            }
+
             \App\Http\Controllers\Api\V1\HomeController::clearCache();
             \Illuminate\Support\Facades\Cache::forget('featured_products');
             \Illuminate\Support\Facades\Cache::forget('trending_products');

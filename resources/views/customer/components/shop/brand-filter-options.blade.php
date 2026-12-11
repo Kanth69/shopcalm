@@ -9,7 +9,7 @@
                     <input class="form-check-input filter-check m-0 flex-shrink-0" type="checkbox" name="brand[]" value="{{ $brand->id }}" id="brand_{{ $prefix }}_{{ $brand->id }}" {{ in_array($brand->id, (array)request('brand', [])) ? 'checked' : '' }}>
                     <label class="form-check-label small text-dark fw-medium text-truncate cursor-pointer d-flex align-items-center gap-1.5" for="brand_{{ $prefix }}_{{ $brand->id }}" style="font-size: 0.82rem;">
                         @if(!empty($brand->logo))
-                            <img src="{{ asset('storage/' . $brand->logo) }}" alt="{{ $brand->name }}" class="rounded flex-shrink-0" style="width: 16px; height: 16px; object-fit: contain;">
+                            <img src="{{ \App\Support\Media::url($brand->logo) }}" alt="{{ $brand->name }}" class="rounded flex-shrink-0" style="width: 16px; height: 16px; object-fit: contain;">
                         @endif
                         <span class="text-truncate">{{ $brand->name }}</span>
                     </label>

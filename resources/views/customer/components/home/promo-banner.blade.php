@@ -11,7 +11,7 @@
                     <div class="position-absolute top-0 start-0 w-100 h-100 bg-white opacity-10" style="backdrop-filter: blur(8px);"></div>
 
                     @if($offer->banner_image)
-                        <img src="{{ asset('storage/' . $offer->banner_image) }}" class="position-absolute top-0 end-0 h-100 object-fit-cover promo-img" style="width: 50%; mix-blend-mode: overlay; opacity: 0.7;" alt="{{ $offer->name }}">
+                        <img src="{{ \App\Support\Media::url($offer->banner_image) }}" class="position-absolute top-0 end-0 h-100 object-fit-cover promo-img" style="width: 50%; mix-blend-mode: overlay; opacity: 0.7;" alt="{{ $offer->name }}">
                     @endif
 
                     <div class="card-body p-4 p-md-5 position-relative z-1 d-flex flex-column justify-content-center h-100 text-white">

@@ -107,7 +107,7 @@
                     <tr>
                         <td class="ps-3">
                             <div class="d-flex align-items-center">
-                                <img src="{{ asset('storage/' . $product->main_image) }}" class="rounded me-2 border shadow-sm" style="width: 42px; height: 42px; object-fit: cover;">
+                                <img src="{{ \App\Support\Media::url($product->main_image) }}" class="rounded me-2 border shadow-sm" style="width: 42px; height: 42px; object-fit: cover;">
                                 <div>
                                     <a href="{{ route('admin.stock.show', $product) }}" class="fw-bold text-dark text-decoration-none hover-primary">{{ Str::limit($product->name, 35) }}</a>
                                     <div class="small text-muted">{{ $product->category->name }}</div>

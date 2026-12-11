@@ -54,7 +54,7 @@
                             <div class="rounded-circle d-flex align-items-center justify-content-center mb-1.5 transition-all overflow-hidden category-avatar-box" 
                                  style="@if(!$hasImage) background: {{ $color['bg'] }}; color: {{ $color['text'] }}; @endif">
                                 @if($hasImage)
-                                    <img src="{{ asset('storage/' . $category->image) }}" alt="{{ $category->name }}" class="w-100 h-100 object-fit-cover" draggable="false">
+                                    <img src="{{ \App\Support\Media::url($category->image) }}" alt="{{ $category->name }}" class="w-100 h-100 object-fit-cover" draggable="false">
                                 @else
                                     <i class="bi {{ $catIcon }} category-avatar-icon text-white user-select-none"></i>
                                 @endif
@@ -85,7 +85,7 @@
                             <div class="rounded-circle d-flex align-items-center justify-content-center mb-1.5 transition-all overflow-hidden category-avatar-box" 
                                  style="@if(!$hasImage) background: {{ $color['bg'] }}; color: {{ $color['text'] }}; @endif">
                                 @if($hasImage)
-                                    <img src="{{ asset('storage/' . $category->image) }}" alt="{{ $category->name }}" class="w-100 h-100 object-fit-cover" draggable="false">
+                                    <img src="{{ \App\Support\Media::url($category->image) }}" alt="{{ $category->name }}" class="w-100 h-100 object-fit-cover" draggable="false">
                                 @else
                                     <i class="bi {{ $catIcon }} category-avatar-icon text-white user-select-none"></i>
                                 @endif

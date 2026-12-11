@@ -84,7 +84,7 @@
                         <td class="ps-4">
                             <div class="d-flex align-items-center gap-3 py-1">
                                 @if($offer->banner_image)
-                                    <img src="{{ asset('storage/' . $offer->banner_image) }}" class="rounded-3 border shadow-xs flex-shrink-0" style="width: 64px; height: 42px; object-fit: cover;">
+                                    <img src="{{ \App\Support\Media::url($offer->banner_image) }}" class="rounded-3 border shadow-xs flex-shrink-0" style="width: 64px; height: 42px; object-fit: cover;">
                                 @else
                                     <div class="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-xs flex-shrink-0" 
                                          style="width: 64px; height: 42px; background-color: {{ $offer->theme_color ?? '#6366f1' }}; font-size: 0.9rem;">

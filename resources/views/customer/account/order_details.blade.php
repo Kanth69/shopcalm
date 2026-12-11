@@ -957,7 +957,7 @@
                             @php $orderThumb = $item->display_image ?? $product?->main_image; @endphp
                             @if($orderThumb)
                                 <a href="{{ route('product.show', $product->slug) }}">
-                                    <img src="{{ str_starts_with($orderThumb, 'http') ? $orderThumb : asset('storage/' . $orderThumb) }}"
+                                    <img src="{{ str_starts_with($orderThumb, 'http') ? $orderThumb : \App\Support\Media::url($orderThumb) }}"
                                          alt="{{ $item->product_name }}"
                                          class="rounded-3 border p-1 bg-white shadow-2xs"
                                          width="64" height="64" style="object-fit: contain;">
@@ -1050,7 +1050,7 @@
                             @php $orderThumb = $item->display_image ?? $product?->main_image; @endphp
                             @if($orderThumb)
                                 <a href="{{ route('product.show', $product->slug) }}">
-                                    <img src="{{ str_starts_with($orderThumb, 'http') ? $orderThumb : asset('storage/' . $orderThumb) }}"
+                                    <img src="{{ str_starts_with($orderThumb, 'http') ? $orderThumb : \App\Support\Media::url($orderThumb) }}"
                                          alt="{{ $item->product_name }}"
                                          class="rounded-3 border p-1 bg-white shadow-2xs"
                                          width="64" height="64" style="width: 64px; height: 64px; object-fit: contain; flex-shrink: 0;">
@@ -1313,7 +1313,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body p-3 text-center">
-                <img src="{{ asset('storage/' . $podPhoto) }}" alt="Delivery Proof" class="img-fluid rounded-3 shadow-sm border" style="max-height: 420px; width: auto; object-fit: contain;">
+                <img src="{{ \App\Support\Media::url($podPhoto) }}" alt="Delivery Proof" class="img-fluid rounded-3 shadow-sm border" style="max-height: 420px; width: auto; object-fit: contain;">
                 <div class="mt-2 text-muted small">
                     <i class="bi bi-geo-alt-fill text-danger me-1"></i> {{ $dropLabel ?? 'Contactless Drop' }} &bull; Watermarked at Delivery
                 </div>

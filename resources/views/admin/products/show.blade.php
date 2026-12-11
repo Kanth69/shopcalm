@@ -221,7 +221,7 @@
         <div class="card border-0 shadow-sm rounded-4 overflow-hidden mb-4">
             <div class="card-body p-0 bg-light text-center position-relative">
                 @if($product->main_image)
-                    <img id="mainProductView" src="{{ asset('storage/' . $product->main_image) }}" alt="{{ $product->name }}" class="img-fluid" style="width: 100%; height: 360px; object-fit: contain; background: #fafafa;">
+                    <img id="mainProductView" src="{{ \App\Support\Media::url($product->main_image) }}" alt="{{ $product->name }}" class="img-fluid" style="width: 100%; height: 360px; object-fit: contain; background: #fafafa;">
                 @else
                     <div class="d-flex flex-column align-items-center justify-content-center text-muted" style="height: 360px;">
                         <i class="bi bi-image fs-1 mb-2"></i>
@@ -255,10 +255,10 @@
                     <div class="small fw-bold text-secondary text-uppercase mb-2" style="font-size: 0.72rem; letter-spacing: 0.5px;">Gallery Images</div>
                     <div class="d-flex gap-2 flex-wrap">
                         @if($product->main_image)
-                            <img src="{{ asset('storage/' . $product->main_image) }}" class="rounded border p-1" style="width: 54px; height: 54px; object-fit: cover; cursor: pointer;" onclick="document.getElementById('mainProductView').src = this.src">
+                            <img src="{{ \App\Support\Media::url($product->main_image) }}" class="rounded border p-1" style="width: 54px; height: 54px; object-fit: cover; cursor: pointer;" onclick="document.getElementById('mainProductView').src = this.src">
                         @endif
                         @foreach($product->galleryImages as $image)
-                            <img src="{{ asset('storage/' . $image->image) }}" class="rounded border p-1" style="width: 54px; height: 54px; object-fit: cover; cursor: pointer;" onclick="document.getElementById('mainProductView').src = this.src">
+                            <img src="{{ \App\Support\Media::url($image->image) }}" class="rounded border p-1" style="width: 54px; height: 54px; object-fit: cover; cursor: pointer;" onclick="document.getElementById('mainProductView').src = this.src">
                         @endforeach
                     </div>
                 </div>

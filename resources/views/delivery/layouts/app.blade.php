@@ -10,7 +10,7 @@
         $delFavicon = \App\Models\Setting::get('favicon');
         $hasDelFav = $delFavicon && file_exists(storage_path('app/public/' . $delFavicon));
         $delFavUrl = $hasDelFav
-            ? asset('storage/' . $delFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $delFavicon)) ?: time())
+            ? \App\Support\Media::url($delFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $delFavicon)) ?: time())
             : asset('favicon.png') . '?v=' . (@filemtime(public_path('favicon.png')) ?: '2');
     @endphp
     <link rel="icon" type="image/png" href="{{ $delFavUrl }}">

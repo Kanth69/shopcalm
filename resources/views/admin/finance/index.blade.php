@@ -425,7 +425,7 @@
                             <td class="ps-2">
                                 <div class="d-flex align-items-center gap-2">
                                     @if($tp['image'])
-                                        <img src="{{ asset('storage/' . $tp['image']) }}" class="rounded border flex-shrink-0" style="width: 32px; height: 32px; object-fit: cover;">
+                                        <img src="{{ \App\Support\Media::url($tp['image']) }}" class="rounded border flex-shrink-0" style="width: 32px; height: 32px; object-fit: cover;">
                                     @else
                                         <div class="rounded bg-light border d-flex align-items-center justify-content-center text-muted flex-shrink-0" style="width: 32px; height: 32px; font-size: 0.75rem;">
                                             <i class="bi bi-box"></i>

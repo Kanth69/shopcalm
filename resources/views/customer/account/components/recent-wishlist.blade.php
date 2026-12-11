@@ -21,7 +21,7 @@
                          style="background: #f8fafc; border: 1px solid #f1f5f9; transition: all 0.2s;">
                         <a href="{{ route('product.show', $prod->slug) }}" class="flex-shrink-0">
                             @if($prod->main_image)
-                                <img src="{{ asset('storage/' . $prod->main_image) }}" alt="{{ $prod->name }}" 
+                                <img src="{{ \App\Support\Media::url($prod->main_image) }}" alt="{{ $prod->name }}" 
                                      class="rounded-3" style="width: 46px; height: 46px; object-fit: contain; background: #ffffff; border: 1px solid #e2e8f0;">
                             @else
                                 <div class="rounded-3 d-flex align-items-center justify-content-center bg-white" 
@@ -50,7 +50,7 @@
         @else
             <div class="p-3 text-center">
                 @include('customer.account.components.empty-state', [
-                    'sticker'     => asset('images/stickers/shopcalm-empty-wishlist.webp'),
+                    'sticker'     => \App\Support\Media::stickerUrl('shopcalm-empty-wishlist.webp'),
                     'icon'        => 'bi-heart',
                     'title'       => 'Hard to impress, huh?',
                     'message'     => 'Not even one item made the list — tap the heart on something you like.',

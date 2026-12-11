@@ -26,7 +26,7 @@
         
         <a href="{{ route('product.show', $product->slug) }}" class="d-flex align-items-center justify-content-center w-100 h-100 text-decoration-none">
             @if($product->main_image)
-                <img loading="lazy" decoding="async" src="{{ asset('storage/' . $product->main_image) }}" 
+                <img loading="lazy" decoding="async" src="{{ \App\Support\Media::url($product->main_image) }}" 
                      class="card-img-top product-img-contain" alt="{{ $product->name }}" 
                      style="width: 100%; height: 100%; object-fit: contain; object-position: center; transition: transform 0.3s ease;">
             @else

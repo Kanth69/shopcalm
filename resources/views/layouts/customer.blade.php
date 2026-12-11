@@ -15,7 +15,7 @@
         $storeFavicon = \App\Models\Setting::get('favicon');
         $hasStorageFavicon = $storeFavicon && file_exists(storage_path('app/public/' . $storeFavicon));
         $storeFaviconUrl = $hasStorageFavicon
-            ? asset('storage/' . $storeFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $storeFavicon)) ?: time())
+            ? \App\Support\Media::url($storeFavicon) . '?v=' . (@filemtime(storage_path('app/public/' . $storeFavicon)) ?: time())
             : asset('favicon.png') . '?v=' . (@filemtime(public_path('favicon.png')) ?: '2');
     @endphp
     <link rel="icon" type="image/png" href="{{ $storeFaviconUrl }}">
@@ -43,6 +43,10 @@
         "description": "{{ addslashes(\App\Models\Setting::get('tagline', 'Shop More. Worry Less.')) }}"
     }
     </script>
+
+    <!-- CDN Preconnect -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
 
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -78,7 +82,7 @@
             <button type="button" class="shopcalm-sticker-close" aria-label="Close welcome message" onclick="this.parentElement.classList.add('is-hiding'); setTimeout(() => this.parentElement.remove(), 300);">
                 <i class="bi bi-x-lg"></i>
             </button>
-            <img src="{{ asset('images/stickers/shopcalm-welcome-hug.webp') }}" alt="Welcome back" class="shopcalm-sticker-img" loading="eager">
+            <img src="{{ \App\Support\Media::stickerUrl('shopcalm-welcome-hug.webp') }}" alt="Welcome back" class="shopcalm-sticker-img" loading="eager">
             <div class="shopcalm-sticker-copy">
                 <div class="shopcalm-sticker-title">Welcome back, {{ $firstName }}!</div>
                 <div class="shopcalm-sticker-sub">Good to see you. Happy shopping!</div>

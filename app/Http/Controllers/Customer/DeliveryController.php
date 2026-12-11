@@ -26,6 +26,18 @@ class DeliveryController extends Controller
 
         $result = $this->deliveryService->checkServiceability($pincode);
 
+        $customer = auth('customer')->user() ?? auth()->user();
+        if ($customer) {
+            $codEligibility = app(\App\Services\CheckoutService::class)->evaluateCodEligibility($customer, $result);
+            $result['is_cod_allowed'] = $codEligibility['is_cod_allowed'];
+            $result['cod_block_code'] = $codEligibility['cod_block_code'];
+            $result['cod_block_message'] = $codEligibility['cod_block_message'];
+            if (!$codEligibility['is_cod_allowed']) {
+                $result['is_cod_available'] = false;
+                $result['cod_fee'] = 0.00;
+            }
+        }
+
         if ($result['is_serviceable'] && $saveLocation) {
             $this->deliveryService->setSessionLocation($result);
         }

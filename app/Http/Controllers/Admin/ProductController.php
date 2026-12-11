@@ -520,7 +520,7 @@ class ProductController extends Controller
 
         if ($request->hasFile('main_image')) {
             if ($product->main_image) {
-                Storage::disk('public')->delete($product->main_image);
+                Storage::disk(\App\Support\Media::disk())->delete($product->main_image);
             }
             $validated['main_image'] = $this->imageOptimizer->optimizeAndStore($request->file('main_image'), 'products/main');
         }
@@ -630,7 +630,7 @@ class ProductController extends Controller
         if ($image->product) {
             $this->authorizeProductAccess($image->product);
         }
-        Storage::disk('public')->delete($image->image);
+        Storage::disk(\App\Support\Media::disk())->delete($image->image);
         $image->delete();
 
         return response()->json(['success' => 'Gallery image deleted successfully.']);

@@ -22,7 +22,7 @@
                     @if($brand->logo)
                         <div class="bg-white rounded-3 p-1 me-2 me-sm-3 flex-shrink-0 shadow-xs d-flex align-items-center justify-content-center" 
                              style="width: 36px; height: 36px;">
-                            <img src="{{ asset('storage/' . $brand->logo) }}" alt="{{ $brand->name }}" 
+                            <img src="{{ \App\Support\Media::url($brand->logo) }}" alt="{{ $brand->name }}" 
                                  class="img-fluid object-fit-contain" style="max-height: 28px; max-width: 28px;">
                         </div>
                     @endif
@@ -71,7 +71,7 @@
             </div>
         @empty
             <div class="col-12 text-center py-5 bg-white rounded-4 border p-4">
-                <img src="{{ asset('images/stickers/shopcalm-no-results.webp') }}"
+                <img src="{{ \App\Support\Media::stickerUrl('shopcalm-no-results.webp') }}"
                      alt="No products found"
                      class="mx-auto d-block mb-3"
                      style="width: clamp(140px, 20vw, 185px); max-width: 100%; height: auto; filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.08));">

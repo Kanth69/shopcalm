@@ -95,7 +95,7 @@
                         <!-- Banner Preview Thumbnail -->
                         <td>
                             @if($banner->desktop_image)
-                                <img src="{{ asset('storage/' . $banner->desktop_image) }}" class="rounded-3 border shadow-xs" style="width: 150px; height: 56px; object-fit: cover;">
+                                <img src="{{ \App\Support\Media::url($banner->desktop_image) }}" class="rounded-3 border shadow-xs" style="width: 150px; height: 56px; object-fit: cover;">
                             @else
                                 <div class="rounded-3 d-flex align-items-center justify-content-center text-white small fw-bold px-2 shadow-xs text-center text-truncate" 
                                      style="width: 150px; height: 56px; background: {{ $banner->bg_gradient ?? 'linear-gradient(135deg, #6366f1 0%, #0f172a 100%)' }}; font-size: 0.72rem;">

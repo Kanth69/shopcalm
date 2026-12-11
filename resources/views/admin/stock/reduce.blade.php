@@ -21,7 +21,7 @@
 
                     <div class="mb-4 text-center">
                         @if($product->main_image)
-                            <img src="{{ asset('storage/' . $product->main_image) }}" alt="{{ $product->name }}" class="img-thumbnail rounded-3 mb-3" style="max-height: 120px; object-fit: contain;">
+                            <img src="{{ \App\Support\Media::url($product->main_image) }}" alt="{{ $product->name }}" class="img-thumbnail rounded-3 mb-3" style="max-height: 120px; object-fit: contain;">
                         @endif
                         <h5 class="fw-bold mb-1">{{ $product->name }}</h5>
                         <p class="text-muted small mb-3">SKU: {{ $product->sku }}</p>

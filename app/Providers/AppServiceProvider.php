@@ -120,9 +120,10 @@ class AppServiceProvider extends ServiceProvider
             $view->with('storeName', \App\Models\Setting::get('store_name', config('app.name', 'ShopCalm')));
         });
 
-        static $customerViewShared = null;
+        View::composer(['customer.*', 'layouts.customer'], function ($view) {
+            $request = request();
+            $customerViewShared = $request->attributes->get('customer_view_shared');
 
-        View::composer(['customer.*', 'layouts.customer'], function ($view) use (&$customerViewShared) {
             if ($customerViewShared === null) {
                 $cartService = app(CartService::class);
                 $cart = $cartService->getCart();
@@ -138,8 +139,11 @@ class AppServiceProvider extends ServiceProvider
                 }
 
                 $wishlistedProductIds = [];
-                if (Auth::check() && Auth::user()->wishlist) {
-                    $wishlistedProductIds = Auth::user()->wishlist->items->pluck('product_id')->toArray();
+                $customer = Auth::guard('customer')->user() ?? Auth::user();
+                if ($customer) {
+                    $wishlistedProductIds = \App\Models\WishlistItem::whereHas('wishlist', function ($q) use ($customer) {
+                        $q->where('user_id', $customer->id);
+                    })->pluck('product_id')->toArray();
                 }
 
                 $menuCategories = \Illuminate\Support\Facades\Cache::remember('menu_categories', 3600, function() {
@@ -158,6 +162,8 @@ class AppServiceProvider extends ServiceProvider
                     'menuCategories'       => $menuCategories,
                     'menuBrands'           => $menuBrands,
                 ];
+
+                $request->attributes->set('customer_view_shared', $customerViewShared);
             }
 
             $view->with($customerViewShared);

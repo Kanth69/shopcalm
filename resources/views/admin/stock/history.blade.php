@@ -69,7 +69,7 @@
                                     @if($movement->product)
                                         <div class="d-flex align-items-center">
                                             @if($movement->product->main_image)
-                                                <img src="{{ asset('storage/' . $movement->product->main_image) }}" class="rounded me-2" style="width: 40px; height: 40px; object-fit: cover;">
+                                                <img src="{{ \App\Support\Media::url($movement->product->main_image) }}" class="rounded me-2" style="width: 40px; height: 40px; object-fit: cover;">
                                             @else
                                                 <div class="bg-light rounded d-flex align-items-center justify-content-center me-2 text-muted" style="width: 40px; height: 40px;">
                                                     <i class="bi bi-box"></i>

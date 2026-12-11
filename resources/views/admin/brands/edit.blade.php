@@ -92,7 +92,7 @@
                                 @enderror
 
                                 <div class="mt-3 text-center p-3 bg-light rounded-3 border">
-                                    <img id="logoPreview" src="{{ $brand->logo ? asset('storage/' . $brand->logo) : '#' }}" alt="Preview" class="img-fluid {{ $brand->logo ? '' : 'd-none' }}" style="max-height: 100px; object-fit: contain;">
+                                    <img id="logoPreview" src="{{ $brand->logo ? \App\Support\Media::url($brand->logo) : '#' }}" alt="Preview" class="img-fluid {{ $brand->logo ? '' : 'd-none' }}" style="max-height: 100px; object-fit: contain;">
                                     <div id="placeholderPreview" class="text-muted small {{ $brand->logo ? 'd-none' : '' }}">
                                         <i class="bi bi-image fs-3 d-block mb-1"></i>
                                         <span>No Logo Uploaded</span>

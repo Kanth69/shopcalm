@@ -185,7 +185,7 @@
                                     <a href="{{ route('product.show', $item->product->slug) }}" class="flex-shrink-0 position-relative">
                                         @php $cartThumb = $item->display_image ?? $item->product->main_image; @endphp
                                         @if($cartThumb)
-                                            <img loading="lazy" decoding="async" src="{{ asset('storage/' . $cartThumb) }}" 
+                                            <img loading="lazy" decoding="async" src="{{ \App\Support\Media::url($cartThumb) }}" 
                                                  alt="{{ $item->product->name ?? 'Cart item' }}"
                                                  class="rounded-3 border p-1 bg-white shadow-2xs cart-thumb" 
                                                  width="78" height="78" style="object-fit: contain;">
@@ -385,7 +385,7 @@
         <div class="card border-0 shadow-xs rounded-4 py-5 text-center my-3" style="background: #ffffff; border: 1px solid #e2e8f0 !important;">
             <div class="card-body py-5 px-3">
                 <div class="mb-3">
-                    <img src="{{ asset('images/stickers/shopcalm-empty-cart.webp') }}"
+                    <img src="{{ \App\Support\Media::stickerUrl('shopcalm-empty-cart.webp') }}"
                          alt="Empty shopping bag"
                          class="shopcalm-empty-cart-sticker"
                          style="width: 175px; max-width: 100%; height: auto; filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.08)); animation: shopcalmEmptyFloat 3s ease-in-out infinite;">

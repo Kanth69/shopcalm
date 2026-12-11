@@ -2,8 +2,8 @@
 
 namespace App\Observers;
 
+use App\Jobs\SendOrderLifecycleNotificationJob;
 use App\Models\Order;
-use App\Services\MarketingAutomationService;
 use Illuminate\Support\Facades\Log;
 
 class OrderObserver
@@ -14,9 +14,9 @@ class OrderObserver
     public function created(Order $order): void
     {
         try {
-            app(MarketingAutomationService::class)->triggerOrderEvent($order, 'placed');
+            SendOrderLifecycleNotificationJob::dispatch((int) $order->id, 'placed')->afterCommit();
         } catch (\Throwable $e) {
-            Log::error("[OrderObserver] Failed on order created notification: " . $e->getMessage());
+            Log::error("[OrderObserver] Failed to queue order created notification: " . $e->getMessage());
         }
     }
 
@@ -27,11 +27,11 @@ class OrderObserver
     {
         try {
             if ($order->isDirty('status')) {
-                $newStatus = $order->status;
-                app(MarketingAutomationService::class)->triggerOrderEvent($order, $newStatus);
+                $newStatus = (string) $order->status;
+                SendOrderLifecycleNotificationJob::dispatch((int) $order->id, $newStatus)->afterCommit();
             }
         } catch (\Throwable $e) {
-            Log::error("[OrderObserver] Failed on order updated notification: " . $e->getMessage());
+            Log::error("[OrderObserver] Failed to queue order updated notification: " . $e->getMessage());
         }
     }
 }

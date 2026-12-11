@@ -292,13 +292,13 @@ class SellerAuthController extends Controller
         ];
 
         if ($request->hasFile('gst_certificate_file')) {
-            $updateData['gst_certificate_file'] = $request->file('gst_certificate_file')->store('seller_docs/gst', 'public');
+            $updateData['gst_certificate_file'] = $request->file('gst_certificate_file')->store('seller_docs/gst', \App\Support\Media::disk());
         }
         if ($request->hasFile('pan_card_file')) {
-            $updateData['pan_card_file'] = $request->file('pan_card_file')->store('seller_docs/pan', 'public');
+            $updateData['pan_card_file'] = $request->file('pan_card_file')->store('seller_docs/pan', \App\Support\Media::disk());
         }
         if ($request->hasFile('bank_cheque_file')) {
-            $updateData['bank_cheque_file'] = $request->file('bank_cheque_file')->store('seller_docs/bank', 'public');
+            $updateData['bank_cheque_file'] = $request->file('bank_cheque_file')->store('seller_docs/bank', \App\Support\Media::disk());
         }
 
         $profile->update($updateData);

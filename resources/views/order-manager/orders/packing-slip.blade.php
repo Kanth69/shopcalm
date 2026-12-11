@@ -115,7 +115,7 @@
                             @php $packThumb = $item->display_image ?? $item->product?->main_image; @endphp
                             <div class="d-flex align-items-center gap-2">
                                 @if($packThumb)
-                                    <img src="{{ asset('storage/' . $packThumb) }}" alt="" style="width: 38px; height: 38px; object-fit: contain; border-radius: 4px; border: 1px solid #e2e8f0; flex-shrink: 0; background: #fff;">
+                                    <img src="{{ \App\Support\Media::url($packThumb) }}" alt="" style="width: 38px; height: 38px; object-fit: contain; border-radius: 4px; border: 1px solid #e2e8f0; flex-shrink: 0; background: #fff;">
                                 @endif
                                 <div>
                                     <div class="fw-bold text-dark small">{{ $item->product_name }}</div>

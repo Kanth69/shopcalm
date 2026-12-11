@@ -156,7 +156,7 @@
                     <div class="p-3 bg-white rounded-3 border shadow-xs d-flex align-items-center justify-content-between gap-3 h-100">
                         <div class="d-flex align-items-center gap-2.5 overflow-hidden">
                             @if($p->main_image)
-                                <img src="{{ asset('storage/' . $p->main_image) }}" class="rounded-2 border flex-shrink-0" style="width: 44px; height: 44px; object-fit: cover;">
+                                <img src="{{ \App\Support\Media::url($p->main_image) }}" class="rounded-2 border flex-shrink-0" style="width: 44px; height: 44px; object-fit: cover;">
                             @else
                                 <div class="rounded-2 bg-light d-flex align-items-center justify-content-center text-muted border flex-shrink-0" style="width: 44px; height: 44px;">
                                     <i class="bi bi-box-seam fs-5"></i>

@@ -23,7 +23,7 @@
                                 $hasBrandLogo = !empty($brand->logo) && file_exists(public_path('storage/' . $brand->logo));
                             @endphp
                             @if($hasBrandLogo)
-                                <img src="{{ asset('storage/' . $brand->logo) }}" alt="{{ $brand->name }}" class="img-fluid brand-logo-home" style="max-height: 48px; max-width: 88%; width: auto; object-fit: contain; transition: transform 0.2s ease;">
+                                <img src="{{ \App\Support\Media::url($brand->logo) }}" alt="{{ $brand->name }}" class="img-fluid brand-logo-home" style="max-height: 48px; max-width: 88%; width: auto; object-fit: contain; transition: transform 0.2s ease;">
                             @else
                                 <div class="d-flex align-items-center justify-content-center gap-1.5 px-1 w-100 overflow-hidden">
                                     <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0 fw-bold text-white" style="width: 26px; height: 26px; font-size: 0.72rem; background: linear-gradient(135deg, #4f46e5, #0ea5e9);">

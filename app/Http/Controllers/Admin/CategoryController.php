@@ -106,7 +106,7 @@ class CategoryController extends Controller
         if ($request->hasFile('image')) {
             // Delete old image
             if ($category->image) {
-                Storage::disk('public')->delete($category->image);
+                Storage::disk(\App\Support\Media::disk())->delete($category->image);
             }
 
             $imagePath = $this->imageOptimizer->optimizeAndStore($request->file('image'), 'categories', 600);
@@ -125,7 +125,7 @@ class CategoryController extends Controller
     {
         $this->checkSuperAdmin();
         if ($category->image) {
-            Storage::disk('public')->delete($category->image);
+            Storage::disk(\App\Support\Media::disk())->delete($category->image);
         }
 
         $category->delete();

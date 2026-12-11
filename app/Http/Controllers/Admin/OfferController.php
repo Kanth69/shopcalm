@@ -175,7 +175,7 @@ class OfferController extends Controller
             $imagePath = $offer->banner_image;
             if ($request->hasFile('banner_image')) {
                 if ($offer->banner_image) {
-                    Storage::disk('public')->delete($offer->banner_image);
+                    Storage::disk(\App\Support\Media::disk())->delete($offer->banner_image);
                 }
                 $imagePath = $this->imageOptimizer->optimizeAndStore($request->file('banner_image'), 'offers', 1920);
             }
@@ -183,7 +183,7 @@ class OfferController extends Controller
             $mobileImagePath = $offer->mobile_banner_image;
             if ($request->hasFile('mobile_banner_image')) {
                 if ($offer->mobile_banner_image) {
-                    Storage::disk('public')->delete($offer->mobile_banner_image);
+                    Storage::disk(\App\Support\Media::disk())->delete($offer->mobile_banner_image);
                 }
                 $mobileImagePath = $this->imageOptimizer->optimizeAndStore($request->file('mobile_banner_image'), 'offers/mobile', 1200);
             }

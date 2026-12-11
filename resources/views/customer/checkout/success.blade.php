@@ -16,7 +16,7 @@
                 {{-- Celebration Top Header Strip --}}
                 <div class="p-4 p-md-5 position-relative" style="background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #ffffff 100%); border-bottom: 1px solid #d1fae5;">
                     <div class="mb-3">
-                        <img src="{{ asset('images/stickers/shopcalm-order-confirmed.webp') }}"
+                        <img src="{{ \App\Support\Media::stickerUrl('shopcalm-order-confirmed.webp') }}"
                              alt="Order Confirmed"
                              class="mx-auto d-block"
                              style="width: clamp(145px, 22vw, 195px); max-width: 100%; height: auto; filter: drop-shadow(0 10px 20px rgba(15, 23, 42, 0.12));">

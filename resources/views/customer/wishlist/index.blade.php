@@ -35,7 +35,7 @@
                     {{-- Image + Info --}}
                     <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
                         <a href="{{ route('product.show', $item->product->slug) }}" class="flex-shrink-0">
-                            <img src="{{ asset('storage/' . $item->product->main_image) }}"
+                            <img src="{{ \App\Support\Media::url($item->product->main_image) }}"
                                  alt="{{ $item->product->name }}"
                                  class="rounded-3 border p-1 bg-white shadow-2xs"
                                  style="width: 76px; height: 76px; object-fit: contain;">
@@ -107,7 +107,7 @@
                     {{-- Top Section: Image + Info --}}
                     <div class="d-flex align-items-start gap-3 mb-3">
                         <a href="{{ route('product.show', $item->product->slug) }}" class="flex-shrink-0">
-                            <img src="{{ asset('storage/' . $item->product->main_image) }}"
+                            <img src="{{ \App\Support\Media::url($item->product->main_image) }}"
                                  alt="{{ $item->product->name }}"
                                  class="rounded-3 border p-1 bg-white shadow-2xs"
                                  style="width: 70px; height: 70px; object-fit: contain;">
@@ -182,7 +182,7 @@
 
 @else
     @include('customer.account.components.empty-state', [
-        'sticker'     => asset('images/stickers/shopcalm-empty-wishlist.webp'),
+        'sticker'     => \App\Support\Media::stickerUrl('shopcalm-empty-wishlist.webp'),
         'icon'        => 'bi-heart',
         'title'       => 'Hard to impress, huh?',
         'message'     => 'Not even one item made the list — tap the heart on something you like.',

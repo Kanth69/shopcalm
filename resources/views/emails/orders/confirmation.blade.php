@@ -85,7 +85,7 @@
                                             <tr>
                                                 @if($emailThumb)
                                                 <td style="padding-right: 10px; vertical-align: middle;">
-                                                    <img src="{{ asset('storage/' . $emailThumb) }}" width="42" height="42" style="border-radius: 6px; border: 1px solid #e2e8f0; object-fit: contain; display: block;" alt="{{ $item->product_name }}">
+                                                    <img src="{{ \App\Support\Media::url($emailThumb) }}" width="42" height="42" style="border-radius: 6px; border: 1px solid #e2e8f0; object-fit: contain; display: block;" alt="{{ $item->product_name }}">
                                                 </td>
                                                 @endif
                                                 <td style="vertical-align: middle;">

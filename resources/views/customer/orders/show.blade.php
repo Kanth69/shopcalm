@@ -46,7 +46,7 @@
                             @foreach($order->items as $item)
                             @php
                                 $thumb = $item->display_image ?? $item->product?->main_image;
-                                $itemImg = $thumb ? (str_starts_with($thumb, 'http') ? $thumb : asset('storage/' . $thumb)) : null;
+                                $itemImg = $thumb ? (str_starts_with($thumb, 'http') ? $thumb : \App\Support\Media::url($thumb)) : null;
                             @endphp
                             <tr>
                                 <td>

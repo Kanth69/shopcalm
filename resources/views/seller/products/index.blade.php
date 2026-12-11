@@ -91,7 +91,7 @@
                                 <tr>
                                     <td>
                                         @if($prod->main_image)
-                                            <img src="{{ asset('storage/' . $prod->main_image) }}" class="rounded border" style="width: 44px; height: 44px; object-fit: cover;">
+                                            <img src="{{ \App\Support\Media::url($prod->main_image) }}" class="rounded border" style="width: 44px; height: 44px; object-fit: cover;">
                                         @else
                                             <div class="rounded bg-light border d-flex align-items-center justify-content-center text-muted" style="width: 44px; height: 44px;">
                                                 <i class="bi bi-image"></i>

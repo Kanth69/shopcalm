@@ -11,7 +11,7 @@
             <!-- Offer Header -->
             <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden position-relative" style="background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);">
                 @if($offer->banner_image)
-                    <img src="{{ asset('storage/' . $offer->banner_image) }}" class="position-absolute w-100 h-100 object-fit-cover opacity-25" style="mix-blend-mode: overlay;">
+                    <img src="{{ \App\Support\Media::url($offer->banner_image) }}" class="position-absolute w-100 h-100 object-fit-cover opacity-25" style="mix-blend-mode: overlay;">
                 @endif
                 <div class="card-body p-5 position-relative z-1 text-white text-center">
                     <h1 class="display-4 fw-bolder mb-2 text-white">{{ $offer->name }}</h1>

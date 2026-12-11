@@ -103,11 +103,11 @@ class BannerController extends Controller
             }
 
             if ($request->hasFile('desktop_image')) {
-                if ($banner->desktop_image) Storage::disk('public')->delete($banner->desktop_image);
+                if ($banner->desktop_image) Storage::disk(\App\Support\Media::disk())->delete($banner->desktop_image);
                 $data['desktop_image'] = $this->imageOptimizer->optimizeAndStore($request->file('desktop_image'), 'banners/desktop', 1920, 85);
             }
             if ($request->hasFile('mobile_image')) {
-                if ($banner->mobile_image) Storage::disk('public')->delete($banner->mobile_image);
+                if ($banner->mobile_image) Storage::disk(\App\Support\Media::disk())->delete($banner->mobile_image);
                 $data['mobile_image'] = $this->imageOptimizer->optimizeAndStore($request->file('mobile_image'), 'banners/mobile', 800, 82);
             }
 
@@ -121,6 +121,14 @@ class BannerController extends Controller
 
     public function destroy(Request $request, Banner $banner)
     {
+        $disk = \App\Support\Media::disk();
+        if ($banner->desktop_image) {
+            Storage::disk($disk)->delete($banner->desktop_image);
+        }
+        if ($banner->mobile_image) {
+            Storage::disk($disk)->delete($banner->mobile_image);
+        }
+
         $banner->delete();
         Cache::forget('home_banners');
         \App\Http\Controllers\Api\V1\HomeController::clearCache();
