@@ -29,7 +29,6 @@ class MarketingAutomationService
         $normalized = strtolower(trim($status));
         return match ($normalized) {
             'placed', 'created', 'pending'         => 'order_placed',
-            'confirmed'                            => 'order_placed',
             'shipped', 'dispatched'                => 'order_shipped',
             'out for delivery', 'out_for_delivery' => 'order_out_for_delivery',
             'delivered'                            => 'order_delivered',
