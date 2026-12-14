@@ -347,11 +347,11 @@ $registerStaffRoutes = function () {
     Route::prefix('seller')->name('seller.')->group(function () {
         // Guest Auth
         Route::get('login', [\App\Http\Controllers\Seller\SellerAuthController::class, 'showLogin'])->name('login');
-        Route::post('login', [\App\Http\Controllers\Seller\SellerAuthController::class, 'login'])->name('login.post');
+        Route::post('login', [\App\Http\Controllers\Seller\SellerAuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
         Route::get('register', [\App\Http\Controllers\Seller\SellerAuthController::class, 'showRegister'])->name('register');
-        Route::post('register', [\App\Http\Controllers\Seller\SellerAuthController::class, 'register'])->name('register.post');
+        Route::post('register', [\App\Http\Controllers\Seller\SellerAuthController::class, 'register'])->middleware('throttle:10,1')->name('register.post');
         Route::get('setup/{token}', [\App\Http\Controllers\Seller\SellerAuthController::class, 'showSetupByToken'])->name('setup');
-        Route::post('setup/{token}', [\App\Http\Controllers\Seller\SellerAuthController::class, 'completeSetupByToken'])->name('setup.post');
+        Route::post('setup/{token}', [\App\Http\Controllers\Seller\SellerAuthController::class, 'completeSetupByToken'])->middleware('throttle:10,1')->name('setup.post');
         Route::post('logout', [\App\Http\Controllers\Seller\SellerAuthController::class, 'logout'])->name('logout');
 
         // Status & Application Verification
