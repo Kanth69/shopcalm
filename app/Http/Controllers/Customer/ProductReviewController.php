@@ -13,7 +13,8 @@ class ProductReviewController extends Controller
 {
     public function store(Request $request, Product $product)
     {
-        $userId = Auth::id();
+        $user = $request->user('sanctum') ?? Auth::guard('customer')->user() ?? Auth::user();
+        $userId = $user?->id;
 
         // Enforce Verified Buyer Requirement: Customer must have purchased and received this product
         $isVerifiedBuyer = Order::where('user_id', $userId)
@@ -74,7 +75,8 @@ class ProductReviewController extends Controller
 
     public function destroy(Request $request, ProductReview $review)
     {
-        if ($review->user_id !== Auth::id()) {
+        $user = $request->user('sanctum') ?? Auth::guard('customer')->user() ?? Auth::user();
+        if (!$user || (int) $review->user_id !== (int) $user->id) {
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => 'Unauthorized action.'], 403);
             }

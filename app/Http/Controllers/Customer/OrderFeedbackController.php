@@ -17,7 +17,8 @@ class OrderFeedbackController extends Controller
      */
     public function store(Request $request, Order $order): JsonResponse|RedirectResponse
     {
-        if ($order->user_id !== Auth::id()) {
+        $user = $request->user('sanctum') ?? Auth::guard('customer')->user() ?? Auth::user();
+        if (!$user || (int) $order->user_id !== (int) $user->id) {
             return response()->json(['success' => false, 'message' => 'Unauthorized.'], 403);
         }
 

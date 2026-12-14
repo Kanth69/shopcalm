@@ -201,4 +201,102 @@ class StaffPortalsTest extends TestCase
 
         $this->assertNotNull(User::find($superAdmin->id));
     }
+
+    /** 12. Regular Admin Cannot Access Super-Admin-Only Modules or Unassigned Sellers */
+    public function test_regular_admin_cannot_access_super_admin_modules_or_unassigned_sellers(): void
+    {
+        $adminA = User::factory()->create([
+            'role_id' => User::ROLE_ADMIN,
+            'status' => 'Active',
+            'email' => 'admin_a@shopcalm.com',
+        ]);
+
+        $adminB = User::factory()->create([
+            'role_id' => User::ROLE_ADMIN,
+            'status' => 'Active',
+            'email' => 'admin_b@shopcalm.com',
+        ]);
+
+        // Super-Admin-only modules must return 403 for ROLE_ADMIN
+        $this->actingAs($adminA, 'admin')->get('https://hub.localhost/admin/roles')->assertStatus(403);
+        $this->actingAs($adminA, 'admin')->get('https://hub.localhost/admin/finance')->assertStatus(403);
+        $this->actingAs($adminA, 'admin')->get('https://hub.localhost/admin/settings')->assertStatus(403);
+        $this->actingAs($adminA, 'admin')->post('https://hub.localhost/admin/sellers/invite', [
+            'email' => 'new@seller.com',
+        ])->assertStatus(403);
+
+        // Seller assigned to Admin B cannot be viewed by Admin A
+        $sellerUser = User::factory()->create([
+            'role_id' => User::ROLE_SELLER,
+            'status' => 'Active',
+            'email' => 'scoped_seller@shopcalm.com',
+        ]);
+
+        $sellerProfile = \App\Models\SellerProfile::create([
+            'user_id' => $sellerUser->id,
+            'assigned_admin_id' => $adminB->id,
+            'legal_business_name' => 'Scoped Legal',
+            'shop_name' => 'Scoped Shop',
+            'slug' => 'scoped-shop-' . uniqid(),
+            'status' => 'approved',
+        ]);
+
+        $this->actingAs($adminA, 'admin')
+            ->get("https://hub.localhost/admin/sellers/{$sellerProfile->id}")
+            ->assertStatus(403);
+    }
+
+    /** 13. Marketing Staff Portal Access & Unauthenticated Redirect */
+    public function test_marketing_staff_can_access_marketing_portal(): void
+    {
+        $this->get('https://hub.localhost/marketing/dashboard')->assertRedirect();
+
+        $marketing = User::factory()->create([
+            'role_id' => User::ROLE_MARKETING,
+            'status' => 'Active',
+            'email' => 'marketing@shopcalm.com',
+        ]);
+
+        $this->actingAs($marketing, 'marketing')
+            ->get('https://hub.localhost/marketing/dashboard')
+            ->assertStatus(200);
+    }
+
+    /** 14. Delivery Partner Cannot Access Another Rider's Assigned Order */
+    public function test_delivery_partner_cannot_access_another_riders_order(): void
+    {
+        $riderA = User::factory()->create([
+            'role_id' => User::ROLE_DELIVERY_PARTNER,
+            'status' => 'Active',
+            'email' => 'rider_a@shopcalm.com',
+        ]);
+        $riderB = User::factory()->create([
+            'role_id' => User::ROLE_DELIVERY_PARTNER,
+            'status' => 'Active',
+            'email' => 'rider_b@shopcalm.com',
+        ]);
+        $customer = User::factory()->create(['status' => 'Active']);
+
+        $order = \App\Models\Order::create([
+            'user_id' => $customer->id,
+            'rider_id' => $riderB->id,
+            'order_number' => 'SC-RDR-1001',
+            'subtotal_amount' => 500,
+            'total_amount' => 500,
+            'status' => 'out for delivery',
+            'payment_method' => 'cod',
+            'payment_status' => 'pending',
+            'shipping_name' => 'Customer',
+            'shipping_phone' => '9876543210',
+            'shipping_address' => '123 Main',
+            'shipping_city' => 'Hyderabad',
+            'shipping_state' => 'Telangana',
+            'shipping_zip' => '500001',
+            'shipping_country' => 'India',
+        ]);
+
+        $this->actingAs($riderA, 'delivery_partner')
+            ->get("https://hub.localhost/delivery/orders/{$order->id}")
+            ->assertStatus(403);
+    }
 }

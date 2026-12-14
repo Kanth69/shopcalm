@@ -544,7 +544,7 @@ class CheckoutController extends Controller
     public function paymentFailed(Order $order)
     {
         $user = Auth::guard('customer')->user() ?? Auth::user();
-        if ($order->user_id !== $user->id) {
+        if (!$user || (int) $order->user_id !== (int) $user->id) {
             abort(403);
         }
 
@@ -570,7 +570,7 @@ class CheckoutController extends Controller
     public function retryPayment(Request $request, Order $order)
     {
         $user = Auth::guard('customer')->user() ?? Auth::user();
-        if ($order->user_id !== $user->id) {
+        if (!$user || (int) $order->user_id !== (int) $user->id) {
             abort(403);
         }
 
@@ -648,7 +648,7 @@ class CheckoutController extends Controller
     public function switchToCod(Order $order)
     {
         $user = Auth::guard('customer')->user() ?? Auth::user();
-        if ($order->user_id !== $user->id) {
+        if (!$user || (int) $order->user_id !== (int) $user->id) {
             abort(403);
         }
 
@@ -788,6 +788,11 @@ class CheckoutController extends Controller
 
     public function success(Order $order)
     {
+        $user = Auth::guard('customer')->user() ?? Auth::user();
+        if (!$user || (int) $order->user_id !== (int) $user->id) {
+            abort(403);
+        }
+
         $order->load(['items.product', 'fulfillment', 'coupon', 'user', 'payments']);
         return view('customer.checkout.success', compact('order'));
     }

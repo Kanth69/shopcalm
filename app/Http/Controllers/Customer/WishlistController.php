@@ -84,7 +84,7 @@ class WishlistController extends Controller
     public function remove(WishlistItem $wishlistItem, Request $request)
     {
         // Ensure the item belongs to the authenticated user's wishlist
-        if ($wishlistItem->wishlist->user_id !== Auth::id()) {
+        if ((int) $wishlistItem->wishlist->user_id !== (int) Auth::id()) {
             abort(403);
         }
 
@@ -110,7 +110,7 @@ class WishlistController extends Controller
 
     public function moveToCart(WishlistItem $wishlistItem, CartService $cartService)
     {
-        if ($wishlistItem->wishlist->user_id !== Auth::id()) {
+        if ((int) $wishlistItem->wishlist->user_id !== (int) Auth::id()) {
             abort(403);
         }
 

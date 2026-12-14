@@ -191,7 +191,7 @@ $registerStaffRoutes = function () {
     Route::prefix('order-manager')->name('order-manager.')->group(function () {
         Route::middleware('guest.admin:order_manager')->group(function () {
             Route::get('login', [\App\Http\Controllers\OrderManager\AuthController::class, 'create'])->name('login');
-            Route::post('login', [\App\Http\Controllers\OrderManager\AuthController::class, 'store'])->name('login.submit');
+            Route::post('login', [\App\Http\Controllers\OrderManager\AuthController::class, 'store'])->middleware('throttle:10,1')->name('login.submit');
         });
 
         Route::post('logout', [\App\Http\Controllers\OrderManager\AuthController::class, 'destroy'])->name('logout');
@@ -263,7 +263,7 @@ $registerStaffRoutes = function () {
     Route::prefix('support')->name('support.')->group(function () {
         Route::middleware('guest.admin:support')->group(function () {
             Route::get('login', [\App\Http\Controllers\Support\AuthController::class, 'create'])->name('login');
-            Route::post('login', [\App\Http\Controllers\Support\AuthController::class, 'store'])->name('login.submit');
+            Route::post('login', [\App\Http\Controllers\Support\AuthController::class, 'store'])->middleware('throttle:10,1')->name('login.submit');
         });
 
         Route::post('logout', [\App\Http\Controllers\Support\AuthController::class, 'destroy'])->name('logout');
@@ -299,7 +299,7 @@ $registerStaffRoutes = function () {
     Route::prefix('delivery')->name('delivery.')->group(function () {
         Route::middleware('guest.admin:delivery_partner')->group(function () {
             Route::get('login', [\App\Http\Controllers\Delivery\DeliveryDashboardController::class, 'login'])->name('login');
-            Route::post('login', [\App\Http\Controllers\Delivery\DeliveryDashboardController::class, 'authenticate'])->name('login.submit');
+            Route::post('login', [\App\Http\Controllers\Delivery\DeliveryDashboardController::class, 'authenticate'])->middleware('throttle:10,1')->name('login.submit');
         });
 
         Route::post('logout', [\App\Http\Controllers\Delivery\DeliveryDashboardController::class, 'logout'])->name('logout');
@@ -325,7 +325,7 @@ $registerStaffRoutes = function () {
     Route::prefix('marketing')->name('marketing.')->group(function () {
         Route::middleware('guest.admin:marketing')->group(function () {
             Route::get('login', [\App\Http\Controllers\Marketing\AuthController::class, 'create'])->name('login');
-            Route::post('login', [\App\Http\Controllers\Marketing\AuthController::class, 'store'])->name('login.submit');
+            Route::post('login', [\App\Http\Controllers\Marketing\AuthController::class, 'store'])->middleware('throttle:10,1')->name('login.submit');
         });
 
         Route::post('logout', [\App\Http\Controllers\Marketing\AuthController::class, 'destroy'])->name('logout');
@@ -478,13 +478,13 @@ $registerCustomerRoutes = function () {
         Route::get('/order-success/{order}', [CheckoutController::class, 'success'])->name('checkout.success');
         Route::get('/checkout/payment-failed/{order}', [CheckoutController::class, 'paymentFailed'])->name('checkout.payment_failed');
         Route::post('/checkout/orders/{order}/retry-payment', [CheckoutController::class, 'retryPayment'])->middleware('throttle:10,1')->name('checkout.retry_payment');
-        Route::post('/checkout/orders/{order}/switch-to-cod', [CheckoutController::class, 'switchToCod'])->name('checkout.switch_to_cod');
+        Route::post('/checkout/orders/{order}/switch-to-cod', [CheckoutController::class, 'switchToCod'])->middleware('throttle:10,1')->name('checkout.switch_to_cod');
 
         // Customer Account
         Route::prefix('account')->name('account.')->group(function () {
             Route::get('/orders', [CustomerOrderController::class, 'index'])->name('orders.index');
             Route::get('/orders/{order}/cancellation-summary', [CustomerOrderController::class, 'cancellationSummary'])->name('orders.cancellation-summary');
-            Route::post('/orders/{order}/cancel', [CustomerOrderController::class, 'cancel'])->name('orders.cancel');
+            Route::post('/orders/{order}/cancel', [CustomerOrderController::class, 'cancel'])->middleware('throttle:10,1')->name('orders.cancel');
             Route::get('/orders/{order}', [AccountController::class, 'showOrder'])->name('orders.show');
             Route::post('/orders/{order}/feedback', [\App\Http\Controllers\Customer\OrderFeedbackController::class, 'store'])->name('orders.feedback.store');
             Route::post('/orders/{order}/delivery-decision', [CustomerOrderController::class, 'deliveryDecision'])->name('orders.delivery-decision');
