@@ -525,6 +525,13 @@ class AuthController extends BaseApiController
             $user->update([
                 'fcm_token' => $request->fcm_token,
             ]);
+
+            if (!empty($deviceId)) {
+                \App\Models\UserDevice::where('user_id', $user->id)
+                    ->where('device_id', $deviceId)
+                    ->where('fcm_token', '!=', $request->fcm_token)
+                    ->update(['is_active' => false]);
+            }
         }
 
         \App\Models\UserDevice::updateOrCreate(

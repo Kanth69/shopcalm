@@ -119,6 +119,13 @@ Route::prefix('v1')->group(function () {
         // Back in Stock Alerts
         Route::post('/products/{product}/stock-alert', [ProductController::class, 'subscribeStockAlert']);
         Route::get('/products/{product}/stock-alert-status', [ProductController::class, 'stockAlertStatus']);
+
+        // In-App Notifications
+        Route::prefix('notifications')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Api\V1\NotificationController::class, 'index']);
+            Route::post('/read-all', [\App\Http\Controllers\Api\V1\NotificationController::class, 'markAllRead']);
+            Route::post('/{id}/read', [\App\Http\Controllers\Api\V1\NotificationController::class, 'markRead']);
+        });
     });
 
     // ── 5. RIDER / DELIVERY PARTNER MOBILE APP API ──

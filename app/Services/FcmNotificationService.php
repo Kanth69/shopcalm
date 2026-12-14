@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserDevice;
+use App\Models\UserNotification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -190,6 +191,18 @@ class FcmNotificationService
      */
     public function sendToUser(User $user, string $title, string $body, array $data = []): int
     {
+        try {
+            UserNotification::create([
+                'user_id' => $user->id,
+                'title'   => $title,
+                'body'    => $body,
+                'type'    => (string) ($data['type'] ?? 'general'),
+                'data'    => $data,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('[FCM] Failed to persist UserNotification: ' . $e->getMessage());
+        }
+
         $devices = UserDevice::where('user_id', $user->id)
             ->where('is_active', true)
             ->get();
