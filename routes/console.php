@@ -22,3 +22,7 @@ Artisan::command('inspire', function () {
 \Illuminate\Support\Facades\Schedule::command('marketing:run-automations --type=review')
     ->dailyAt('18:00')
     ->withoutOverlapping();
+
+\Illuminate\Support\Facades\Schedule::command('model:prune', [
+    '--model' => [\App\Models\PaymentIntent::class],
+])->dailyAt('03:00')->withoutOverlapping();
