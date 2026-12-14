@@ -330,6 +330,7 @@ class HomeController extends BaseApiController
                 'order_confirmed' => Media::stickerUrlByKey('order_confirmed'),
                 'forgot_password' => Media::stickerUrlByKey('forgot_password'),
                 'payment_failed'  => Media::stickerUrlByKey('payment_failed'),
+                'no_offers'       => Media::stickerUrlByKey('no_offers'),
             ],
         ];
     }

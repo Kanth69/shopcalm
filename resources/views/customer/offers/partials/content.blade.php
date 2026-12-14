@@ -338,13 +338,14 @@
     </div>
 @else
     <div class="text-center py-5 bg-white rounded-4 shadow-sm my-3 border p-4" style="border-color: #e2e8f0 !important;">
-        <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 56px; height: 56px; background: #f8fafc;">
-            <i class="bi bi-bag-x fs-2 text-muted"></i>
-        </div>
-        <h5 class="fw-bold text-dark mb-1">No products available under this offer right now</h5>
-        <p class="text-muted small mb-3">Try selecting another offer card above or explore our entire live catalog!</p>
-        <a href="{{ route('offers.index') }}" class="offer-ajax-link btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm btn-sm" style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); border: none;">
-            View All Live Offers
+        <img src="{{ \App\Support\Media::stickerUrl('shopcalm-no-offers.webp') }}"
+             alt="Deals are taking a quick break"
+             class="mx-auto d-block mb-3"
+             style="width: clamp(135px, 20vw, 175px); max-width: 100%; height: auto; filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.08));">
+        <h5 class="fw-bold text-dark mb-1">Deals are taking a quick break</h5>
+        <p class="text-muted small mb-3 mx-auto" style="max-width: 360px;">Stay tuned! We'll send you an alert the moment new discounts drop.</p>
+        <a href="{{ route('shop') }}" class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm btn-sm" style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); border: none;">
+            Browse Products
         </a>
     </div>
 @endif

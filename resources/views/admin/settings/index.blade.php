@@ -578,6 +578,7 @@
                             'order_confirmed' => 'Order Confirmed Celebration',
                             'forgot_password' => 'Forgot Password (Step 3A)',
                             'payment_failed'  => 'Payment Failed',
+                            'no_offers'       => 'No Offers / Deals',
                         ];
                     @endphp
                     <div class="row g-3">

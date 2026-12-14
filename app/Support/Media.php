@@ -15,6 +15,7 @@ class Media
         'order_confirmed' => 'shopcalm-order-confirmed.webp',
         'forgot_password' => 'shopcalm-forgot-password.webp',
         'payment_failed'  => 'shopcalm-payment-failed.webp',
+        'no_offers'       => 'shopcalm-no-offers.webp',
     ];
     /**
      * Determine whether Cloudflare R2 is active for media uploads and delivery.

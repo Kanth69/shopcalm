@@ -37,10 +37,13 @@
                     </div>
                 @empty
                     <div class="col-12 text-center py-5 bg-white rounded-4 shadow-sm">
-                        <i class="bi bi-basket display-1 text-muted opacity-25 mb-3"></i>
-                        <h3 class="fw-bold">No Products Found</h3>
-                        <p class="text-muted">There are currently no active products matching this offer.</p>
-                        <a href="{{ route('shop') }}" class="btn btn-primary rounded-pill px-5 mt-2">Explore the Shop</a>
+                        <img src="{{ \App\Support\Media::stickerUrl('shopcalm-no-offers.webp') }}"
+                             alt="Deals are taking a quick break"
+                             class="mx-auto d-block mb-3"
+                             style="width: clamp(135px, 20vw, 175px); max-width: 100%; height: auto; filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.08));">
+                        <h3 class="fw-bold">Deals are taking a quick break</h3>
+                        <p class="text-muted mx-auto" style="max-width: 360px;">Stay tuned! We'll send you an alert the moment new discounts drop.</p>
+                        <a href="{{ route('shop') }}" class="btn btn-primary rounded-pill px-5 mt-2">Browse Products</a>
                     </div>
                 @endforelse
             </div>

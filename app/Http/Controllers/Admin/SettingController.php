@@ -91,6 +91,7 @@ class SettingController extends Controller
             'sticker_order_confirmed'     => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
             'sticker_forgot_password'     => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
             'sticker_payment_failed'      => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
+            'sticker_no_offers'           => 'nullable|file|mimes:webp,png,jpg,jpeg,gif|max:2048',
         ], [
             'favicon.mimes' => 'Browser Tab Favicon must be a valid image or icon file (PNG, JPG, JPEG, ICO, WEBP, SVG, or GIF).',
             'favicon.max'   => 'Browser Tab Favicon is too large (:max KB max / 5 MB). Please upload an image under 5 MB.',
