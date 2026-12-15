@@ -1271,7 +1271,7 @@ class RiderController extends BaseApiController
     {
         $rider = $request->user();
 
-        $pickups = OrderReplacement::with(['order', 'product', 'user'])
+        $pickups = OrderReplacement::with(['order', 'orderItem', 'product', 'user'])
             ->where('rider_id', $rider->id)
             ->whereIn('status', ['approved', 'pickup_assigned'])
             ->latest('pickup_date')
@@ -1286,7 +1286,9 @@ class RiderController extends BaseApiController
                     'shipping_address'    => $rep->order?->shipping_address,
                     'shipping_city'       => $rep->order?->shipping_city,
                     'shipping_zip'        => $rep->order?->shipping_zip,
-                    'item_name'           => $rep->product?->name ?? 'Product Item',
+                    'item_name'           => $rep->orderItem?->product_name ?? ($rep->product?->name ?? 'Product Item'),
+                    'quantity'            => (int) ($rep->quantity ?: 1),
+                    'item_quantity'       => (int) ($rep->orderItem?->quantity ?: 1),
                     'reason_label'        => $rep->reason_label,
                     'pickup_date'         => $rep->pickup_date ? $rep->pickup_date->format('Y-m-d') : null,
                     'order_manager_notes' => $rep->order_manager_notes,
@@ -1320,6 +1322,24 @@ class RiderController extends BaseApiController
             'picked_up_at' => now(),
             'order_manager_notes' => $request->rider_notes ? ($replacement->order_manager_notes . " [Rider: {$request->rider_notes}]") : $replacement->order_manager_notes,
         ]);
+
+        try {
+            $replacement->loadMissing('user');
+            if ($replacement->user) {
+                app(\App\Services\FcmNotificationService::class)->sendToUser(
+                    $replacement->user,
+                    "Replacement Item Picked Up (#{$replacement->replacement_number})",
+                    "Our delivery partner has collected {$replacement->quantity} unit(s) for replacement. Your fresh unit will follow shortly.",
+                    [
+                        'type'           => 'replacement_picked_up',
+                        'order_id'       => (string) $replacement->order_id,
+                        'replacement_id' => (string) $replacement->id,
+                    ]
+                );
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("[RiderController] Customer replacement pickup push failed: " . $e->getMessage());
+        }
 
         return $this->sendResponse([
             'replacement_number' => $replacement->replacement_number,

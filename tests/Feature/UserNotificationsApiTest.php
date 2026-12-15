@@ -69,4 +69,36 @@ class UserNotificationsApiTest extends TestCase
 
         $this->assertEquals(0, UserNotification::where('user_id', $user->id)->whereNull('read_at')->count());
     }
+
+    public function test_delete_single_and_clear_all_notifications_respects_ownership(): void
+    {
+        $user = User::factory()->create(['status' => 'Active']);
+        $other = User::factory()->create(['status' => 'Active']);
+
+        $n1 = UserNotification::create(['user_id' => $user->id, 'title' => 'N1', 'body' => 'B1', 'type' => 'general']);
+        UserNotification::create(['user_id' => $user->id, 'title' => 'N2', 'body' => 'B2', 'type' => 'order_update']);
+        $otherNotif = UserNotification::create(['user_id' => $other->id, 'title' => 'Other', 'body' => 'B', 'type' => 'general']);
+
+        // Cannot delete another user's notification
+        $this->actingAs($user, 'sanctum')
+            ->deleteJson("/api/v1/notifications/{$otherNotif->id}")
+            ->assertStatus(404);
+
+        // Delete own single notification
+        $this->actingAs($user, 'sanctum')
+            ->deleteJson("/api/v1/notifications/{$n1->id}")
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1);
+
+        $this->assertDatabaseMissing('user_notifications', ['id' => $n1->id]);
+
+        // Clear all own notifications (leaves other user's intact)
+        $this->actingAs($user, 'sanctum')
+            ->deleteJson('/api/v1/notifications')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+
+        $this->assertEquals(0, UserNotification::where('user_id', $user->id)->count());
+        $this->assertEquals(1, UserNotification::where('user_id', $other->id)->count());
+    }
 }

@@ -91,6 +91,9 @@
                             </td>
                             <td>
                                 <strong class="text-dark d-block">{{ $rep->orderItem?->product_name ?? ($rep->product?->name ?? '-') }}</strong>
+                                <span class="badge bg-warning text-dark" style="font-size: 0.68rem;">
+                                    Qty: {{ $rep->quantity ?? 1 }} / {{ $rep->orderItem?->quantity ?? 1 }}
+                                </span>
                                 @if($rep->orderItem?->selected_option)
                                     <span class="text-muted" style="font-size: 0.72rem;">{{ $rep->orderItem->selected_option }}</span>
                                 @endif

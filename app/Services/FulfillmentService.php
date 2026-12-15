@@ -142,6 +142,38 @@ class FulfillmentService
                 'notes'           => "Shipment {$subLabel} ({$sourceLabel}) assigned to {$data['rider_name']} ({$data['rider_phone']}). Slot: " . ($data['delivery_slot'] ?? 'Express'),
             ]);
 
+            if (!empty($fulfillment->rider_id)) {
+                $riderId = (int) $fulfillment->rider_id;
+                $orderId = (int) $order->id;
+                $fulfillmentId = (int) $fulfillment->id;
+                $orderNum = (string) $order->order_number;
+                $paymentLabel = strtolower((string) $order->payment_method) === 'cod'
+                    ? ('COD ₹' . number_format((float) $order->total_amount, 0))
+                    : 'Prepaid';
+
+                DB::afterCommit(function () use ($riderId, $orderId, $fulfillmentId, $orderNum, $paymentLabel) {
+                    try {
+                        $riderUser = \App\Models\User::find($riderId);
+                        if ($riderUser) {
+                            app(FcmNotificationService::class)->sendToUser(
+                                $riderUser,
+                                "New Delivery Assigned (#{$orderNum})",
+                                "Order #{$orderNum} ({$paymentLabel}) has been assigned to you. Tap to view pickup & delivery details.",
+                                [
+                                    'type'           => 'order_assigned',
+                                    'screen'         => 'order_detail',
+                                    'order_id'       => (string) $orderId,
+                                    'fulfillment_id' => (string) $fulfillmentId,
+                                    'order_number'   => $orderNum,
+                                ]
+                            );
+                        }
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning("[FulfillmentService] Rider FCM push failed for #{$orderNum}: " . $e->getMessage());
+                    }
+                });
+            }
+
             return $fulfillment;
         });
     }

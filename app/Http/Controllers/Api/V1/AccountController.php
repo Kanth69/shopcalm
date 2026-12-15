@@ -723,8 +723,11 @@ class AccountController extends BaseApiController
     public function tickets(Request $request): JsonResponse
     {
         $user = $request->user();
-        $email = $user?->email ?? $request->query('email');
-        $mobile = $user?->phone ?? $user?->mobile_number ?? $request->query('mobile');
+        if (!$user) {
+            return $this->sendError('Unauthorized.', [], 401);
+        }
+        $email = $user->email;
+        $mobile = $user->phone ?? $user->mobile_number;
 
         if (empty($email) && empty($mobile)) {
             return $this->sendResponse([], 'No tickets found');
@@ -989,11 +992,18 @@ class AccountController extends BaseApiController
         $expiryDate = $deliveredAt ? $deliveredAt->copy()->addDays($windowDays) : null;
         $isWithinWindow = $expiryDate ? now()->lte($expiryDate) : false;
 
-        $existingReplacement = OrderReplacement::where('order_item_id', $orderItem->id)
+        $itemQty = max(1, (int) ($orderItem->quantity ?? 1));
+        $claimedQty = (int) OrderReplacement::where('order_item_id', $orderItem->id)
             ->whereNotIn('status', ['cancelled', 'rejected'])
+            ->sum('quantity');
+        $remainingQty = max(0, $itemQty - $claimedQty);
+
+        $existingReplacement = OrderReplacement::where('order_item_id', $orderItem->id)
+            ->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])
+            ->latest()
             ->first();
 
-        $isEligible = ($order->status === 'delivered') && $isReplaceable && $isWithinWindow && !$existingReplacement;
+        $isEligible = ($order->status === 'delivered') && $isReplaceable && $isWithinWindow && !$existingReplacement && $remainingQty > 0;
 
         $reasonsFormatted = collect(OrderReplacement::VALID_REASONS)->map(function ($config, $key) {
             return [
@@ -1005,20 +1015,25 @@ class AccountController extends BaseApiController
         })->values();
 
         return $this->sendResponse([
-            'is_eligible'          => $isEligible,
-            'is_delivered'         => $order->status === 'delivered',
-            'is_replaceable'       => $isReplaceable,
-            'window_days'          => $windowDays,
-            'window_expires_at'    => $expiryDate ? $expiryDate->format('Y-m-d H:i:s') : null,
-            'is_within_window'     => $isWithinWindow,
-            'has_active_request'   => (bool) $existingReplacement,
-            'active_replacement'   => $existingReplacement ? [
+            'is_eligible'               => $isEligible,
+            'is_delivered'              => $order->status === 'delivered',
+            'is_replaceable'            => $isReplaceable,
+            'window_days'               => $windowDays,
+            'window_expires_at'         => $expiryDate ? $expiryDate->format('Y-m-d H:i:s') : null,
+            'is_within_window'          => $isWithinWindow,
+            'item_quantity'             => $itemQty,
+            'already_claimed_qty'       => $claimedQty,
+            'remaining_replaceable_qty' => $remainingQty,
+            'has_active_request'        => (bool) $existingReplacement,
+            'active_replacement'        => $existingReplacement ? [
+                'id'                 => $existingReplacement->id,
                 'replacement_number' => $existingReplacement->replacement_number,
+                'quantity'           => (int) ($existingReplacement->quantity ?: 1),
                 'status'             => $existingReplacement->status,
                 'pickup_date'        => $existingReplacement->pickup_date?->format('Y-m-d'),
                 'rider_name'         => $existingReplacement->rider_name,
             ] : null,
-            'reasons'              => $reasonsFormatted,
+            'reasons'                   => $reasonsFormatted,
         ], 'Replacement configuration loaded.');
     }
 
@@ -1049,20 +1064,32 @@ class AccountController extends BaseApiController
         }
 
         $alreadySubmitted = OrderReplacement::where('order_item_id', $orderItem->id)
-            ->whereNotIn('status', ['cancelled', 'rejected'])
+            ->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])
             ->exists();
         if ($alreadySubmitted) {
             return $this->sendError('A replacement request is already in progress for this item.', [], 422);
         }
 
+        $itemQty = max(1, (int) ($orderItem->quantity ?? 1));
+        $claimedQty = (int) OrderReplacement::where('order_item_id', $orderItem->id)
+            ->whereNotIn('status', ['cancelled', 'rejected'])
+            ->sum('quantity');
+        $remainingQty = max(0, $itemQty - $claimedQty);
+
+        if ($remainingQty <= 0) {
+            return $this->sendError("All {$itemQty} unit(s) of this item have already been claimed for replacement.", [], 422);
+        }
+
         $validKeys = array_keys(OrderReplacement::VALID_REASONS);
         $request->validate([
+            'quantity'        => ['nullable', 'integer', 'min:1', 'max:' . $remainingQty],
             'reason'          => ['required', 'string', 'in:' . implode(',', $validKeys)],
             'customer_notes'  => ['nullable', 'string', 'max:1000'],
             'proof_images'    => ['nullable', 'array', 'max:4'],
             'proof_images.*'  => ['nullable', 'image', 'max:5120'], // Max 5MB per image
         ]);
 
+        $replaceQty = (int) $request->input('quantity', 1);
         $reasonKey = $request->reason;
         $reasonConfig = OrderReplacement::VALID_REASONS[$reasonKey];
 
@@ -1086,6 +1113,7 @@ class AccountController extends BaseApiController
             'order_item_id'       => $orderItem->id,
             'product_id'          => $product->id,
             'user_id'             => $user->id,
+            'quantity'            => $replaceQty,
             'reason'              => $reasonKey,
             'reason_label'        => $reasonConfig['label'],
             'customer_notes'      => $request->customer_notes,
@@ -1096,6 +1124,7 @@ class AccountController extends BaseApiController
         return $this->sendResponse([
             'replacement_id'     => $replacement->id,
             'replacement_number' => $replacement->replacement_number,
+            'quantity'           => $replaceQty,
             'status'             => $replacement->status,
             'status_label'       => 'Review Pending by Order Manager',
             'created_at'         => $replacement->created_at->format('Y-m-d H:i:s'),
@@ -1127,6 +1156,8 @@ class AccountController extends BaseApiController
                 'replacement_number' => $rep->replacement_number,
                 'order_number'       => $rep->order?->order_number,
                 'item_name'          => $rep->orderItem?->product_name ?? ($rep->product?->name ?? 'Product Item'),
+                'quantity'           => (int) ($rep->quantity ?: 1),
+                'item_quantity'      => (int) ($rep->orderItem?->quantity ?: 1),
                 'item_image'         => $rep->product?->main_image ? \App\Support\Media::url($rep->product->main_image) : null,
                 'reason_label'       => $rep->reason_label,
                 'status'             => $rep->status,
@@ -1180,6 +1211,8 @@ class AccountController extends BaseApiController
             'order_number'        => $replacement->order?->order_number,
             'order_id'            => $replacement->order_id,
             'product_name'        => $replacement->orderItem?->product_name ?? ($replacement->product?->name ?? 'Item'),
+            'quantity'            => (int) ($replacement->quantity ?: 1),
+            'item_quantity'       => (int) ($replacement->orderItem?->quantity ?: 1),
             'selected_option'     => $replacement->orderItem?->selected_option,
             'product_image'       => $replacement->product?->main_image ? \App\Support\Media::url($replacement->product->main_image) : null,
             'reason'              => $replacement->reason,
@@ -1201,6 +1234,29 @@ class AccountController extends BaseApiController
                 ['stage' => 'Exchange Completed', 'time' => $replacement->completed_at?->format('d M Y, h:i A'), 'completed' => $replacement->status === 'completed'],
             ],
         ], 'Replacement details retrieved.');
+    }
+
+    /**
+     * Cancel a pending (requested) replacement claim.
+     */
+    public function cancelReplacement(Request $request, OrderReplacement $replacement): JsonResponse
+    {
+        $user = $request->user();
+        if ((int) $replacement->user_id !== (int) $user->id) {
+            return $this->sendError('Unauthorized.', [], 403);
+        }
+
+        if ($replacement->status !== 'requested') {
+            return $this->sendError('Only pending replacement requests can be cancelled.', [], 422);
+        }
+
+        $replacement->update(['status' => 'cancelled']);
+
+        return $this->sendResponse([
+            'id'                 => $replacement->id,
+            'replacement_number' => $replacement->replacement_number,
+            'status'             => 'cancelled',
+        ], "Replacement request #{$replacement->replacement_number} cancelled.");
     }
 }
 

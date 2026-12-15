@@ -155,9 +155,14 @@
                                     <div class="fw-semibold text-white small" style="max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                         {{ $rep->orderItem?->product_name ?? ($rep->product?->name ?? 'Item') }}
                                     </div>
-                                    @if($rep->orderItem?->selected_option)
-                                        <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">{{ $rep->orderItem->selected_option }}</span>
-                                    @endif
+                                    <div class="d-flex flex-wrap gap-1 mt-1">
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle" style="font-size: 0.7rem;">
+                                            Replace Qty: {{ $rep->quantity ?? 1 }} of {{ $rep->orderItem?->quantity ?? 1 }}
+                                        </span>
+                                        @if($rep->orderItem?->selected_option)
+                                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">{{ $rep->orderItem->selected_option }}</span>
+                                        @endif
+                                    </div>
                                     @if($rep->product?->seller)
                                         <div class="mt-1">
                                             <span class="badge bg-info-subtle text-info" style="font-size: 0.68rem;">

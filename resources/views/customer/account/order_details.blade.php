@@ -936,6 +936,10 @@
     </div>
 
     <div class="card-body p-0" style="max-width: 100%; overflow: hidden;">
+        @php
+            $replacementsByItem = \App\Models\OrderReplacement::where('order_id', $order->id)->latest()->get()->groupBy('order_item_id');
+            $deliveredAtForRep = $order->fulfillment?->delivered_at ?? $order->updated_at;
+        @endphp
         <div class="d-flex flex-column" style="max-width: 100%;">
             @foreach($order->items as $index => $item)
             @php 
@@ -946,6 +950,15 @@
                 $discountPct = $hasDiscount && $origPrice > 0 ? round((($origPrice - $unitPrice) / $origPrice) * 100) : 0;
                 $savedPerUnit = $hasDiscount ? ($origPrice - $unitPrice) : 0;
                 $totalSaved = $savedPerUnit * $item->quantity;
+
+                $itemReps = $replacementsByItem->get($item->id, collect());
+                $openRep = $itemReps->first(fn($r) => in_array($r->status, ['requested', 'approved', 'pickup_assigned', 'picked_up']));
+                $claimedRepQty = (int) $itemReps->whereNotIn('status', ['cancelled', 'rejected'])->sum('quantity');
+                $itemTotalQty = max(1, (int) ($item->quantity ?? 1));
+                $remainingRepQty = max(0, $itemTotalQty - $claimedRepQty);
+                $repWindowDays = (int) ($product?->replacement_window_days ?: 7);
+                $withinRepWindow = $deliveredAtForRep ? now()->lte($deliveredAtForRep->copy()->addDays($repWindowDays)) : false;
+                $canRequestRep = ($order->status === 'delivered') && ($product?->is_replaceable ?? false) && $withinRepWindow && !$openRep && $remainingRepQty > 0;
             @endphp
             <div class="p-3 p-md-4 {{ $index < $order->items->count()-1 ? 'border-bottom' : '' }}" style="border-color: #f1f5f9 !important; max-width: 100%; min-width: 0; overflow: hidden;">
                 
@@ -998,10 +1011,28 @@
                                     {{ $item->product_name }}
                                 </a>
                                 @if($product->is_replaceable)
-                                    <div class="mt-1">
+                                    <div class="mt-1 d-flex flex-wrap align-items-center gap-2">
                                         <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2 py-0.5" style="font-size: 0.65rem;">
                                             <i class="bi bi-arrow-repeat me-1"></i> {{ $product->replacement_window_days ?? 7 }}D Replacement on Defects
                                         </span>
+                                        @if($openRep)
+                                            <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill px-2 py-0.5" style="font-size: 0.65rem;">
+                                                #{{ $openRep->replacement_number }} • {{ strtoupper(str_replace('_', ' ', $openRep->status)) }} (Qty: {{ $openRep->quantity ?? 1 }})
+                                            </span>
+                                            @if($openRep->status === 'requested')
+                                                <form action="{{ route('customer.replacements.cancel', $openRep) }}" method="POST" class="d-inline" onsubmit="return confirm('Cancel this replacement request?')">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-link text-danger p-0 text-decoration-none fw-semibold" style="font-size: 0.72rem;">Cancel Request</button>
+                                                </form>
+                                            @endif
+                                        @elseif($canRequestRep)
+                                            <button type="button"
+                                                    class="btn btn-outline-primary btn-sm rounded-pill py-0 px-2 fw-semibold"
+                                                    style="font-size: 0.7rem;"
+                                                    onclick="openReplacementModal({{ $item->id }}, @js($item->product_name), {{ $itemTotalQty }}, {{ $remainingRepQty }})">
+                                                <i class="bi bi-arrow-repeat me-1"></i> Request Replacement
+                                            </button>
+                                        @endif
                                     </div>
                                 @else
                                     <div class="mt-1">
@@ -1091,10 +1122,28 @@
                                     {{ $item->product_name }}
                                 </a>
                                 @if($product->is_replaceable)
-                                    <div class="mb-1">
+                                    <div class="mb-1 d-flex flex-wrap align-items-center gap-1">
                                         <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-2 py-0.5" style="font-size: 0.65rem;">
                                             <i class="bi bi-arrow-repeat me-1"></i> {{ $product->replacement_window_days ?? 7 }}D Replacement on Defects
                                         </span>
+                                        @if($openRep)
+                                            <span class="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 rounded-pill px-2 py-0.5" style="font-size: 0.65rem;">
+                                                #{{ $openRep->replacement_number }} • {{ strtoupper(str_replace('_', ' ', $openRep->status)) }} (Qty: {{ $openRep->quantity ?? 1 }})
+                                            </span>
+                                            @if($openRep->status === 'requested')
+                                                <form action="{{ route('customer.replacements.cancel', $openRep) }}" method="POST" class="d-inline" onsubmit="return confirm('Cancel this replacement request?')">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-link text-danger p-0 text-decoration-none fw-semibold" style="font-size: 0.72rem;">Cancel</button>
+                                                </form>
+                                            @endif
+                                        @elseif($canRequestRep)
+                                            <button type="button"
+                                                    class="btn btn-outline-primary btn-sm rounded-pill py-0 px-2 fw-semibold"
+                                                    style="font-size: 0.7rem;"
+                                                    onclick="openReplacementModal({{ $item->id }}, @js($item->product_name), {{ $itemTotalQty }}, {{ $remainingRepQty }})">
+                                                <i class="bi bi-arrow-repeat me-1"></i> Replace
+                                            </button>
+                                        @endif
                                     </div>
                                 @else
                                     <div class="mb-1">
@@ -1876,6 +1925,88 @@ function submitModalOrderCancellation() {
         }
         Swal.fire('Error', 'Network error while cancelling order. Please try again.', 'error');
     });
+}
+</script>
+@endif
+
+{{-- Web Replacement Request Modal --}}
+@if($order->status === 'delivered')
+<div class="modal fade" id="modalReplacementRequest" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="replacementRequestForm" method="POST" enctype="multipart/form-data" class="modal-content border-0 shadow-lg rounded-4">
+            @csrf
+            <div class="modal-header border-bottom-0 pb-0">
+                <div>
+                    <h5 class="modal-title fw-bold text-dark">Request Item Replacement</h5>
+                    <div id="repModalItemName" class="text-muted small"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="repQtyWrapper" class="mb-3 d-none">
+                    <label class="form-label fw-semibold small text-dark">Quantity to Replace <span id="repQtyHint" class="text-muted fw-normal"></span></label>
+                    <select name="quantity" id="repQtySelect" class="form-select rounded-3"></select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-dark">Reason for Replacement <span class="text-danger">*</span></label>
+                    <select name="reason" id="repReasonSelect" class="form-select rounded-3" required onchange="toggleRepPhotoRequired()">
+                        @foreach(\App\Models\OrderReplacement::VALID_REASONS as $rKey => $rCfg)
+                            <option value="{{ $rKey }}" data-photo="{{ $rCfg['photo_mandatory'] ? '1' : '0' }}">{{ $rCfg['label'] }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-dark">
+                        Proof Photos <span id="repPhotoRequiredBadge" class="badge bg-danger-subtle text-danger ms-1">Required for Physical Damage</span>
+                    </label>
+                    <input type="file" name="proof_images[]" id="repProofInput" class="form-control rounded-3" accept="image/*" multiple>
+                    <div class="form-text">Up to 4 images (max 5MB each).</div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label fw-semibold small text-dark">Additional Details (Optional)</label>
+                    <textarea name="customer_notes" rows="2" class="form-control rounded-3" placeholder="Describe the issue..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Close</button>
+                <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">Submit Replacement</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+function openReplacementModal(itemId, itemName, totalQty, remainingQty) {
+    const form = document.getElementById('replacementRequestForm');
+    form.action = "{{ url('/account/orders/' . $order->id . '/items') }}/" + itemId + "/replacement";
+    document.getElementById('repModalItemName').textContent = itemName;
+
+    const qtyWrapper = document.getElementById('repQtyWrapper');
+    const qtySelect = document.getElementById('repQtySelect');
+    qtySelect.innerHTML = '';
+    for (let i = 1; i <= remainingQty; i++) {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = i + ' unit(s)';
+        qtySelect.appendChild(opt);
+    }
+    if (remainingQty > 1) {
+        qtyWrapper.classList.remove('d-none');
+        document.getElementById('repQtyHint').textContent = '(Eligible: ' + remainingQty + ' of ' + totalQty + ')';
+    } else {
+        qtyWrapper.classList.add('d-none');
+    }
+
+    toggleRepPhotoRequired();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalReplacementRequest')).show();
+}
+function toggleRepPhotoRequired() {
+    const sel = document.getElementById('repReasonSelect');
+    const opt = sel.options[sel.selectedIndex];
+    const mandatory = opt && opt.dataset.photo === '1';
+    const input = document.getElementById('repProofInput');
+    const badge = document.getElementById('repPhotoRequiredBadge');
+    if (input) input.required = mandatory;
+    if (badge) badge.classList.toggle('d-none', !mandatory);
 }
 </script>
 @endif

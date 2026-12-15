@@ -87,4 +87,37 @@ class NotificationController extends Controller
             'unread_count' => 0,
         ]);
     }
+
+    /**
+     * Delete a single notification for the authenticated customer.
+     */
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $notification = UserNotification::where('user_id', $request->user()->id)
+            ->findOrFail($id);
+
+        $notification->delete();
+
+        $unreadCount = UserNotification::where('user_id', $request->user()->id)
+            ->whereNull('read_at')
+            ->count();
+
+        return response()->json([
+            'success'      => true,
+            'unread_count' => $unreadCount,
+        ]);
+    }
+
+    /**
+     * Clear all notifications for the authenticated customer.
+     */
+    public function clearAll(Request $request): JsonResponse
+    {
+        UserNotification::where('user_id', $request->user()->id)->delete();
+
+        return response()->json([
+            'success'      => true,
+            'unread_count' => 0,
+        ]);
+    }
 }

@@ -16,6 +16,7 @@ class OrderReplacement extends Model
         'order_item_id',
         'product_id',
         'user_id',
+        'quantity',
         'reason',
         'reason_label',
         'customer_notes',
@@ -34,6 +35,7 @@ class OrderReplacement extends Model
     ];
 
     protected $casts = [
+        'quantity'     => 'integer',
         'proof_images' => 'array',
         'pickup_date'  => 'date',
         'reviewed_at'  => 'datetime',

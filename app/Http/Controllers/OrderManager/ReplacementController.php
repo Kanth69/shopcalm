@@ -121,6 +121,31 @@ class ReplacementController extends Controller
 
         $msg = "Replacement #{$replacement->replacement_number} approved! Assigned to {$rider->name} for pickup on " . \Carbon\Carbon::parse($request->pickup_date)->format('d M Y') . '.';
 
+        if ($rider) {
+            try {
+                app(\App\Services\FcmNotificationService::class)->sendToUser(
+                    $rider,
+                    "Replacement Pickup Assigned (#{$replacement->replacement_number})",
+                    "Replacement pickup #{$replacement->replacement_number} is assigned to you for " . \Carbon\Carbon::parse($request->pickup_date)->format('d M Y') . '.',
+                    [
+                        'type'           => 'replacement_assigned',
+                        'screen'         => 'order_detail',
+                        'order_id'       => (string) $replacement->order_id,
+                        'replacement_id' => (string) $replacement->id,
+                    ]
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("[ReplacementController] Rider FCM push failed: " . $e->getMessage());
+            }
+        }
+
+        $this->notifyCustomer(
+            $replacement,
+            "Replacement Pickup Scheduled (#{$replacement->replacement_number})",
+            "Your replacement request for {$replacement->quantity} unit(s) is approved. {$rider->name} will pick it up on " . \Carbon\Carbon::parse($request->pickup_date)->format('d M Y') . '.',
+            'replacement_pickup_assigned'
+        );
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -154,6 +179,13 @@ class ReplacementController extends Controller
 
         $msg = "Replacement #{$replacement->replacement_number} rejected.";
 
+        $this->notifyCustomer(
+            $replacement,
+            "Replacement Update (#{$replacement->replacement_number})",
+            "Your replacement request was not approved. Reason: {$request->rejection_reason}",
+            'replacement_rejected'
+        );
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -181,6 +213,13 @@ class ReplacementController extends Controller
 
         $msg = "Replacement #{$replacement->replacement_number} marked completed. Seller settlement hold (if any) cleared.";
 
+        $this->notifyCustomer(
+            $replacement,
+            "Replacement Completed (#{$replacement->replacement_number})",
+            "Your replacement exchange for {$replacement->quantity} unit(s) is completed. Thank you for shopping with ShopCalm!",
+            'replacement_completed'
+        );
+
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
@@ -190,5 +229,26 @@ class ReplacementController extends Controller
         }
 
         return redirect()->back()->with('success', $msg);
+    }
+
+    private function notifyCustomer(OrderReplacement $replacement, string $title, string $body, string $eventType): void
+    {
+        try {
+            $replacement->loadMissing('user');
+            if ($replacement->user) {
+                app(\App\Services\FcmNotificationService::class)->sendToUser(
+                    $replacement->user,
+                    $title,
+                    $body,
+                    [
+                        'type'           => $eventType,
+                        'order_id'       => (string) $replacement->order_id,
+                        'replacement_id' => (string) $replacement->id,
+                    ]
+                );
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("[ReplacementController] Customer FCM push failed: " . $e->getMessage());
+        }
     }
 }

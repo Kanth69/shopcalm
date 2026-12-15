@@ -490,6 +490,8 @@ $registerCustomerRoutes = function () {
             Route::post('/orders/{order}/delivery-decision', [CustomerOrderController::class, 'deliveryDecision'])->name('orders.delivery-decision');
             Route::get('/orders/{order}/status-poll', [CustomerOrderController::class, 'statusPoll'])->name('orders.status-poll');
             Route::post('/orders/{order}/reorder', [CustomerOrderController::class, 'reorder'])->name('orders.reorder');
+            Route::post('/orders/{order}/items/{orderItem}/replacement', [CustomerOrderController::class, 'requestReplacement'])->middleware('throttle:10,1')->name('orders.replacement.store');
+            Route::post('/replacements/{replacement}/cancel', [CustomerOrderController::class, 'cancelReplacement'])->name('replacements.cancel');
             Route::get('/orders/{order}/invoice', [AccountController::class, 'invoice'])->name('orders.invoice');
             Route::get('/wallet', [\App\Http\Controllers\Customer\WalletController::class, 'index'])->name('wallet');
             Route::get('/reviews', [AccountController::class, 'reviews'])->name('reviews');

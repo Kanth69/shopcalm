@@ -333,4 +333,116 @@ class OrderController extends Controller
             'message' => $msg,
         ]);
     }
+
+    /**
+     * Web Customer: Submit Item Replacement Request (quantity-wise).
+     */
+    public function requestReplacement(Request $request, Order $order, \App\Models\OrderItem $orderItem)
+    {
+        $user = Auth::guard('customer')->user() ?? Auth::user();
+        if (!$user || (int) $order->user_id !== (int) $user->id || (int) $orderItem->order_id !== (int) $order->id) {
+            abort(403);
+        }
+
+        if ($order->status !== 'delivered') {
+            return back()->with('toast', ['type' => 'error', 'title' => 'Not Eligible', 'message' => 'Replacement can only be requested for delivered orders.']);
+        }
+
+        $product = $orderItem->product;
+        if (!$product || !$product->is_replaceable) {
+            return back()->with('toast', ['type' => 'error', 'title' => 'Not Eligible', 'message' => 'This product is non-returnable and non-replaceable.']);
+        }
+
+        $windowDays = (int) ($product->replacement_window_days ?: 7);
+        $deliveredAt = $order->fulfillment?->delivered_at ?? $order->updated_at;
+        $expiryDate = $deliveredAt ? $deliveredAt->copy()->addDays($windowDays) : null;
+        if ($expiryDate && now()->gt($expiryDate)) {
+            return back()->with('toast', ['type' => 'error', 'title' => 'Window Expired', 'message' => "The {$windowDays}-day replacement window expired on " . $expiryDate->format('d M Y') . '.']);
+        }
+
+        $openExists = \App\Models\OrderReplacement::where('order_item_id', $orderItem->id)
+            ->whereIn('status', ['requested', 'approved', 'pickup_assigned', 'picked_up'])
+            ->exists();
+        if ($openExists) {
+            return back()->with('toast', ['type' => 'error', 'title' => 'In Progress', 'message' => 'A replacement request is already in progress for this item.']);
+        }
+
+        $itemQty = max(1, (int) ($orderItem->quantity ?? 1));
+        $claimedQty = (int) \App\Models\OrderReplacement::where('order_item_id', $orderItem->id)
+            ->whereNotIn('status', ['cancelled', 'rejected'])
+            ->sum('quantity');
+        $remainingQty = max(0, $itemQty - $claimedQty);
+
+        if ($remainingQty <= 0) {
+            return back()->with('toast', ['type' => 'error', 'title' => 'Limit Reached', 'message' => "All {$itemQty} unit(s) of this item have already been claimed."]);
+        }
+
+        $validKeys = array_keys(\App\Models\OrderReplacement::VALID_REASONS);
+        $request->validate([
+            'quantity'       => ['nullable', 'integer', 'min:1', 'max:' . $remainingQty],
+            'reason'         => ['required', 'string', 'in:' . implode(',', $validKeys)],
+            'customer_notes' => ['nullable', 'string', 'max:1000'],
+            'proof_images'   => ['nullable', 'array', 'max:4'],
+            'proof_images.*' => ['nullable', 'image', 'max:5120'],
+        ]);
+
+        $reasonKey = $request->reason;
+        $reasonConfig = \App\Models\OrderReplacement::VALID_REASONS[$reasonKey];
+        $uploadedImages = [];
+        if ($request->hasFile('proof_images')) {
+            foreach ($request->file('proof_images') as $file) {
+                if ($file->isValid()) {
+                    $uploadedImages[] = $file->store('replacements', \App\Support\Media::disk());
+                }
+            }
+        }
+
+        if ($reasonConfig['photo_mandatory'] && empty($uploadedImages)) {
+            return back()->with('toast', ['type' => 'error', 'title' => 'Photo Required', 'message' => 'Please upload at least one clear photo for physical damage claims.']);
+        }
+
+        $replaceQty = (int) $request->input('quantity', 1);
+        $rep = \App\Models\OrderReplacement::create([
+            'replacement_number' => \App\Models\OrderReplacement::generateReplacementNumber(),
+            'order_id'           => $order->id,
+            'order_item_id'      => $orderItem->id,
+            'product_id'         => $product->id,
+            'user_id'            => $user->id,
+            'quantity'           => $replaceQty,
+            'reason'             => $reasonKey,
+            'reason_label'       => $reasonConfig['label'],
+            'customer_notes'     => $request->customer_notes,
+            'proof_images'       => !empty($uploadedImages) ? $uploadedImages : null,
+            'status'             => 'requested',
+        ]);
+
+        return back()->with('toast', [
+            'type'    => 'success',
+            'title'   => 'Replacement Requested',
+            'message' => "Request #{$rep->replacement_number} for {$replaceQty} unit(s) submitted for review.",
+        ]);
+    }
+
+    /**
+     * Web Customer: Cancel a pending (requested) replacement claim.
+     */
+    public function cancelReplacement(\App\Models\OrderReplacement $replacement)
+    {
+        $user = Auth::guard('customer')->user() ?? Auth::user();
+        if (!$user || (int) $replacement->user_id !== (int) $user->id) {
+            abort(403);
+        }
+
+        if ($replacement->status !== 'requested') {
+            return back()->with('toast', ['type' => 'error', 'title' => 'Cannot Cancel', 'message' => 'Only pending replacement requests can be cancelled.']);
+        }
+
+        $replacement->update(['status' => 'cancelled']);
+
+        return back()->with('toast', [
+            'type'    => 'success',
+            'title'   => 'Cancelled',
+            'message' => "Replacement request #{$replacement->replacement_number} has been cancelled.",
+        ]);
+    }
 }

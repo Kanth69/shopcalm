@@ -57,9 +57,14 @@
                                     </td>
                                     <td>
                                         <strong class="text-dark d-block">{{ $rep->orderItem?->product_name ?? ($rep->product?->name ?? 'Item') }}</strong>
-                                        @if($rep->orderItem?->selected_option)
-                                            <span class="badge bg-light text-secondary border" style="font-size: 0.68rem;">{{ $rep->orderItem->selected_option }}</span>
-                                        @endif
+                                        <div class="d-flex flex-wrap gap-1 mt-1">
+                                            <span class="badge bg-warning text-dark" style="font-size: 0.68rem;">
+                                                Replace Qty: {{ $rep->quantity ?? 1 }} of {{ $rep->orderItem?->quantity ?? 1 }}
+                                            </span>
+                                            @if($rep->orderItem?->selected_option)
+                                                <span class="badge bg-light text-secondary border" style="font-size: 0.68rem;">{{ $rep->orderItem->selected_option }}</span>
+                                            @endif
+                                        </div>
                                     </td>
                                     <td style="max-width: 260px;">
                                         <span class="badge bg-primary bg-opacity-10 text-primary mb-1">{{ $rep->reason_label }}</span>

@@ -687,7 +687,7 @@
                 <div class="accordion-body p-3 p-md-4 border-top" style="border-color: #f1f5f9 !important; font-size: 0.9rem; line-height: 1.8; color: #334155;">
                     @if($product->description)
                     <div class="prose">
-                        {!! $product->description !!}
+                        {!! nl2br(e($product->description)) !!}
                     </div>
                     @endif
                     @if(!empty($specItems))

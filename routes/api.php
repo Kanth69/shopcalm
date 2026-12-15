@@ -15,9 +15,11 @@ use App\Http\Controllers\Api\V1\WishlistController;
 |--------------------------------------------------------------------------
 */
 
-// Standard Razorpay Checkout API Endpoints (/api/create-order & /api/verify-payment)
-Route::post('/create-order', [CheckoutController::class, 'createRazorpayOrder']);
-Route::post('/verify-payment', [CheckoutController::class, 'verifyPayment']);
+// Protected Razorpay Checkout API Endpoints (/api/create-order & /api/verify-payment)
+Route::middleware(['auth:sanctum', 'throttle:15,1'])->group(function () {
+    Route::post('/create-order', [CheckoutController::class, 'createRazorpayOrder']);
+    Route::post('/verify-payment', [CheckoutController::class, 'verifyPayment']);
+});
 
 Route::prefix('v1')->group(function () {
 
@@ -52,7 +54,6 @@ Route::prefix('v1')->group(function () {
     Route::get('/config/map', [CheckoutController::class, 'getMapConfig']);
     Route::get('/config/settings', [HomeController::class, 'getStoreSettings']);
     Route::post('/contact', [\App\Http\Controllers\ContactController::class, 'submit']);
-    Route::get('/tickets', [AccountController::class, 'tickets']);
 
     // ── 3. CART ENDPOINTS ──
     Route::prefix('cart')->group(function () {
@@ -103,6 +104,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/orders/{order}/items/{orderItem}/replacement', [AccountController::class, 'requestReplacement'])->middleware('throttle:10,1');
             Route::get('/replacements', [AccountController::class, 'replacements']);
             Route::get('/replacements/{replacement}', [AccountController::class, 'replacementDetails']);
+            Route::post('/replacements/{replacement}/cancel', [AccountController::class, 'cancelReplacement']);
         });
 
         // Wishlist
@@ -125,6 +127,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [\App\Http\Controllers\Api\V1\NotificationController::class, 'index']);
             Route::post('/read-all', [\App\Http\Controllers\Api\V1\NotificationController::class, 'markAllRead']);
             Route::post('/{id}/read', [\App\Http\Controllers\Api\V1\NotificationController::class, 'markRead']);
+            Route::delete('/{id}', [\App\Http\Controllers\Api\V1\NotificationController::class, 'destroy']);
+            Route::delete('/', [\App\Http\Controllers\Api\V1\NotificationController::class, 'clearAll']);
         });
     });
 
