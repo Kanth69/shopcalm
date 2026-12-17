@@ -192,9 +192,6 @@
             <button type="button" class="filter-pill active" onclick="filterCategory('all', this)">
                 All Playbooks <span class="badge bg-light text-dark ms-1 rounded-pill">{{ $automations->count() }}</span>
             </button>
-            <button type="button" class="filter-pill" onclick="filterCategory('order', this)">
-                Order Lifecycle <span class="badge bg-light text-dark ms-1 rounded-pill">{{ $orderAutomations->count() }}</span>
-            </button>
             <button type="button" class="filter-pill" onclick="filterCategory('growth', this)">
                 Customer Retention <span class="badge bg-light text-dark ms-1 rounded-pill">{{ $growthAutomations->count() }}</span>
             </button>

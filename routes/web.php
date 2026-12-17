@@ -183,6 +183,8 @@ $registerStaffRoutes = function () {
                 Route::post('/send', [\App\Http\Controllers\Admin\AppNotificationController::class, 'send'])->name('send');
                 Route::post('/{notification}/approve', [\App\Http\Controllers\Admin\AppNotificationController::class, 'approve'])->name('approve');
                 Route::post('/{notification}/reject', [\App\Http\Controllers\Admin\AppNotificationController::class, 'reject'])->name('reject');
+                Route::post('/automations/{automation}/toggle', [\App\Http\Controllers\Admin\AppNotificationController::class, 'toggleAutomation'])->name('automations.toggle');
+                Route::put('/automations/{automation}', [\App\Http\Controllers\Admin\AppNotificationController::class, 'updateAutomation'])->name('automations.update');
             });
         });
     });

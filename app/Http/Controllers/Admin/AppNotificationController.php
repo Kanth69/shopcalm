@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AppNotification;
 use App\Models\Category;
+use App\Models\MarketingAutomation;
 use App\Models\UserDevice;
 use App\Services\FcmNotificationService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -38,6 +40,7 @@ class AppNotificationController extends Controller
             ->count();
         $totalBroadcasts = AppNotification::where('status', 'Approved')->count();
         $totalDelivered = (int) AppNotification::where('status', 'Approved')->sum('recipient_count');
+        $orderAutomations = MarketingAutomation::where('category', 'order')->orderBy('id')->get();
 
         return view('admin.notifications.index', compact(
             'pendingNotifications',
@@ -46,7 +49,8 @@ class AppNotificationController extends Controller
             'maleDevices',
             'femaleDevices',
             'totalBroadcasts',
-            'totalDelivered'
+            'totalDelivered',
+            'orderAutomations'
         ));
     }
 
@@ -170,6 +174,50 @@ class AppNotificationController extends Controller
 
         return redirect()->route('admin.notifications.index')
             ->with('success', "Notification draft '{$notification->title}' was rejected with feedback.");
+    }
+
+    /**
+     * Toggle an Order Lifecycle automation rule (Super Admin Only).
+     */
+    public function toggleAutomation(MarketingAutomation $automation): JsonResponse
+    {
+        $this->authorizeSuperAdmin();
+
+        $automation->is_active = !$automation->is_active;
+        $automation->save();
+
+        return response()->json([
+            'success'   => true,
+            'is_active' => $automation->is_active,
+            'message'   => "{$automation->name} is now " . ($automation->is_active ? 'Active' : 'Paused') . '.',
+        ]);
+    }
+
+    /**
+     * Update an Order Lifecycle automation rule's title/body copy (Super Admin Only).
+     */
+    public function updateAutomation(Request $request, MarketingAutomation $automation): RedirectResponse
+    {
+        $this->authorizeSuperAdmin();
+
+        $validated = $request->validate([
+            'title'     => 'required|string|max:200',
+            'body'      => 'required|string|max:500',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        $title = trim($validated['title']);
+        $body  = trim($validated['body']);
+
+        $automation->title_template = ['default' => $title, 'en' => $title];
+        $automation->body_template  = ['default' => $body, 'en' => $body];
+        if ($request->has('is_active')) {
+            $automation->is_active = (bool) $request->input('is_active');
+        }
+        $automation->save();
+
+        return redirect()->route('admin.notifications.index')
+            ->with('success', "Order notification '{$automation->name}' updated.");
     }
 
     /**

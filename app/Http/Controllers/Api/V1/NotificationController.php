@@ -109,6 +109,32 @@ class NotificationController extends Controller
     }
 
     /**
+     * Delete multiple selected notifications for the authenticated customer.
+     */
+    public function destroySelected(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids'   => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer', 'min:1'],
+        ]);
+
+        $userId = $request->user()->id;
+
+        UserNotification::where('user_id', $userId)
+            ->whereIn('id', $validated['ids'])
+            ->delete();
+
+        $unreadCount = UserNotification::where('user_id', $userId)
+            ->whereNull('read_at')
+            ->count();
+
+        return response()->json([
+            'success'      => true,
+            'unread_count' => $unreadCount,
+        ]);
+    }
+
+    /**
      * Clear all notifications for the authenticated customer.
      */
     public function clearAll(Request $request): JsonResponse

@@ -24,15 +24,18 @@ class AutomationController extends Controller
      */
     public function index(): View
     {
-        $automations = MarketingAutomation::orderBy('id', 'asc')->get();
+        // Order lifecycle notifications are managed by Super Admin; Marketing manages promotional/retention playbooks only.
+        $automations = MarketingAutomation::where('category', '!=', 'order')
+            ->orderBy('id', 'asc')
+            ->get();
 
-        $orderAutomations = $automations->where('category', 'order');
-        $growthAutomations = $automations->where('category', 'growth');
+        $orderAutomations = collect();
+        $growthAutomations = $automations;
 
         $activeCount = $automations->where('is_active', true)->count();
         $totalSent = (int) $automations->sum('total_sent');
-        $orderActiveCount = $orderAutomations->where('is_active', true)->count();
-        $growthActiveCount = $growthAutomations->where('is_active', true)->count();
+        $orderActiveCount = 0;
+        $growthActiveCount = $activeCount;
 
         return view('marketing.automations.index', compact(
             'automations',
@@ -50,6 +53,13 @@ class AutomationController extends Controller
      */
     public function toggle(MarketingAutomation $automation): JsonResponse
     {
+        if ($automation->category === 'order') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Order lifecycle notifications are managed by Super Admin.',
+            ], 403);
+        }
+
         $automation->is_active = !$automation->is_active;
         $automation->save();
 
@@ -65,6 +75,9 @@ class AutomationController extends Controller
      */
     public function update(Request $request, MarketingAutomation $automation)
     {
+        if ($automation->category === 'order') {
+            abort(403, 'Order lifecycle notifications are managed by Super Admin.');
+        }
         $validated = $request->validate([
             'delay_minutes' => 'nullable|integer|min:0|max:10080',
             'title'         => 'required|string|max:200',

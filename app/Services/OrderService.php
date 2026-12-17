@@ -341,11 +341,8 @@ class OrderService
             }
             $this->updateOrderStatus($order, 'cancelled', $statusNotes);
 
-            // Trigger WhatsApp Order Cancelled Notification
-            try {
-                // WhatsApp notification deleted (only registration/reset OTP allowed)
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("[OrderService] WhatsApp Order Cancelled notification failed: " . $e->getMessage());
+            if ($prepaidRefund > 0 && $refundStatus === 'processed') {
+                $this->notifyOnlineRefundProcessed($order, (float) $prepaidRefund);
             }
 
             return $cancellation;
@@ -566,11 +563,11 @@ class OrderService
             $adminName = $adminUser ? $adminUser->name : 'Store Admin';
             $this->updateOrderStatus($order, 'cancelled', "Cancelled by Store Admin ({$adminName}): {$reason}" . ($adminNotes ? " - Notes: {$adminNotes}" : ''));
 
-            // Trigger WhatsApp Order Cancelled Notification
-            try {
-                // WhatsApp notification deleted (only registration/reset OTP allowed)
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("[OrderService] WhatsApp Order Cancelled notification failed: " . $e->getMessage());
+            // Compulsory Push + In-App notification when Store/Admin cancels an order
+            $this->notifyAdminOrderCancelled($order, $reason, $refundAmount, $refundStatus);
+
+            if ($onlinePortion > 0 && $onlineRefundStatus === 'processed') {
+                $this->notifyOnlineRefundProcessed($order, (float) $onlinePortion);
             }
 
             return $cancellation;
@@ -595,6 +592,7 @@ class OrderService
         if ($refundId) {
             $rz = $razorpay->fetchRefund($refundId);
             if (!empty($rz['success'])) {
+                $wasProcessed = $cancellation->online_refund_status === 'processed';
                 $status = strtolower($rz['status'] ?? 'processed');
                 $isProcessed = in_array($status, ['processed', 'success']);
                 $newStatus = $isProcessed ? 'processed' : ($status === 'failed' ? 'failed' : 'pending');
@@ -604,6 +602,10 @@ class OrderService
                     'refund_status'        => ($cancellation->wallet_refund_amount > 0 && $newStatus !== 'processed') ? 'partial' : $newStatus,
                     'razorpay_refund_id'   => $refundId,
                 ]);
+
+                if (!$wasProcessed && $newStatus === 'processed' && (float) $cancellation->online_refund_amount > 0) {
+                    $this->notifyOnlineRefundProcessed($order, (float) $cancellation->online_refund_amount);
+                }
 
                 return [
                     'success'            => true,
@@ -619,6 +621,7 @@ class OrderService
         if ($payment && $payment->gateway_payment_id) {
             $refunds = $razorpay->getPaymentRefunds($payment->gateway_payment_id);
             if (!empty($refunds)) {
+                $wasProcessed = $cancellation->online_refund_status === 'processed';
                 $latestRzRefund = $refunds[0];
                 $status = strtolower($latestRzRefund['status'] ?? 'processed');
                 $isProcessed = in_array($status, ['processed', 'success']);
@@ -631,6 +634,10 @@ class OrderService
                     'razorpay_refund_id'   => $newRefundId,
                     'payment_reference'    => $newRefundId ?: $cancellation->payment_reference,
                 ]);
+
+                if (!$wasProcessed && $newStatus === 'processed' && (float) $cancellation->online_refund_amount > 0) {
+                    $this->notifyOnlineRefundProcessed($order, (float) $cancellation->online_refund_amount);
+                }
 
                 return [
                     'success'            => true,
@@ -677,6 +684,7 @@ class OrderService
         );
 
         if (!empty($result['success'])) {
+            $wasProcessed = $cancellation->online_refund_status === 'processed';
             $rzStatus = strtolower($result['refund_status'] ?? 'processed');
             $status = in_array($rzStatus, ['success', 'processed']) ? 'processed' : 'pending';
             $refundId = $result['razorpay_refund_id'] ?? null;
@@ -688,6 +696,10 @@ class OrderService
                 'razorpay_refund_id'   => $refundId,
                 'payment_reference'    => $refundId ?: $cancellation->payment_reference,
             ]);
+
+            if (!$wasProcessed && $status === 'processed') {
+                $this->notifyOnlineRefundProcessed($order, (float) $onlineAmount);
+            }
 
             return [
                 'success'            => true,
@@ -762,5 +774,74 @@ class OrderService
                 ]);
             }
         }
+    }
+
+    /**
+     * Compulsory transactional notification when Store/Admin cancels an order.
+     */
+    private function notifyAdminOrderCancelled(Order $order, string $reason, float $refundAmount, string $refundStatus): void
+    {
+        DB::afterCommit(function () use ($order, $reason, $refundAmount, $refundStatus) {
+            try {
+                $order->loadMissing('user');
+                if (!$order->user) {
+                    return;
+                }
+
+                $refundText = '';
+                if ($refundAmount > 0) {
+                    $formatted = number_format($refundAmount, 2);
+                    $refundText = $refundStatus === 'processed'
+                        ? " Refund of ₹{$formatted} has been processed."
+                        : " Refund of ₹{$formatted} has been initiated.";
+                }
+
+                app(\App\Services\FcmNotificationService::class)->sendToUser(
+                    $order->user,
+                    "Order Cancelled (#{$order->order_number})",
+                    "Your order #{$order->order_number} was cancelled by the store. Reason: {$reason}.{$refundText}",
+                    [
+                        'type'     => 'order_cancelled',
+                        'screen'   => 'order_detail',
+                        'order_id' => (string) $order->id,
+                    ]
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("[OrderService] Admin cancel push failed: " . $e->getMessage());
+            }
+        });
+    }
+
+    /**
+     * Compulsory transactional notification when an online payment refund succeeds.
+     */
+    private function notifyOnlineRefundProcessed(Order $order, float $amount): void
+    {
+        if ($amount <= 0) {
+            return;
+        }
+
+        DB::afterCommit(function () use ($order, $amount) {
+            try {
+                $order->loadMissing('user');
+                if (!$order->user) {
+                    return;
+                }
+
+                $formatted = number_format($amount, 2);
+                app(\App\Services\FcmNotificationService::class)->sendToUser(
+                    $order->user,
+                    "Refund Completed (#{$order->order_number})",
+                    "Your refund of ₹{$formatted} for Order #{$order->order_number} has been processed to your original payment method.",
+                    [
+                        'type'     => 'order_refund_processed',
+                        'screen'   => 'order_detail',
+                        'order_id' => (string) $order->id,
+                    ]
+                );
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("[OrderService] Online refund push failed: " . $e->getMessage());
+            }
+        });
     }
 }

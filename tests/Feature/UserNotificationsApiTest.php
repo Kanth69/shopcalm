@@ -101,4 +101,27 @@ class UserNotificationsApiTest extends TestCase
         $this->assertEquals(0, UserNotification::where('user_id', $user->id)->count());
         $this->assertEquals(1, UserNotification::where('user_id', $other->id)->count());
     }
+
+    public function test_bulk_delete_selected_notifications_respects_ownership(): void
+    {
+        $user = User::factory()->create(['status' => 'Active']);
+        $other = User::factory()->create(['status' => 'Active']);
+
+        $n1 = UserNotification::create(['user_id' => $user->id, 'title' => 'N1', 'body' => 'B1', 'type' => 'general']);
+        $n2 = UserNotification::create(['user_id' => $user->id, 'title' => 'N2', 'body' => 'B2', 'type' => 'general']);
+        $n3 = UserNotification::create(['user_id' => $user->id, 'title' => 'N3', 'body' => 'B3', 'type' => 'general']);
+        $otherNotif = UserNotification::create(['user_id' => $other->id, 'title' => 'Other', 'body' => 'B', 'type' => 'general']);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v1/notifications/delete-selected', [
+                'ids' => [$n1->id, $n2->id, $otherNotif->id],
+            ])
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1);
+
+        $this->assertDatabaseMissing('user_notifications', ['id' => $n1->id]);
+        $this->assertDatabaseMissing('user_notifications', ['id' => $n2->id]);
+        $this->assertDatabaseHas('user_notifications', ['id' => $n3->id]);
+        $this->assertDatabaseHas('user_notifications', ['id' => $otherNotif->id]);
+    }
 }

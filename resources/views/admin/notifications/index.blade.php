@@ -445,4 +445,153 @@
         </div>
     @endif
 </div>
+
+{{-- Order Lifecycle & Transactional Notifications (Super Admin Controlled) --}}
+<div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden mt-4">
+    <div class="card-header bg-white border-bottom py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+            <h5 class="fw-bold mb-0 text-dark">
+                <i class="bi bi-truck text-primary me-2"></i>Order & Transactional Notifications
+            </h5>
+            <small class="text-muted">Controlled exclusively by Super Admin. Admin Cancellation & Online Refund Succeeded alerts are compulsory and always active.</small>
+        </div>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1.5">
+            <i class="bi bi-shield-lock-fill me-1"></i>Super Admin Only
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="bg-light text-muted small text-uppercase">
+                <tr>
+                    <th class="ps-4">Event</th>
+                    <th>Title & Message Template</th>
+                    <th class="text-center">Sent</th>
+                    <th class="text-center">Status</th>
+                    <th class="text-end pe-4">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="ps-4">
+                        <div class="fw-bold text-dark">Admin Order Cancellation</div>
+                        <small class="text-muted font-monospace">order_cancelled</small>
+                    </td>
+                    <td>
+                        <div class="fw-semibold text-dark small">Order Cancelled (#{order_id})</div>
+                        <small class="text-muted">Notifies customer immediately with reason & refund info when store cancels.</small>
+                    </td>
+                    <td class="text-center text-muted small">—</td>
+                    <td class="text-center">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5">Compulsory (Always ON)</span>
+                    </td>
+                    <td class="text-end pe-4 text-muted small">System</td>
+                </tr>
+                <tr>
+                    <td class="ps-4">
+                        <div class="fw-bold text-dark">Online Refund Completed</div>
+                        <small class="text-muted font-monospace">order_refund_processed</small>
+                    </td>
+                    <td>
+                        <div class="fw-semibold text-dark small">Refund Completed (#{order_id})</div>
+                        <small class="text-muted">Notifies customer once online payment refund is processed to original source.</small>
+                    </td>
+                    <td class="text-center text-muted small">—</td>
+                    <td class="text-center">
+                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2.5">Compulsory (Always ON)</span>
+                    </td>
+                    <td class="text-end pe-4 text-muted small">System</td>
+                </tr>
+                @foreach($orderAutomations ?? [] as $auto)
+                    @php
+                        $autoTitle = is_array($auto->title_template) ? ($auto->title_template['default'] ?? ($auto->title_template['en'] ?? '')) : '';
+                        $autoBody  = is_array($auto->body_template) ? ($auto->body_template['default'] ?? ($auto->body_template['en'] ?? '')) : '';
+                    @endphp
+                    <tr>
+                        <td class="ps-4">
+                            <div class="fw-bold text-dark">{{ $auto->name }}</div>
+                            <small class="text-muted font-monospace">{{ $auto->key }}</small>
+                        </td>
+                        <td style="max-width: 380px;">
+                            <div class="fw-semibold text-dark small text-truncate">{{ $autoTitle }}</div>
+                            <small class="text-muted d-block text-truncate">{{ $autoBody }}</small>
+                        </td>
+                        <td class="text-center fw-bold text-dark">{{ number_format($auto->total_sent ?? 0) }}</td>
+                        <td class="text-center">
+                            <div class="form-check form-switch d-inline-block m-0">
+                                <input class="form-check-input" type="checkbox" role="switch"
+                                       {{ $auto->is_active ? 'checked' : '' }}
+                                       onchange="toggleOrderAutomation({{ $auto->id }}, this)">
+                            </div>
+                        </td>
+                        <td class="text-end pe-4">
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3"
+                                    data-auto='{{ json_encode(["id" => $auto->id, "name" => $auto->name, "title" => $autoTitle, "body" => $autoBody]) }}'
+                                    onclick="openOrderAutoModal(JSON.parse(this.dataset.auto))">
+                                <i class="bi bi-pencil-square me-1"></i>Edit
+                            </button>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{-- Edit Order Lifecycle Notification Modal --}}
+<div class="modal fade" id="orderAutoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="orderAutoForm" method="POST" class="modal-content border-0 shadow rounded-4">
+            @csrf
+            @method('PUT')
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold" id="orderAutoModalTitle">Edit Order Notification</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Notification Title</label>
+                    <input type="text" name="title" id="orderAutoTitle" class="form-control rounded-3" required maxlength="200">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label fw-semibold small">Notification Body</label>
+                    <textarea name="body" id="orderAutoBody" rows="3" class="form-control rounded-3" required maxlength="500"></textarea>
+                    <div class="form-text">Tags: <code>{customer_name}</code>, <code>{order_id}</code>, <code>{order_total}</code></div>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary rounded-pill px-4">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleOrderAutomation(id, el) {
+    fetch(`{{ url('admin/notifications/automations') }}/${id}/toggle`, {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Accept': 'application/json'
+        }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (!data.success) {
+            el.checked = !el.checked;
+            alert(data.message || 'Could not update rule.');
+        }
+    })
+    .catch(() => {
+        el.checked = !el.checked;
+    });
+}
+function openOrderAutoModal(data) {
+    document.getElementById('orderAutoForm').action = `{{ url('admin/notifications/automations') }}/${data.id}`;
+    document.getElementById('orderAutoModalTitle').textContent = 'Edit: ' + data.name;
+    document.getElementById('orderAutoTitle').value = data.title || '';
+    document.getElementById('orderAutoBody').value = data.body || '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('orderAutoModal')).show();
+}
+</script>
 @endsection
